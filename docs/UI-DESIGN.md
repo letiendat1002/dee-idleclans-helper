@@ -12,7 +12,7 @@ description, up to 25 fields, one footer and one image/thumbnail per embed — n
 no spacing control. The design below works inside those limits.
 
 Binding rules from `docs/CONVENTIONS.md` still win: no profit advice, no unmodelled formula,
-`0` means "no offer", every number is a sell price, and the assumptions line is mandatory.
+`0` means "no offer", the UI says sell price and buy order (never ask or bid), and no surface applies a game formula, so none draws an assumptions line.
 
 ## Assessment of the surfaces before the design system
 
@@ -39,10 +39,9 @@ One accent per embed, chosen by **state**, never by recommendation.
 
 | Token | Hex | When |
 |---|---|---|
-| `brand` | `#6366F1` | market facts and reference surfaces (price, graph, digest post, help, showcase) |
-| `success` | `#22C55E` | a user action that succeeded (alert armed, alert removed, digest enabled) |
+| `brand` | `#6366F1` | market facts and reference surfaces (price, graph, digest and insight posts, alert DM, vault feed, help, showcase) |
+| `success` | `#22C55E` | a user action that succeeded (alert armed or removed, digest or insight enabled) |
 | `warning` | `#F59E0B` | the data cannot carry the claim (thin market, no sell order, DM blocked, unfollowed item) |
-| `danger` | `#EF4444` | the command failed |
 | `muted` | `#64748B` | empty states |
 
 Green is **never** used for "craft is cheaper": that would read as advice. The comparison stays
@@ -65,10 +64,10 @@ stay readable.
 | `margin` | Abacus | `/help` market block |
 | `wiki` | Link | `/help` links block |
 | `up` / `down` | Chart increasing / decreasing | price direction: alert DM, digest, `/watch` |
-| `alert` | Bell | `/watch` + `/digest` hint, an armed watchlist row |
-| `digest` | Newspaper | `/help` server block, `/digest` confirmation |
+| `alert` | Bell | `/watch` + `/digest` hint, a watchlist row |
+| `digest` | Newspaper | `/help` server block, `/digest` and `/insight` confirmations |
 | `vault` | Card file box | vault feed, `/vault recent`, `/vault list`, `/help` clan block |
-| `warning` | Warning | every error reply, a blocked-DM row |
+| `warning` | Warning | an unexpected-error reply, a blocked-DM row |
 | `clock` | Mantelpiece clock | rate limit, a fired watchlist row |
 
 Nine tokens, and every one is drawn on a surface that exists — `craft`, `buy`, `depth`, `note`,
@@ -120,8 +119,9 @@ reads like a form letter, so a title names the surface or the subject instead (`
 
 Footer is provenance, not metadata: `Sell prices · snapshot 05:56 UTC`. Item ids, guild ids and
 alert ids never appear in the UI; they belong in logs. `/help` is the one documented exception: its
-footer carries `Made by HRDDee · 5 uses per minute (except /help) · digest and vault post publicly`
-because the reader who was just refused looks for the rule on that card.
+footer carries `Made by HRDDee · 5 uses per minute per command (except /help) · digest, insights
+and vault post publicly`, plus ` · catalogue HH:MM UTC` when this process knows the catalogue's
+last sync, because the reader who was just refused looks for the rule on that card.
 
 ## Per surface
 
@@ -151,36 +151,78 @@ because the reader who was just refused looks for the rule on that card.
   its one-year axis reads "20 Nov … 19 Nov", which this card does not copy. No thumbnail: at a
   309px message the avatar column took 80px of roughly 300, and the fence broke to one word per
   line — measured, not feared.
-- **digest post** — author line; title `Market Watch — HH:MM UTC`; no fenced table. Each item is
+- **digest post** — author line; title `Market Watch — HH:MM UTC`; one header line states the
+  scope (`3 liquid items tracked · 2 notable moves since 13:30 UTC`); no fenced table. Each item is
   `<icon> **name**  avg → now  (+x.x%)` followed by two `-#` lines: `at 24h low · volume` (the
   average already appears in the row, so the second line does not repeat it), and
-  `trade avg 1d · 7d · 30d` when the game published them; footer = provenance. The title prints
-  the snapshot minute, the same source as the footer, so the two never disagree. The fence was
+  `trade avg 1d · 7d · 30d` when the game published them; footer = provenance, because the cadence
+  belongs in the header. The row's `avg` is the mean of our own ask snapshots; the `-#` line is the
+  game's traded average. They are different units and the card never compares them, which is why
+  the second line is labelled. A window the game reports as `0` is omitted, never drawn as `0g`.
+  The title prints the snapshot minute, the same source as the footer, so the two never disagree. The fence was
   removed on purpose: inside one, `<:name:id>` prints as raw markup and `**bold**` as asterisks,
   so the aligned columns cost the icons and the emphasis. The rows are allowed to sit ragged.
+- **insight post (scheduled)** — brand colour; author line; title `Market Insight — 27 Nov`; one
+  `-#` scope line states what the card is (`Items with no sell orders for 24 hours or more · ranked
+  by market volume · at most every 4 hours`), then up to three findings of two lines each: the bold
+  headline is the fact and the item (`**No sell orders for 92 hours** · Elite hammer`), the `-#`
+  meta line is the last sell order (`last sell order 500,000g · 64 units · 23 Nov, 22:00 UTC`).
+  Duration leads because that is the question a reader has; `Off the board` is the database state
+  name and never reaches the screen. Footer = `Sell prices · hourly book · snapshot 14:24 UTC`:
+  provenance only, because the cadence belongs in the scope line. No thumbnail — three stanzas
+  already fill a phone screen.
 - **alert DM** — title carries direction and item: `Price Alert — <item>` with the icon set in the
   description; the crossing price is the first line in bold; average, range and volume as the
-  evidence line; trade averages on their own line; re-arm rule last in muted italics. Footer =
+  evidence line; trade averages on their own line; re-arm rule last in italics. Footer =
   snapshot time.
-- **watch confirmation** — success colour; title `Alert armed — <item>`; the threshold in bold
-  as the first field; `Sell price now` and `What happens next` inline; no alert id.
+- **watch confirmation** — success colour; title `Alert armed — <item>`; the threshold in bold in
+  the description (`A DM when the sell price falls below **3,200g**.`), with a muted line when the
+  price is already past it (`-# The sell price is already below that, so the alert fires on the
+  next check.`); `Sell price now` and `What happens next` inline, the latter naming the DM
+  requirement (`DMs from this server must be on`); no alert id.
 - **watchlist** — success colour when every row is healthy, warning when a row is blocked or
   unfollowed; one line per item: `**Name** — above **1,194g** · sell price 3,395g` plus an
-  indented state line only when something is wrong; empty state is a muted embed with the next
-  step, not a bare string.
-- **unwatch** — success or warning embed, same shape as watch, so the pair reads as one flow.
+  indented state line only when something is wrong; the bell marks every row and the clock marks
+  a fired one. A select menu removes one alert and re-renders the same card in place, so the
+  removed row cannot linger above the menu. Empty state is a muted embed with the next step, not a
+  bare string.
+- **unwatch** — success embed, or a muted embed when there was no alert; the same title and
+  description shape as the watch confirmation, so the pair reads as one flow. The no-alert card
+  names the next step (`Use /watch to arm one.`).
 - **digest confirmation** — success colour; title `Digest on — #channel`; "what happens next"
-  in the description; the ops note stays but moves to the description, out of the footer.
+  in the description; the ops note stays but moves to the description, out of the footer, and
+  reads as an instruction (`The bot cannot create channels. Create one, then run this command
+  again.`). `/digest remove` answers with a brand embed (`Digest off — #channel`) like its
+  `/vault` and `/insight` siblings.
+- **insight confirmations** — `Insights on — #channel` (success), `Insights off — #channel`
+  (success, with a description), `Insights cadence` (brand), `Insight channels` (brand, muted when
+  empty). The add card says `Silence means nothing crossed its threshold.` — silence is the
+  designed answer, not an error. `/insight list` gives each channel its own waiting count
+  (`· 2 findings waiting`, dropped at zero) because delivery is per channel: a finding reaches
+  every subscribed channel, so no server waits on a queue another server already emptied. Unlike
+  `/digest`, the add card carries no "create a channel" ops note.
+- **vault confirmations** — `Clan vault on — #channel` (success) states that the channel starts
+  with the next entry, not the history, and warns when the game could not be checked at subscribe
+  time; `Clan vault off — #channel` (success); `Clan vault channels` (brand, muted when empty);
+  `Clan vault — <clan>` (brand, muted when the window is empty). The list stamp and the replay
+  header read `28 Nov, 14:24 UTC`; the ledger lines keep their compact `11-25 04:38` inside the
+  backticks, where two more characters would wrap a phone line.
+- **@mention showcase** — brand colour, author line, thumbnail; title `Idle Clans market intel`;
+  description names what it answers (`/price`, then `/watch` and `/digest`) and the one checkable
+  claim (every answer from the same 2-minute snapshot); three link buttons: `Add to server`,
+  `Community server`, `Source on GitHub`.
 - **help** — brand colour, author line, thumbnail = bot avatar; one field per group, commands in
   inline code, the modifier list on its own line; the last field is `Links`, holding the invite,
-  the community server as `Horde server` and one italic line `*Made by HRDDee*`; no timestamp, no intro
-  paragraph -- a reader opened this to find a command. The credit is italic, not subtext: `-#`
-  renders in embed descriptions (where the chart and price cards use it) and not reliably in field
-  values, so the muted device does not apply here.
+  the community server as `Community server` (the server's name; `PRODUCT.md` calls the same URL
+  the Horde server), `Support on Ko-fi`, then `Privacy · Terms`. No timestamp and no intro
+  paragraph -- a reader opened this to find a command. The credit lives in the footer
+  (`Made by HRDDee · ...`), not in the Links field: a footer renders as plain text, so a plain
+  name costs nothing there, while the field is for actionable links. The Market block ends with
+  the DM requirement (`Price alerts arrive by DM: enable DMs from this server.`).
 
 ## Interaction — as built
 
-Every command replies **ephemeral** except `/digest` and `/vault`, which post publicly by design.
+Every command replies **ephemerally**. The digest, insight and vault *jobs* post publicly by design; the commands only configure them.
 
 **The range is a command option, and a menu.** `/graph item` takes `range` (`24h`, `7d`, `30d`,
 `1y`, default `24h`), so the same answer is reachable from the palette, in a channel where the
@@ -188,8 +230,12 @@ message is never seen again, and with no component state. The card also carries 
 (4 options, the current one marked default), so a reader already looking at a chart switches window
 without retyping the command.
 
-**`Post to channel`** sits on every public market surface: `/graph item` and `/price`. Never on `/watchlist`, `/watch`, `/unwatch` or `/help`: those hold personal state or
-settings.
+**`Post to channel`** sits on every public market surface: `/graph item` and `/price`. `/price`
+also carries `Watch below` and `Watch above`: a button cannot hold a choice, so the card holds one
+button per direction instead of making the reader type `below` or `above` into a form field. Each
+opens the same modal as `/watch`, with the item and price pre-filled and only the number left to
+type. Neither kind sits on `/watchlist`, `/watch`, `/unwatch` or `/help`: those hold personal
+state or settings.
 
 Constraints, all of them load-bearing:
 
@@ -209,18 +255,20 @@ Shared code: `src/ui/share.ts` (`shareButton`, `postToChannel`, `selfAvatar`); r
 `src/index.ts` (`graph:range:`, `graph:share:`, `price:share:`).
 
 **`/help` identity block** — built. `/help` ends with one `Links` field: the invite, the community
-server as `Horde server` (the server's name, not the in-game clan's -- the clan is due a rename), and
-one italic `*Made by HRDDee*` (italic because `-#` does not render in field values). No product
-paragraph: `/help` is read to find a command, and `docs/VOICE.md` forbids pitching where information
-belongs. The author line already carries the bot name and avatar, so the credit is a person, not a
-second brand.
+server as `Community server`, `Support on Ko-fi`, then `Privacy · Terms`. The credit
+`Made by HRDDee` is in the footer next to the rate limit: a footer is plain text, so it cannot
+mangle a markdown link the way the old footer did, and the field stays for links a reader can
+act on. No product paragraph: `/help` is read to find a command, and `docs/VOICE.md` forbids
+pitching where information belongs. The author line already carries the bot name and avatar, so
+the credit is a person, not a second brand.
 
 ## /vault — the clan vault feed
 
 - One embed per tick per subscribed channel; `/vault` accepts up to 5 channels per guild, and the
   clan log is fetched once per clan per tick and shared by every channel that follows it.
-- Title `Clan vault — <clan>`; header `vault` token then `**12** new entries · 04:38–05:22 UTC`; footer
-  `clan log · last 14 days`.
+- Title `Clan vault — <clan>`; header `vault` token then `**12** new entries · 04:38–05:22 UTC`;
+  footer `clan log · last 14 days`. `/vault recent` uses the same header wording, and an empty
+  window turns the card muted.
 - The body is grouped by direction — `**In · 7**`, `**Out · 3**`, `**Moved · 2**` — so a member
   asking "what came in today" reads one block instead of re-parsing thirty sentences. Each line
   leads with its UTC date and time and bolds the item and quantity:
@@ -249,6 +297,7 @@ second brand.
 - Every embed has the author line, and no title repeats the brand.
 - Icons come from `ICONS`; Unicode emoji only in terminal logs, and never `<:name:id>` in a title, author or footer.
 - The footer is provenance (source and time), never policy, rate limits, ids or disclaimers — `/help` is the one exception named above.
+- A failed command is an ephemeral plain-text line with the `warning` icon; no embed, so no accent colour. The old `danger` token was removed because no surface draws it.
 - Prices go through `formatMoney`; `0`/`null` prints as a sentence, never as a number.
 - The UI never says ask or bid; it says sell price and buy order.
 - An empty state is a muted embed that names the next step.
@@ -259,8 +308,7 @@ second brand.
 - No thumbnails on the digest embeds — they would squeeze the evidence columns.
 - No per-row colours in the digest: an embed has one accent, so direction is carried by the `up` / `down`
   tokens and the sign, which survives colour-blind readers and light/dark clients.
-- No new copy claims: every label still describes a market fact. The assumptions block keeps its
-  full text; it is only visually quieter.
+- No new copy claims: every label still describes a market fact.
 - No chart library and no chart renderer. `/graph` used to POST a Chart.js config to QuickChart;
   since 2026-11-22 the picture is a 900×260 raster drawn by `src/ui/chartHistory.ts` at 2× and
   averaged back down. The vendor's own chart contains no text, so a font engine bought nothing:
@@ -272,8 +320,8 @@ second brand.
 - No order-book ladder. Idle Clans Tools (`/price`) pages through ten sell and seven buy levels; the
   public API exposes one level per side, so DIH would have to invent the rest. It prints the level it
   has, with its volume, and says nothing about depth it cannot see.
-- No multi-item graph, and no intraday history past 24 hours. The 7d and 30d ranges read the daily
-  rollup instead — one row per UTC day, drawn as a close line with a low/high bar per day, and
-  `Priced days: N of the last D` under it, so a thin week reads as thin instead of as a trend.
-- No "post to channel" button on an ephemeral reply. Alerts are DMs and the digest is opt-in; a button
-  that turns a private answer public is a footgun, not a feature.
+- No multi-item graph. Every range reads the vendor's trade history for that window, bucketed by
+  the range (30 minutes / 6 hours / 1 day / 1 week); there is no separate daily rollup, so the
+  card cannot silently mix a rollup with vendor rows.
+- No share button on a personal surface. `/price` and `/graph` can post a public copy; `/watch`,
+  `/unwatch`, `/watchlist` and `/help` never do.

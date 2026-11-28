@@ -15,7 +15,15 @@
 import { EmbedBuilder, type MessageCreateOptions } from 'discord.js';
 import { query } from '../db/pool.js';
 import { createLogger } from '../utils/logger.js';
-import { COLORS, ICONS, brandAuthor, formatMoney, priceFooter, tradeAverageText } from '../ui/theme.js';
+import {
+  COLORS,
+  ICONS,
+  brandAuthor,
+  formatMoney,
+  formatNumber,
+  priceFooter,
+  tradeAverageText,
+} from '../ui/theme.js';
 import { getPriceAverages, type PriceAverages } from '../services/IdleClansApi.js';
 import { ItemCatalogue } from '../services/ItemCatalogue.js';
 import { SnapshotStore } from '../services/SnapshotStore.js';
@@ -59,11 +67,6 @@ export interface AlertClient {
     createDM(userId: string): Promise<{ send(payload: MessageCreateOptions): Promise<unknown> }>;
   };
   user?: { displayAvatarURL?: (options?: { size?: number }) => string } | null;
-}
-
-/** Format a count with a thousands separator. */
-function formatNumber(value: number): string {
-  return String(Math.round(value)).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
 }
 
 /**
@@ -157,8 +160,8 @@ export class AlertDispatcher {
       return result;
     }
 
-    const quotes = await SnapshotStore.latestQuotes();
     const itemIds = [...new Set(rows.map((row) => row.itemId))];
+    const quotes = await SnapshotStore.latestQuotesFor(itemIds);
     const histories = await SnapshotStore.askHistories(itemIds, new Date(now.getTime() - WINDOW_MS));
 
     let names: Map<number, string> | null = null;
@@ -179,7 +182,7 @@ export class AlertDispatcher {
         }
 
         if (names === null) names = await AlertDispatcher.namesById(itemIds);
-        const itemName = names.get(row.itemId) ?? String(row.itemId);
+        const itemName = names.get(row.itemId) ?? 'Unknown item';
 
         if (pacingMs > 0 && attempted > 0) {
           await new Promise<void>((resolve) => setTimeout(resolve, pacingMs));

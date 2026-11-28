@@ -32,8 +32,9 @@ import { DeeError, formatUnexpectedError } from '../utils/errors.js';
 import { createLogger } from '../utils/logger.js';
 import { safeReply } from '../ui/reply.js';
 import { canPost } from '../ui/channel.js';
-import { COLORS, ICONS, brandAuthor } from '../ui/theme.js';
+import { COLORS, ICONS, brandAuthor, formatUtcDateTime } from '../ui/theme.js';
 import { VaultLog, MAX_VAULT_CHANNELS_PER_GUILD } from '../services/VaultLog.js';
+import { getClanLogs } from '../services/IdleClansApi.js';
 import { vaultBody, vaultFooter, vaultRollupLines, vaultWindow } from '../jobs/VaultNotifier.js';
 
 const logger = createLogger('VAULT');
@@ -56,12 +57,15 @@ export const builder = new SlashCommandBuilder()
       .addStringOption((opt) =>
         opt
           .setName('clan')
-          .setDescription('Name of the clan')
+          .setDescription('Name of the clan, exactly as written in game')
           .setRequired(true)
-          .setAutocomplete(true)
       )
       .addChannelOption((opt) =>
-        opt.setName('channel').setDescription('Channel for the clan vault').setRequired(true)
+        opt
+          .setName('channel')
+          .setDescription('Channel for the clan vault')
+          .addChannelTypes(ChannelType.GuildText, ChannelType.GuildAnnouncement)
+          .setRequired(true)
       )
   )
   .addSubcommand((sub) =>
@@ -134,7 +138,29 @@ async function handleAdd(interaction: ChatInputCommandInteraction, guild: Guild)
 
   if (!canPost(cached, me)) {
     await interaction.editReply({
-      content: 'I cannot post in that channel — grant me View Channel and Send Messages there.',
+      content: 'I cannot post in that channel. Grant me View Channel and Send Messages there.',
+    });
+    return;
+  }
+
+  // The game is the only source of truth for a clan name: the log endpoint 404s
+  // for a name it does not know and matches capital letters exactly. Without this
+  // check a typo becomes a subscription that 404s on every poll and never posts.
+  let known: Awaited<ReturnType<typeof getClanLogs>> | null = null;
+  try {
+    known = await getClanLogs(clan, 1);
+  } catch (err) {
+    // The game being unreachable is not a reason to refuse: the poll can still
+    // pick the clan up later. A wrong name is the only thing worth refusing.
+    logger.warn('clan check failed, subscribing anyway', {
+      clanName: clan,
+      error: err instanceof Error ? err.message : String(err),
+    });
+  }
+
+  if (known !== null && known.length === 0) {
+    await interaction.editReply({
+      content: `The game has no vault log for a clan named **${clan}**. The name must match the capital letters exactly. Nothing was subscribed.`,
     });
     return;
   }
@@ -149,9 +175,13 @@ async function handleAdd(interaction: ChatInputCommandInteraction, guild: Guild)
     .setDescription(
       [
         `${ICONS.vault} The vault of ${clan} posts in #${cached.name}. Posts arrive without a ping.`,
+        'It starts with the next entry; the history before it is not backfilled.',
         '',
         `A server can follow at most ${MAX_CHANNELS} channels.`,
         'The game can deliver an entry about 30 minutes late.',
+        ...(known === null
+          ? ['The game could not be checked just now. A name that is not exact will post nothing.']
+          : []),
       ].join('\n')
     );
 
@@ -201,13 +231,13 @@ async function handleList(interaction: ChatInputCommandInteraction, guild: Guild
     const stamp =
       row.lastPostedAt === null
         ? 'nothing posted yet'
-        : `last post ${row.lastPostedAt.toISOString().slice(5, 16).replace('T', ' ')} UTC`;
+        : `last post ${formatUtcDateTime(row.lastPostedAt)}`;
     return `#${name} · ${row.clanName} — ${stamp}`;
   });
 
   const avatarUrl = interaction.client.user?.displayAvatarURL({ size: 128 }) ?? null;
   const embed = new EmbedBuilder()
-    .setColor(COLORS.brand)
+    .setColor(subscriptions.length === 0 ? COLORS.muted : COLORS.brand)
     .setAuthor(brandAuthor(avatarUrl))
     .setTitle('Clan vault channels')
     .setDescription(
@@ -245,14 +275,14 @@ async function handleRecent(interaction: ChatInputCommandInteraction): Promise<v
   const rollupLines = vaultRollupLines(rollup);
   const avatarUrl = interaction.client.user?.displayAvatarURL({ size: 128 }) ?? null;
   const embed = new EmbedBuilder()
-    .setColor(COLORS.brand)
+    .setColor(events.length === 0 ? COLORS.muted : COLORS.brand)
     .setAuthor(brandAuthor(avatarUrl))
     .setTitle(`Clan vault — ${clan}`)
     .setDescription(
       events.length === 0
-        ? `${ICONS.vault} No entries recorded for ${clan}.`
+        ? `${ICONS.vault} No entries recorded for ${clan} in the last 14 days.`
         : [
-            `${ICONS.vault} Newest **${events.length}** ${events.length === 1 ? 'entry' : 'entries'} · ${vaultWindow(events)}`,
+            `${ICONS.vault} **${events.length}** new ${events.length === 1 ? 'entry' : 'entries'} · ${vaultWindow(events)}`,
             '',
             ...(rollupLines.length > 0 ? [...rollupLines, ''] : []),
             ...vaultBody(events),

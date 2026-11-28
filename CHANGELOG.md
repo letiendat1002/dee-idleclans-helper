@@ -8,7 +8,106 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 A release is cut from `[Unreleased]` after the host has deployed the commit and
 the health gate has passed; the tag is `v` plus the version in `package.json`.
 
-## [Unreleased]
+Changes to this repo's docs (GUIDE, UI-DESIGN, VOICE, ROADMAP) are named on a
+`Docs:` line under the version that ships them. The private notes repo is never
+referenced here; it keeps its own history.
+
+## [1.7.1] - 2026-11-28
+
+### Added
+
+- `/price` carries **Watch below** and **Watch above** beside **Post to channel**. Each opens
+  the `/watch` form already pointed at that item and direction with its current sell price
+  filled in, so setting an alert is one click and one number. A card with nothing to quote
+  keeps no buttons at all: nothing to post, no price to alert on.
+- `/watch` asks for the direction as a command choice (`falls below` / `rises above`) instead
+  of a form field to type into. The form now asks only for the threshold, so a typo in the
+  direction can no longer arm an alert that never fires. A price card drawn before this change
+  still opens the old form with the typed direction row.
+
+### Changed
+
+- The insight feed ignores items nobody offers: a card needs at least 20 units on the
+  sell side over its seven-day window. Measured on eight days of production book, the
+  feed posted 1.38 cards a day without the floor — a third of them items offering two or
+  six units a week — and 0.63 a day with it, with every posted finding still holding 92%
+  of the time (`docs/DEFERRED.md` D24).
+- The insight card leads with the fact a reader wants — `No sell orders for 3 days · Elite hammer`
+  — instead of the internal state name `Off the board`, and its second line is the last sell order
+  with its price, units and UTC timestamp (`last sell order 500,000g · 64 units · 23 Nov, 22:00 UTC`).
+  A `-#` scope line says what the card is and how often it may post, and the footer carries
+  provenance only. `/insight add` no longer calls the finding a "book state" and no longer tells a
+  reader who just subscribed to create a channel first; `/insight list` shows how many findings are
+  in the shared queue.
+
+- `/watchlist` prints its sell price through `formatMoney`, so no card shows a bare number where a
+  price belongs.
+- The empty `/digest list`, `/vault list` and `/vault recent` cards are muted and name the next
+  step, matching `/insight list`; every list and replay stamp reads `28 Nov, 14:24 UTC`.
+- `/vault add` says the channel starts with the next entry rather than with the history, and warns
+  when the game could not be checked at subscribe time.
+- The `@mention` showcase answers `/price` first; `/help` names the insight cadence presets, the
+  required `#channel` on both `remove` subcommands, the per-command rate limit and the DM
+  requirement.
+
+### Fixed
+
+- The `/watchlist` removal menu re-renders the card in place, so a removed alert no longer lingers
+  above the menu.
+- The digest footer is provenance only, and a trade-average window the game reports as `0` is
+  omitted instead of printed as `0g`.
+- Every subscribed channel receives every finding. The queue used to be claimed once, so with
+  more than one server the oldest subscription took each finding and the others waited on an
+  empty queue; `/insight list` now shows what is still waiting for *that* channel. A post
+  Discord refuses is retried on the next tick instead of being counted as delivered.
+- `/digest remove` answers with an embed like `/vault remove` and `/insight remove`, and the
+  `/digest add` and `/insight add` pickers accept only text and announcement channels.
+- `/watch` names the DM requirement, says when the price is already past the threshold, and tells
+  the user to rerun the command after a form error (a modal cannot reopen itself). The blocked-DM
+  row says the alert is spent and how to re-arm it.
+- `/vault add` asks for the clan as plain text. The picker could only offer clans the server
+  already followed, so the one case the command exists for — a new clan — showed an empty list.
+- `/vault add` refuses a clan the game has no vault log for, and says the name matches the
+  capital letters, instead of subscribing a channel that would 404 on every poll and never
+  post. If the game cannot be reached the subscription still goes through, and the poll picks
+  the clan up later.
+- A vault line no longer prints a count marker in front of a currency: gold reads
+  `**6,969,696 Gold**`, while items keep theirs (`**5x Shark tooth**`).
+- A vault window that covers two UTC days prints both dates
+  (`2026-11-26 10:40–2026-11-28 07:46 UTC`), so it no longer reads as if it ended
+  before it started.
+- **Watch price** answers inside Discord's three-second window: the click reads its own item
+  instead of every quoted item, so the form opens rather than timing out. Saving the form
+  replies in time too, instead of leaving the alert created but the confirmation replaced by
+  `Something went wrong. Try again.`
+- A Watch click that arrives too late to open a form is dropped quietly. It used to raise an
+  unhandled client error and take the whole bot down with it.
+
+### Internal
+
+- Postgres rows now arrive typed from `query<Row>` at all 44 call sites; the `as { rows, rowCount }`
+  assertions are gone (`docs/DEFERRED.md` D2).
+- `/help` names the time the catalogue was last checked against the game build, so an item renamed
+  in the last 30 minutes is not read as a stale bot (D11).
+- A failed interaction reply is logged as a client error instead of ending the process.
+- The alert dispatcher and `/watchlist` read only the items that have a watch (about 0.2 ms for
+  three items) instead of every quoted item (1.5-2.9 s on the production table).
+- `npm run dev:stack` passes the dev env file and stack prefix itself, and refuses to start when
+  that file carries the production application.
+- `scripts/backup-db.sh` failure paths are driven in CI: a failing dump, the retention window, the
+  monthly archive, rclone missing, and a dead-man ping that does not land.
+
+Docs: `docs/GUIDE.md` and `docs/DISCORD-TESTING.md` for the two `/price` buttons and the
+muted-card rule, `docs/CONVENTIONS.md` for what `ui/share.ts` now holds and for §9 now pointing
+at `DEFERRED.md` instead of repeating it, `docs/DEFERRED.md` (D2 and D11 closed, D24 closed with
+its measurement, G6 untracked as out of scope, G7 corrected), `docs/ROADMAP.md` row for this
+release, three more rows now that the batch is closed (vault name check, watch direction, insight
+delivery per channel), `docs/DEFERRED.md` (G11 closed, G12 recorded), `docs/ARCHITECTURE.md` for the
+three insight tables, `docs/UI-DESIGN.md` and `docs/VOICE.md` for the insight card wording and the full surface
+list (`/insight`, `/vault`, the watchlist menu, the showcase), the credit placement and the
+one `danger` token that no surface drew; `docs/UI-DESIGN.md`, `docs/VOICE.md`, `docs/GUIDE.md`,
+`README.md` and `PRODUCT.md` for the shipped `/help` links, the `/watch` and `/graph` wording, and
+`/insight` in the capability list.
 
 ## [1.7.0] - 2026-11-27
 

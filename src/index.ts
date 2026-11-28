@@ -33,6 +33,7 @@ import {
   handle as priceHandle,
   autocomplete as priceAutocomplete,
   handleShareButton as handlePriceShare,
+  handleWatchButton as handlePriceWatch,
 } from './commands/price.js';
 import { builder as digestBuilder, handle as digestHandle, autocomplete as digestAutocomplete } from './commands/digest.js';
 import { builder as insightBuilder, handle as insightHandle, autocomplete as insightAutocomplete } from './commands/insight.js';
@@ -90,6 +91,13 @@ const client = new Client({
   // and 429 responses stay silent otherwise. A permission slip in a guild then
   // looks like "the bot ignores me".
   rest: { invalidRequestWarningInterval: 100 },
+});
+
+// discord.js turns a failed interaction response into a Client 'error' event,
+// and an event with no listener is thrown by node: one expired Watch click took
+// the whole process down. Log it and stay up.
+client.on('error', (err) => {
+  logger.error('Client error', { error: err instanceof Error ? err.message : String(err) });
 });
 
 const messageHandler = new MessageHandler(client);
@@ -218,6 +226,11 @@ client.on('interactionCreate', async (interaction) => {
 
   if (interaction.isButton() && interaction.customId.startsWith('price:share:')) {
     await handlePriceShare(interaction);
+    return;
+  }
+
+  if (interaction.isButton() && interaction.customId.startsWith('price:watch:')) {
+    await handlePriceWatch(interaction);
     return;
   }
 

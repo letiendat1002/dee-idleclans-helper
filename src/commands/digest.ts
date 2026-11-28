@@ -30,7 +30,7 @@ import { DeeError, formatUnexpectedError } from '../utils/errors.js';
 import { createLogger } from '../utils/logger.js';
 import { safeReply } from '../ui/reply.js';
 import { canPost } from '../ui/channel.js';
-import { COLORS, ICONS, brandAuthor, formatUtcClock } from '../ui/theme.js';
+import { COLORS, ICONS, brandAuthor, countLabel, formatInterval, formatUtcDateTime } from '../ui/theme.js';
 import { DigestSettings, MAX_CHANNELS_PER_GUILD } from '../services/DigestSettings.js';
 
 const logger = createLogger('DIGEST');
@@ -48,7 +48,11 @@ export const builder = new SlashCommandBuilder()
       .setName('add')
       .setDescription('Subscribe a channel to the market digest')
       .addChannelOption((opt) =>
-        opt.setName('channel').setDescription('Channel for the market digest').setRequired(true)
+        opt
+          .setName('channel')
+          .setDescription('Channel for the market digest')
+          .addChannelTypes(ChannelType.GuildText, ChannelType.GuildAnnouncement)
+          .setRequired(true)
       )
   )
   .addSubcommand((sub) =>
@@ -94,20 +98,6 @@ export const builder = new SlashCommandBuilder()
       )
   );
 
-/** `30 minutes`, `1 hour`, `1 hour 30 minutes`: a reply must never say "90 minutes". */
-function formatInterval(minutes: number): string {
-  if (minutes < 60) return `${minutes} minutes`;
-  const hours = Math.floor(minutes / 60);
-  const rest = minutes % 60;
-  const hourLabel = `${hours} ${hours === 1 ? 'hour' : 'hours'}`;
-  return rest === 0 ? hourLabel : `${hourLabel} ${rest} minutes`;
-}
-
-/** `1 channel`, `2 channels`: a reply must never say "1 channels". */
-function countLabel(count: number): string {
-  return `${count} ${count === 1 ? 'channel' : 'channels'}`;
-}
-
 /**
  * Subscribe a channel to the digest.
  */
@@ -130,7 +120,7 @@ async function handleAdd(interaction: ChatInputCommandInteraction, guild: Guild)
 
   if (!canPost(cached, me)) {
     await interaction.editReply({
-      content: 'I cannot post in that channel — grant me View Channel and Send Messages there.',
+      content: 'I cannot post in that channel. Grant me View Channel and Send Messages there.',
     });
     return;
   }
@@ -171,7 +161,14 @@ async function handleRemove(interaction: ChatInputCommandInteraction, guild: Gui
   }
 
   const name = guild.channels.cache.get(channelId)?.name ?? channelId;
-  await interaction.editReply({ content: `Digest off — #${name}.` });
+  const avatarUrl = interaction.client.user?.displayAvatarURL({ size: 128 }) ?? null;
+  const embed = new EmbedBuilder()
+    .setColor(COLORS.brand)
+    .setAuthor(brandAuthor(avatarUrl))
+    .setTitle(`Digest off — #${name}`)
+    .setDescription(`The digest no longer posts in #${name}.`);
+
+  await interaction.editReply({ embeds: [embed] });
 }
 
 /**
@@ -186,21 +183,19 @@ async function handleList(interaction: ChatInputCommandInteraction, guild: Guild
     const last =
       channel.lastSentAt === null
         ? 'no digest sent yet'
-        : `last digest ${formatUtcClock(channel.lastSentAt)} UTC`;
+        : `last digest ${formatUtcDateTime(channel.lastSentAt)}`;
     return `#${name} — ${last}`;
   });
 
   const avatarUrl = interaction.client.user?.displayAvatarURL({ size: 128 }) ?? null;
   const embed = new EmbedBuilder()
-    .setColor(COLORS.brand)
+    .setColor(channels.length === 0 ? COLORS.muted : COLORS.brand)
     .setAuthor(brandAuthor(avatarUrl))
     .setTitle('Digest channels')
     .setDescription(
-      [
-        `Every ${formatInterval(interval)} · ${countLabel(channels.length)} subscribed.`,
-        '',
-        ...(lines.length === 0 ? ['No channel receives the digest yet.'] : lines),
-      ].join('\n')
+      channels.length === 0
+        ? ['No channel receives the digest yet.', 'Use `/digest add` to pick one.'].join('\n')
+        : [`Every ${formatInterval(interval)} · ${countLabel(channels.length)} subscribed.`, '', ...lines].join('\n')
     );
 
   await interaction.editReply({ embeds: [embed] });

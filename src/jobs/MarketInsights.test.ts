@@ -5,9 +5,10 @@ const {
   runMock,
   produceMock,
   expireMock,
-  claimMock,
+  undeliveredMock,
   listSubscriptionsMock,
   markSentMock,
+  markDeliveredMock,
   removeChannelMock,
   latestSnapshotAtMock,
   canPostMock,
@@ -15,9 +16,10 @@ const {
   runMock: vi.fn(),
   produceMock: vi.fn(),
   expireMock: vi.fn(),
-  claimMock: vi.fn(),
+  undeliveredMock: vi.fn(),
   listSubscriptionsMock: vi.fn(),
   markSentMock: vi.fn(),
+  markDeliveredMock: vi.fn(),
   removeChannelMock: vi.fn(),
   latestSnapshotAtMock: vi.fn(),
   canPostMock: vi.fn(),
@@ -25,7 +27,7 @@ const {
 
 vi.mock('../services/BookRollup.js', () => ({ BookRollup: { run: runMock } }));
 vi.mock('../services/InsightStore.js', () => ({
-  InsightStore: { produce: produceMock, expire: expireMock, claim: claimMock },
+  InsightStore: { produce: produceMock, expire: expireMock, undeliveredFor: undeliveredMock, markDelivered: markDeliveredMock },
 }));
 vi.mock('../services/InsightSettings.js', () => ({
   InsightSettings: {
@@ -56,16 +58,39 @@ function insight(overrides: Partial<Insight> = {}): Insight {
 }
 
 describe('stanza', () => {
-  it('names the day the sell side went quiet, the last price and the timestamp', () => {
+  it('leads with how long the sell side has been empty, then the last sell order', () => {
     const text = stanza(
-      insight({ body: { name: 'Elite hammer', ask: 500_000, hours: 38, lastOfferAt: '2026-11-24T13:31:00Z' } })
+      insight({
+        body: {
+          name: 'Elite hammer',
+          ask: 500_000,
+          hours: 38,
+          lastOfferAt: '2026-11-24T13:31:00Z',
+          lastOfferVolume: 64,
+        },
+      })
     );
 
-    expect(text).toContain('Off the board since 24 Nov');
+    expect(text).toContain('No sell orders for 38 hours');
     expect(text).toContain('Elite hammer');
-    expect(text).toContain('500,000g');
-    expect(text).toContain('Had sell orders until 24 Nov, 13:31 UTC');
-    expect(text).not.toContain('38 hours');
+    expect(text).toContain('last sell order 500,000g');
+    expect(text).toContain('64 units');
+    expect(text).toContain('24 Nov, 13:31 UTC');
+    expect(text).not.toContain('Off the board');
+  });
+
+  it('says days once the spell passes two of them', () => {
+    const text = stanza(
+      insight({ body: { name: 'Elite hammer', ask: 1_000, hours: 92, lastOfferAt: '2026-11-23T13:00:00Z' } })
+    );
+
+    expect(text).toContain('No sell orders for 3 days');
+  });
+
+  it('drops the duration rather than print a wrong one', () => {
+    expect(stanza(insight({ body: { name: 'Elite hammer', ask: null } }))).toContain(
+      '**No sell orders** · Elite hammer'
+    );
   });
 });
 
@@ -78,9 +103,10 @@ describe('buildEmbed', () => {
     expect(embed.title).toContain('Market Insight');
     expect(embed.title).toContain('27 Nov');
     expect(embed.author?.name).toBe('Dee IdleClans Helper');
-    expect(embed.footer?.text).toContain('Snapshot 04:05 UTC');
-    expect(embed.footer?.text).toContain('every 4 hours');
-    expect(embed.footer?.text).toContain('hourly book, sell side empty for 24h or more');
+    expect(embed.description).toContain('24 hours or more');
+    expect(embed.description).toContain('at most every 4 hours');
+    expect(embed.footer?.text).toContain('snapshot 04:05 UTC');
+    expect(embed.footer?.text).toContain('hourly book');
     expect(embed.thumbnail).toBeUndefined();
     expect(embed.fields).toBeUndefined();
   });
@@ -96,10 +122,10 @@ describe('buildEmbed', () => {
     expect(description).toContain('\n\n');
   });
 
-  it('scales the footer cadence to the interval', () => {
-    const footer = buildEmbed([insight()], 1440, snapshotAt, null).toJSON().footer?.text ?? '';
+  it('scales the stated cadence to the interval', () => {
+    const description = buildEmbed([insight()], 1440, snapshotAt, null).toJSON().description ?? '';
 
-    expect(footer).toContain('every 24 hours');
+    expect(description).toContain('at most every 24 hours');
   });
 });
 
@@ -133,9 +159,10 @@ describe('MarketInsights.tick', () => {
     runMock.mockResolvedValue({ done: true, hours: 48 });
     produceMock.mockResolvedValue({ scanned: true, queued: 0 });
     expireMock.mockResolvedValue(0);
-    claimMock.mockResolvedValue([]);
+    undeliveredMock.mockResolvedValue([]);
     listSubscriptionsMock.mockResolvedValue([]);
     markSentMock.mockResolvedValue(undefined);
+    markDeliveredMock.mockResolvedValue(undefined);
     removeChannelMock.mockResolvedValue(1);
     latestSnapshotAtMock.mockResolvedValue(new Date(NOW.getTime() - 60_000));
   });
@@ -154,17 +181,30 @@ describe('MarketInsights.tick', () => {
   it('posts the claimed findings without a notification and stamps the channel', async () => {
     const send = vi.fn().mockResolvedValue(undefined);
     listSubscriptionsMock.mockResolvedValue([SUBSCRIPTION]);
-    claimMock.mockResolvedValue([insight()]);
+    undeliveredMock.mockResolvedValue([insight()]);
 
     await MarketInsights.tick(clientWith(send, new Map([['20', { send }]])), NOW);
 
-    expect(claimMock).toHaveBeenCalledWith('20', 3);
+    expect(undeliveredMock).toHaveBeenCalledWith('20', 3);
     expect(send).toHaveBeenCalledTimes(1);
 
     const payload = send.mock.calls[0][0] as { flags: number; embeds: Array<{ toJSON(): { title?: string } }> };
     expect(payload.flags).toBe(4096);
     expect(payload.embeds[0].toJSON().title).toContain('Market Insight');
+    expect(markDeliveredMock).toHaveBeenCalledWith('20', ['1']);
+    expect(send.mock.invocationCallOrder[0]).toBeLessThan(markDeliveredMock.mock.invocationCallOrder[0]);
     expect(markSentMock).toHaveBeenCalledWith('10', '20');
+  });
+
+  it('leaves the findings unrecorded when the post is refused, so the next tick retries', async () => {
+    const send = vi.fn().mockRejectedValue(new Error('Missing Permissions'));
+    listSubscriptionsMock.mockResolvedValue([SUBSCRIPTION]);
+    undeliveredMock.mockResolvedValue([insight()]);
+
+    await MarketInsights.tick(clientWith(send, new Map([['20', { send }]])), NOW);
+
+    expect(markDeliveredMock).not.toHaveBeenCalled();
+    expect(markSentMock).not.toHaveBeenCalled();
   });
 
   it('refuses to post when the snapshot is stale', async () => {
@@ -174,7 +214,7 @@ describe('MarketInsights.tick', () => {
 
     await MarketInsights.tick(clientWith(send, new Map([['20', { send }]])), NOW);
 
-    expect(claimMock).not.toHaveBeenCalled();
+    expect(undeliveredMock).not.toHaveBeenCalled();
     expect(send).not.toHaveBeenCalled();
   });
 
@@ -184,7 +224,7 @@ describe('MarketInsights.tick', () => {
 
     await MarketInsights.tick(clientWith(vi.fn(), new Map([['20', { send: vi.fn() }]])), NOW);
 
-    expect(claimMock).not.toHaveBeenCalled();
+    expect(undeliveredMock).not.toHaveBeenCalled();
   });
 
   it('waits for the rate cap', async () => {
@@ -195,7 +235,7 @@ describe('MarketInsights.tick', () => {
 
     await MarketInsights.tick(clientWith(send, new Map([['20', { send }]])), NOW);
 
-    expect(claimMock).not.toHaveBeenCalled();
+    expect(undeliveredMock).not.toHaveBeenCalled();
   });
 
   it('drops a subscription whose channel is gone', async () => {
@@ -204,7 +244,7 @@ describe('MarketInsights.tick', () => {
     await MarketInsights.tick(clientWith(vi.fn()), NOW);
 
     expect(removeChannelMock).toHaveBeenCalledWith('10', '20');
-    expect(claimMock).not.toHaveBeenCalled();
+    expect(undeliveredMock).not.toHaveBeenCalled();
   });
 
   it('drops a subscription whose channel it may no longer post in', async () => {
@@ -219,7 +259,7 @@ describe('MarketInsights.tick', () => {
   it('keeps the subscription when the post fails and does not stamp it', async () => {
     const send = vi.fn().mockRejectedValue(new Error('missing access'));
     listSubscriptionsMock.mockResolvedValue([SUBSCRIPTION]);
-    claimMock.mockResolvedValue([insight()]);
+    undeliveredMock.mockResolvedValue([insight()]);
 
     await expect(MarketInsights.tick(clientWith(send, new Map([['20', { send }]])), NOW)).resolves.toBeUndefined();
 
@@ -243,11 +283,10 @@ describe('MarketInsights.tick', () => {
 });
 
 describe('stanza with a half-empty body', () => {
-  it('never prints a price the book did not have', () => {
+  it('keeps the headline and drops a meta line it cannot fill', () => {
     const text = stanza(insight({ body: { name: 'Elite hammer', ask: null, hours: 38 } }));
 
-    expect(text).toContain('no sell price');
-    expect(text).toContain('Had sell orders earlier in the window.');
+    expect(text).toContain('No sell orders for 38 hours');
+    expect(text).not.toContain('-#');
   });
-
 });

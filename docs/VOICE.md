@@ -23,6 +23,10 @@ jargon; they stay in the code and the database, never on screen. "Buy price" is 
 as the price you pay when buying, which is the sell price. An average of traded prices is a
 **trade avg**, labelled so it cannot be mistaken for a sell price.
 
+A book with nothing on sale is **no sell orders**, and the insight card leads with how long it has
+been empty (`No sell orders for 38 hours`). `Off the board` is the database state name and "last
+offer" is also avoided: the screen word is **sell order**.
+
 ## Banned shapes
 
 These are the tells that made the old copy read as generated:
@@ -36,11 +40,12 @@ These are the tells that made the old copy read as generated:
 
 ## Attribution
 
-There is exactly one place a credit belongs: the last field of `/help`, as an italic
-`*Made by HRDDee*` under the invite and the community server link (italic, not `-#`: subtext does
-not render reliably inside field values). It is a fact about who runs the bot, not a
-pitch, and it never moves into a chart, a digest or an alert. A listing page carries the same two
-links in its own fields; it does not print them in the description. The Discord application
+`Made by HRDDee` is the only credit, and it lives in the `/help` footer next to the rate limit:
+one plain line, because a footer renders as plain text and cannot mangle a markdown link. The
+`Links` field above it carries what a reader can act on: the invite, the community server,
+`Support on Ko-fi`, and `Privacy · Terms`. It is a fact about who runs the bot, not a pitch, and it
+never moves into a chart, a digest or an alert. A listing page carries the same links in its own
+fields; it does not print them in the description. The Discord application
 description is the one exception: it has no link fields, so a raw URL is the only way to carry the
 server there, and it is written as one short line, not as a pitch.
 

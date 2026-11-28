@@ -128,8 +128,11 @@ Sell prices · snapshot 12:49 UTC
 Only you can see this
 ```
 
-The card carries a `Post to channel` button unless it is muted (nothing to quote), and that button
-behaves as it does on `/graph item` -- see the controls note there.
+The card carries two buttons unless it is muted (nothing to quote): `Post to channel`, which
+behaves as it does on `/graph item` -- see the controls note there -- and `Watch price`, which
+opens the `/watch` form on that item with its current sell price filled in. The share button
+spends the `/price` bucket; the watch button spends the `/watch` bucket (5 a minute each). A
+muted card carries neither, because there is nothing to post and no price to compare against.
 
 `sell price` is the ask and `buy order` is the bid; the unit count beside each is the depth on
 that side. A side with no order prints `No sell order right now.` / `No buy order right now.`,
@@ -187,6 +190,19 @@ short history is visible instead of implied.
 | `/graph item Teak log` | send | `Teak log — 24h`, select reading `24 hours`, `Post to channel` |
 | `/graph item` | pick `7 days` | same message re-rendered: `Teak log — 7d`, `(edited)`, one chart, no second message |
 | `/graph item` | click the button | `Posted in general.` + public card `requested by @HRD Dee` |
+
+**Watch price button — driven live on the dev guild 2026-11-28.** The card carried both buttons
+(`Post to channel`, `Watch price`); the click opened the form titled `Teak log` with `66` in the
+threshold field and an empty direction field whose placeholder is `below`; saving it answered
+`Alert armed — Teak log`, the item showed up in `/watchlist`, and `/unwatch` removed it. Still
+unrun: the six-clicks-in-a-minute limiter ca and the no-quote card.
+
+| Surface | Action | Expected |
+|---|---|---|
+| `/price Teak log` | click `Watch price` | the `/watch` form opens titled `Teak log`, sell price filled with the card's ask, nothing posted |
+| `/price` | save the form with a lower threshold | ephemeral confirmation for `Teak log`; the same item appears in `/watchlist` |
+| `/price` on an item with no quote | send | `No sell order and no buy order right now.`, **no** buttons |
+| `/price` | click `Watch price` six times in a minute | sixth answers `Slow down.` ephemerally, no form |
 
 One `/graph item` invocation at 11:09 failed with `Unknown interaction` (10062) because the ack
 arrived after the 3 s window — the composer was still mid-autocomplete when Enter landed. Re-sent
@@ -443,3 +459,66 @@ timed out on a screenshot mid-pass); the card text reads stale for up to ~3 s af
 the fetch lands, so poll for the new title rather than reading once. And the first attempt typed
 `1y` into the range option, which Discord's static choice list rejected — the item stayed selected
 and the default 24h was sent.
+
+## 7.9 `/vault add` name check (2026-11-28)
+
+The command used to accept any string and subscribe it, so a typo became a subscription that
+404'd on every poll and never posted. `vault_channels` on the dev database carried exactly that
+row: `HRDDee` — a member name, not a clan — 404ing every five minutes. The `clan` option was
+also a picker fed from the guild's own subscriptions, which is empty for the one case `add`
+exists for: a clan the server does not follow yet.
+
+| Case | Observed |
+|---|---|
+| `add clan:DeeCrop channel:#vault` | `The game has no vault log for a clan named **DeeCrop**. The name must match the capital letters exactly. Nothing was subscribed.` — `vault_channels` unchanged at 2 rows |
+| `add clan:deecorp channel:#vault` | same refusal naming `deecorp`; the game's log endpoint 404s on the lower-case spelling while `DeeCorp` answers 200 |
+| `add clan:DeeCorp channel:#vault` | `Clan vault on — #vault`, `The vault of DeeCorp posts in #vault.` — the existing subscription returned, no duplicate row |
+| Game unreachable (`/Clan/logs` 503) | covered by unit test only: the add goes through and `WARN clan check failed, subscribing anyway` is logged, because the poll can pick the clan up later |
+| Typing the clan | the option takes free text; Enter confirms `DeeCrop` with no choice list open, which is the point of dropping the picker |
+
+The check costs one request per add to `/Clan/logs/clan/<name>?limit=1`. The game has no endpoint
+that lists clans, so "no vault log" and "no such clan" arrive as the same 404 and the message says
+exactly that rather than claiming the clan does not exist.
+
+## 7.10 UX/UI sweep across every command (2026-11-28)
+
+A design pass read all eight commands, the two scheduled posts and the alert DM, and the docs
+that describe them. The sweep fixed what the code and the docs disagreed about, and pinned the
+copy it introduced.
+
+Driven live on the dev guild after a rebuild (`npm run dev:stack -- --build`), one invocation each:
+
+| Surface | Observed |
+|---|---|
+| `/help` | garage: `/digest remove #channel`, `/insight remove #channel · /insight list`, `/insight interval <hours> — … 1, 2, 4, 6, 12 or 24 hours`, `/vault add <clan> #channel`, `Price alerts arrive by DM: enable DMs from this server.`, footer `5 uses per minute per command (except /help)`, `up to 5 channels per server` for the vault |
+| `/watchlist` (empty) | muted card `Your watchlist is empty`, `Use /watch to arm a price alert. It arrives in a DM when the sell price crosses your threshold.` |
+| `/digest list` | `Every 1 hour · 1 channel subscribed.`, `#digest — last digest 28 Nov, 11:45 UTC` (day and clock, not a bare clock) |
+| `/insight list` | `1 channel subscribed.`, `#todo — every 4 hours · no insight sent yet` (a `· N findings waiting` segment appears only when something is pending) |
+| `/vault list` | ` 1 of 5 channels subscribed · 2 clans.`, `#vault · DeeCorp — last post 28 Nov, 07:56 UTC`, `#vault · HRDDee — nothing posted yet` |
+
+Not driven live in this pass, because they need an event rather than a command: the digest post's
+row (now `avg 750g → now 812g  (+8.3%)`, so the arrow has two named ends and cannot be read as
+the game's `trade avg` line below it), the alert DM, and the watch modal's already-crossed line.
+All three are pinned by unit tests (`MarketDigest.test.ts`, `AlertDispatcher`, `watch.test.ts`).
+
+One client-side note: after commands are re-registered, a Discord tab that has been open keeps the
+old command ids and answers `This command is outdated, please try again in a few minutes`; a reload
+clears it. Not a bot error.
+
+### The watch direction moved out of the form (2026-11-28, same day)
+
+A modal offers text inputs only, so asking for `below`/`above` in one meant a typo could arm an
+alert that never fires. The direction is now a command choice, and the price card carries one
+button per direction:
+
+| Case | Observed |
+|---|---|
+| `/price Teak log` | three buttons: `Watch below`, `Watch above`, `Post to channel` |
+| click `Watch above` | form titled `Watch Teak log` with exactly one field, `Alert when the sell price rises above`, prefilled `70` |
+| submitted `70` | `Alert armed — Teak log`, `A DM when the sell price rises above 70g.`, `Sell price now 70g` |
+| `/watch` | two options, `item` (autocomplete) and `direction`, whose choices read `falls below the threshold` / `rises above the threshold` |
+| `/watch item:Teak log direction:falls below the threshold` | same single-field form, label `Alert when the sell price falls below` |
+| `/unwatch item:Teak log` | `Alert removed — Teak log`, `No DM will fire for this item.` |
+
+A card drawn before this change keeps working: its button carries no direction, so the form opens
+with the old typed `Direction: below or above` row (`price.test.ts` pins both shapes).

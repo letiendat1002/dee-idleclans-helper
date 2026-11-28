@@ -21,7 +21,7 @@ import {
   type StringSelectMenuInteraction,
 } from 'discord.js';
 import { DeeError, ErrCodes } from '../utils/errors.js';
-import { handle, handleRangeMenu, handleShareButton } from './graph.js';
+import { handle, handleRangeMenu, handleShareButton, rangeControls } from './graph.js';
 
 interface EmbedJson {
   title?: string;
@@ -433,5 +433,14 @@ describe('/graph item controls', () => {
       content: 'I need Send Messages in this channel to post there.',
       flags: 64,
     });
+  });
+});
+
+describe('rangeControls', () => {
+  it('names the range in words, not the raw value the button carries', () => {
+    const menu = rangeControls(48, '24h')[0].components[0];
+    const json = menu.toJSON() as { placeholder?: string };
+
+    expect(json.placeholder).toBe('Range: 24 hours');
   });
 });

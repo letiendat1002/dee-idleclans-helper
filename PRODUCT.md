@@ -39,7 +39,7 @@ Distribution is a public listing (top.gg) plus the README and repo docs. Self-ho
 
 ## Capabilities and Constraints
 
-Ships `/price`, `/graph`, `/watch`, `/unwatch`, `/watchlist`, `/digest`, `/vault`,
+Ships `/price`, `/graph`, `/watch`, `/unwatch`, `/watchlist`, `/digest`, `/insight`, `/vault`,
 `/help`, and an @mention public showcase embed. No profit advice, no profit estimate, no
 undisclosed formula (decision D3); no game formula may be applied without an explicit user input
 or a stated assumption. Units are strict: ask = `lowestSellPrice` = "sell price", bid =
@@ -49,7 +49,7 @@ quote. A blocked DM alert is recorded `delivered = false`, shown in `/watchlist`
 posted publicly. Runtime is TypeScript on Node >= 22 (the image and the test toolchain share one line: vitest 4 needs `Map.groupBy`, Node 21+), CommonJS, discord.js v14, Postgres and
 Redis, no new dependencies; MessageContent and ServerMembers intents stay off. Raw snapshots are
 kept 30 days, `price_daily` forever, and a raw row is deleted only after its UTC day is archived
-(both book sides) — price history is irreplaceable. Digest is capped at one channel per server.
+(both book sides) — price history is irreplaceable. Digest and insights are capped at one channel per server each.
 Undecided/future: a web dashboard is a stated possibility; no date, no scope.
 
 ## Brand Commitments

@@ -1,12 +1,12 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 
-const { logger, safeReply, check, getById, search, latestQuotes, latestSnapshotAt, add } = vi.hoisted(() => ({
+const { logger, safeReply, check, getById, search, latestQuote, latestSnapshotAt, add } = vi.hoisted(() => ({
   logger: { debug: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn() },
   safeReply: vi.fn(),
   check: vi.fn(),
   getById: vi.fn(),
   search: vi.fn(),
-  latestQuotes: vi.fn(),
+  latestQuote: vi.fn(),
   latestSnapshotAt: vi.fn(),
   add: vi.fn(),
 }));
@@ -16,7 +16,7 @@ vi.mock('../ui/reply.js', () => ({ safeReply }));
 import { ICONS } from '../ui/theme.js';
 vi.mock('../utils/RateLimiter.js', () => ({ rateLimiter: { check } }));
 vi.mock('../services/ItemCatalogue.js', () => ({ ItemCatalogue: { getById, search } }));
-vi.mock('../services/SnapshotStore.js', () => ({ SnapshotStore: { latestQuotes, latestSnapshotAt } }));
+vi.mock('../services/SnapshotStore.js', () => ({ SnapshotStore: { latestQuote, latestSnapshotAt } }));
 vi.mock('../services/WatchlistService.js', () => ({ WatchlistService: { add } }));
 
 import type { ChatInputCommandInteraction, ModalSubmitInteraction } from 'discord.js';
@@ -30,7 +30,9 @@ const ITEM = { itemId: 46, name: 'Titanium bar' };
 function commandInteraction(overrides: Record<string, unknown> = {}): ChatInputCommandInteraction {
   return {
     user: { id: 'user-1' },
-    options: { getString: () => '46' },
+    options: {
+      getString: (name: string) => (name === 'direction' ? 'below' : '46'),
+    },
     showModal: vi.fn(),
     ...overrides,
   } as unknown as ChatInputCommandInteraction;
@@ -46,7 +48,10 @@ function modalInteraction(
     user: { id: 'user-1' },
     client: { user: { displayAvatarURL: () => 'https://cdn.example/avatar.png' } },
     guildId: 'guild-1',
-    fields: { getTextInputValue: (name: string) => fields[name] ?? '' },
+    fields: {
+      getTextInputValue: (name: string) => fields[name] ?? '',
+      fields: { has: (name: string) => name in fields },
+    },
   } as unknown as ModalSubmitInteraction;
 }
 
@@ -56,7 +61,7 @@ beforeEach(() => {
   check.mockResolvedValue(undefined);
   getById.mockResolvedValue(ITEM);
   search.mockResolvedValue([ITEM]);
-  latestQuotes.mockResolvedValue(new Map([[46, { itemId: 46, ask: 3_389 }]]));
+  latestQuote.mockResolvedValue({ itemId: 46, ask: 3_389 });
   add.mockResolvedValue({ id: 7 });
 });
 
@@ -79,7 +84,7 @@ describe('/watch handle', () => {
     expect(getById).not.toHaveBeenCalled();
     expect(interaction.showModal).not.toHaveBeenCalled();
     expect(safeReply).toHaveBeenCalledWith(interaction, {
-      content: 'I do not know this item — pick one from the list.',
+      content: 'I do not know this item. Pick one from the list.',
       flags: 64,
     });
   });
@@ -92,14 +97,27 @@ describe('/watch handle', () => {
     expect(interaction.showModal).toHaveBeenCalledTimes(1);
     const modal = (interaction.showModal as ReturnType<typeof vi.fn>).mock.calls[0][0];
     const json = modal.toJSON();
-    expect(json.custom_id).toBe('watch:46');
+    expect(json.custom_id).toBe('watch:46:below');
     expect(json.title).toContain('Titanium bar');
+    // the direction is a command choice, so the modal keeps the threshold alone
+    expect(json.components).toHaveLength(1);
     const inputs = json.components.flatMap((row: { components: Array<{ custom_id: string; value?: string }> }) => row.components);
     expect(inputs.find((input: { custom_id: string; value?: string }) => input.custom_id === 'threshold')?.value).toBe('3389');
   });
 
+  it('carries the direction the command picked into the modal', async () => {
+    const interaction = commandInteraction({
+      options: { getString: (name: string) => (name === 'direction' ? 'above' : '46') },
+    });
+
+    await handle(interaction);
+
+    const modal = (interaction.showModal as ReturnType<typeof vi.fn>).mock.calls[0][0];
+    expect(modal.toJSON().custom_id).toBe('watch:46:above');
+  });
+
   it('leaves the threshold empty when the item has no ask', async () => {
-    latestQuotes.mockResolvedValueOnce(new Map([[46, { itemId: 46, ask: 0 }]]));
+    latestQuote.mockResolvedValueOnce({ itemId: 46, ask: 0 });
     const interaction = commandInteraction();
 
     await handle(interaction);
@@ -120,14 +138,14 @@ describe('/watch handle', () => {
 });
 
 describe('/watch modal', () => {
-  it('rejects a direction other than below or above', async () => {
+  it('rejects a direction other than below or above when an old card asked for one', async () => {
     const interaction = modalInteraction('watch:46', { direction: 'sideways', threshold: '3200' });
 
     await handleWatchModal(interaction);
 
     expect(add).not.toHaveBeenCalled();
     expect(safeReply).toHaveBeenCalledWith(interaction, {
-      content: 'The direction must be **below** or **above**.',
+      content: 'The direction must be **below** or **above**. Run `/watch` again to retry.',
       flags: 64,
     });
   });
@@ -135,19 +153,19 @@ describe('/watch modal', () => {
   it.each(['abc', '0', '-5', '1.5', '99999999999999999999'])(
     'rejects the threshold %s',
     async (threshold) => {
-      const interaction = modalInteraction('watch:46', { direction: 'below', threshold });
+      const interaction = modalInteraction('watch:46:below', { threshold });
 
       await handleWatchModal(interaction);
 
       expect(add).not.toHaveBeenCalled();
       expect(safeReply).toHaveBeenCalledWith(interaction, {
-        content: 'The threshold must be a positive whole number of gold.',
+        content: 'The threshold must be a positive whole number of gold. Run `/watch` again to retry.',
         flags: 64,
       });
     }
   );
 
-  it('trims and lowercases the direction', async () => {
+  it('trims and lowercases a direction typed on an old card', async () => {
     const interaction = modalInteraction('watch:46', { direction: '  BELOW ', threshold: ' 3200 ' });
 
     await handleWatchModal(interaction);
@@ -157,7 +175,7 @@ describe('/watch modal', () => {
 
   it('rejects an item the catalogue does not know', async () => {
     getById.mockResolvedValueOnce(null);
-    const interaction = modalInteraction('watch:46', { direction: 'below', threshold: '3200' });
+    const interaction = modalInteraction('watch:46:below', { threshold: '3200' });
 
     await handleWatchModal(interaction);
 
@@ -165,8 +183,17 @@ describe('/watch modal', () => {
     expect(safeReply).toHaveBeenCalledWith(interaction, { content: 'I do not know this item.', flags: 64 });
   });
 
+  it('says the alert fires on the next check when the price is already past the threshold', async () => {
+    const interaction = modalInteraction('watch:46:below', { threshold: '4000' });
+
+    await handleWatchModal(interaction);
+
+    const embed = safeReply.mock.calls[0][1].embeds[0].toJSON();
+    expect(embed.description).toContain('already below that');
+  });
+
   it('arms the alert and confirms the threshold and the ask', async () => {
-    const interaction = modalInteraction('watch:46', { direction: 'above', threshold: '4000' });
+    const interaction = modalInteraction('watch:46:above', { threshold: '4000' });
 
     await handleWatchModal(interaction);
 
@@ -184,7 +211,7 @@ describe('/watch modal', () => {
 
   it('answers a reference id when arming throws', async () => {
     add.mockRejectedValueOnce(new Error('db down'));
-    const interaction = modalInteraction('watch:46', { direction: 'below', threshold: '3200' });
+    const interaction = modalInteraction('watch:46:below', { threshold: '3200' });
 
     await handleWatchModal(interaction);
 

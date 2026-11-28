@@ -37,6 +37,15 @@ const MIN_SAMPLES = 30;
 /** The fewest hours with data an item needs in 24h to be eligible. */
 const MIN_HOURS = 12;
 
+/**
+ * The fewest units offered over the whole window for a card to be worth posting.
+ *
+ * Measured on eight days of production book: without it 1.38 cards a day, a third
+ * of them items offering two or six units in a week; with it at 20, 0.63 a day and
+ * every posted finding still held 92% of the time.
+ */
+const MIN_ASK_VOLUME = 20;
+
 /** A row of `book_hourly` as Postgres returns it. */
 interface HourRow {
   item_id: number;
@@ -149,6 +158,7 @@ export class InsightStore {
       // Weight comes from the whole window, not the last 24h: a dry item has zero
       // ask volume there by construction, which would score every finding zero.
       const volume = series.reduce((sum, hour) => sum + hour.askVolume, 0);
+      if (volume < MIN_ASK_VOLUME) continue;
       eligible.push({ itemId, series, volume, impact: 0 });
     }
 
@@ -207,39 +217,72 @@ export class InsightStore {
    * The rows are marked sent before the post, so two channels can never post
    * the same finding; a failed post loses it, which is better than a duplicate.
    */
-  static async claim(channelId: string, limit = 3): Promise<Insight[]> {
+  static async undeliveredFor(channelId: string, limit = 3): Promise<Insight[]> {
+    // A finding reaches every channel that asked for insights: the queue is shared
+    // by subscription, not owned by whichever channel polls first.
     const res = await query<QueuedRow>(
-      `SELECT id, item_id, pattern, state, score, body, fired_at, window_end
-       FROM insights
-       WHERE status = 'queued' AND fired_at > NOW() - INTERVAL '${QUEUE_TTL}'
-       ORDER BY score DESC, fired_at
-       LIMIT ${MAX_CANDIDATES}`
+      `SELECT i.id, i.item_id, i.pattern, i.state, i.score, i.body, i.fired_at, i.window_end
+       FROM insights i
+       WHERE i.fired_at > NOW() - INTERVAL '${QUEUE_TTL}'
+         AND NOT EXISTS (
+           SELECT 1 FROM insight_deliveries d
+           WHERE d.insight_id = i.id AND d.channel_id = $1
+         )
+       ORDER BY i.score DESC, i.fired_at
+       LIMIT ${MAX_CANDIDATES}`,
+      [channelId]
     );
 
-    const picked = pickDiverse(res.rows.map(toInsight), limit);
-    if (picked.length === 0) return [];
+    return pickDiverse(res.rows.map(toInsight), limit);
+  }
+
+  /**
+   * Record that a channel accepted these findings, so its next tick skips them.
+   *
+   * Written after a successful post, like `vault_deliveries`: a refused post is
+   * retried instead of lost. `status` flips on the first delivery, which keeps one
+   * pending row per item and pattern and keeps the three-day cooldown honest.
+   */
+  static async markDelivered(channelId: string, ids: string[]): Promise<void> {
+    if (ids.length === 0) return;
 
     await query(
-      `UPDATE insights SET status = 'sent', sent_at = NOW(), channel_id = $1
-       WHERE id = ANY($2::bigint[]) AND status = 'queued'`,
-      [channelId, picked.map((row) => row.id)]
+      `INSERT INTO insight_deliveries (insight_id, channel_id)
+       SELECT unnest($1::bigint[]), $2
+       ON CONFLICT DO NOTHING`,
+      [ids, channelId]
     );
-
-    return picked;
+    await query(
+      `UPDATE insights SET status = 'sent', sent_at = COALESCE(sent_at, NOW()), channel_id = COALESCE(channel_id, $1)
+       WHERE id = ANY($2::bigint[]) AND status = 'queued'`,
+      [channelId, ids]
+    );
   }
 
-  /** Drop queued findings that did not earn a slot within a day. */
+  /**
+   * Drop findings past the news horizon, and sent rows once the cooldown that
+   * reads them has passed. Their deliveries go with them.
+   */
   static async expire(): Promise<number> {
-    const res = (await query(
+    const queued = await query(
       `DELETE FROM insights WHERE status = 'queued' AND fired_at < NOW() - INTERVAL '${QUEUE_TTL}'`
-    )) as { rowCount: number | null };
-    return res.rowCount ?? 0;
+    );
+    const sent = await query(
+      `DELETE FROM insights WHERE status = 'sent' AND sent_at < NOW() - make_interval(secs => ${COOLDOWN_MS / 1000})`
+    );
+    return (queued.rowCount ?? 0) + (sent.rowCount ?? 0);
   }
 
-  /** Queued findings still waiting, for the diagnostic log line. */
-  static async queuedCount(): Promise<number> {
+  /** Findings this channel has not received yet, for its list line. */
+  static async pendingCount(channelId: string): Promise<number> {
     const res = await query<{ count: string }>(
-      "SELECT count(*) AS count FROM insights WHERE status = 'queued'"
+      `SELECT count(*) AS count FROM insights i
+       WHERE i.fired_at > NOW() - INTERVAL '${QUEUE_TTL}'
+         AND NOT EXISTS (
+           SELECT 1 FROM insight_deliveries d
+           WHERE d.insight_id = i.id AND d.channel_id = $1
+         )`,
+      [channelId]
     );
     return Number(res.rows[0]?.count ?? 0);
   }

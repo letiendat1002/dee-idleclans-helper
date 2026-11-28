@@ -226,7 +226,7 @@ export function rangeControls(
 ): ActionRowBuilder<StringSelectMenuBuilder | ButtonBuilder>[] {
   const menu = new StringSelectMenuBuilder()
     .setCustomId(`graph:range:${itemId}`)
-    .setPlaceholder(`Range: ${range}`)
+    .setPlaceholder(`Range: ${RANGE_LABEL[range]}`)
     .addOptions(
       RANGES.map((value) => ({
         label: RANGE_LABEL[value],
