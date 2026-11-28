@@ -101,7 +101,9 @@ Docs: `docs/GUIDE.md` and `docs/DISCORD-TESTING.md` for the two `/price` buttons
 muted-card rule, `docs/CONVENTIONS.md` for what `ui/share.ts` now holds and for §9 now pointing
 at `DEFERRED.md` instead of repeating it, `docs/DEFERRED.md` (D2 and D11 closed, D24 closed with
 its measurement, G6 untracked as out of scope, G7 corrected), `docs/ROADMAP.md` row for this
-release, `docs/UI-DESIGN.md` and `docs/VOICE.md` for the insight card wording and the full surface
+release, three more rows now that the batch is closed (vault name check, watch direction, insight
+delivery per channel), `docs/DEFERRED.md` (G11 closed, G12 recorded), `docs/ARCHITECTURE.md` for the
+three insight tables, `docs/UI-DESIGN.md` and `docs/VOICE.md` for the insight card wording and the full surface
 list (`/insight`, `/vault`, the watchlist menu, the showcase), the credit placement and the
 one `danger` token that no surface drew; `docs/UI-DESIGN.md`, `docs/VOICE.md`, `docs/GUIDE.md`,
 `README.md` and `PRODUCT.md` for the shipped `/help` links, the `/watch` and `/graph` wording, and
