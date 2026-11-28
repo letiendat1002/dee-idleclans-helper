@@ -1,22 +1,24 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 
-const { logger, safeReply, check, queryMock } = vi.hoisted(() => ({
+const { logger, safeReply, check, queryMock, clanLogs } = vi.hoisted(() => ({
   logger: { debug: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn() },
   safeReply: vi.fn(),
   check: vi.fn(),
   queryMock: vi.fn(),
+  clanLogs: vi.fn(),
 }));
 
 vi.mock('../utils/logger.js', () => ({ createLogger: () => logger }));
 vi.mock('../ui/reply.js', () => ({ safeReply }));
 vi.mock('../utils/RateLimiter.js', () => ({ rateLimiter: { check } }));
 vi.mock('../db/pool.js', () => ({ query: queryMock, pool: { connect: vi.fn() } }));
+vi.mock('../services/IdleClansApi.js', () => ({ getClanLogs: clanLogs }));
 
 import { ChannelType, MessageFlags, type APIEmbed, type ChatInputCommandInteraction } from 'discord.js';
 import { DeeError } from '../utils/errors.js';
 import { MAX_VAULT_CHANNELS_PER_GUILD } from '../services/VaultLog.js';
 import { ICONS } from '../ui/theme.js';
-import { handle } from './vault.js';
+import { builder, handle } from './vault.js';
 
 /** One row of the fake `vault_channels` table. */
 interface ChannelRow {
@@ -183,12 +185,35 @@ function fake(options: FakeOptions = {}): {
   };
 }
 
+/** One entry of the clan log the game would answer with. */
+const LOG_ENTRY = {
+  clanName: 'AOE',
+  memberUsername: 'member-1',
+  message: 'member-1 added 1x Gold (tier 1).',
+  timestamp: '2026-11-01T00:00:00Z',
+};
+
 beforeEach(() => {
   vi.clearAllMocks();
   channelRows = [];
   eventRows = [];
   check.mockResolvedValue(undefined);
+  clanLogs.mockResolvedValue([LOG_ENTRY]);
   stubPool();
+});
+
+describe('/vault builder', () => {
+  it('asks for the clan as text on add, because the picker cannot list a clan the guild does not follow', () => {
+    const subs = builder.toJSON().options as Array<{
+      name: string;
+      options?: Array<{ name: string; autocomplete?: boolean }>;
+    }>;
+    const clanOf = (name: string) =>
+      subs.find((sub) => sub.name === name)?.options?.find((opt) => opt.name === 'clan');
+
+    expect(clanOf('add')?.autocomplete).toBeUndefined();
+    expect(clanOf('remove')?.autocomplete).toBe(true);
+  });
 });
 
 describe('/vault handle', () => {
@@ -237,6 +262,45 @@ describe('/vault handle', () => {
     const embed = editReply.mock.calls[0][0].embeds?.[0].toJSON();
     expect(embed?.title).toContain('Clan vault on');
     expect(embed?.description).toContain('AOE');
+    expect(embed?.description).toContain('starts with the next entry');
+    expect(embed?.description).not.toContain('could not be checked');
+  });
+
+  it('refuses a clan name the game does not know, and subscribes nothing', async () => {
+    clanLogs.mockResolvedValue([]);
+    const { interaction, editReply } = fake({
+      memberPermissions: true,
+      botPost: true,
+      subcommand: 'add',
+      clanValue: 'DeeCrop',
+    });
+
+    await handle(interaction);
+
+    expect(channelRows).toHaveLength(0);
+    const content = editReply.mock.calls[0][0].content as string;
+    expect(content).toContain('DeeCrop');
+    expect(content).toContain('capital letters');
+  });
+
+  it('subscribes when the game cannot be reached, because a poll can still pick the clan up', async () => {
+    clanLogs.mockRejectedValue(new Error('503 Service Unavailable'));
+    const { interaction, editReply } = fake({
+      memberPermissions: true,
+      botPost: true,
+      subcommand: 'add',
+      clanValue: 'AOE',
+    });
+
+    await handle(interaction);
+
+    expect(channelRows).toHaveLength(1);
+    expect(logger.warn).toHaveBeenCalledWith(
+      'clan check failed, subscribing anyway',
+      expect.objectContaining({ clanName: 'AOE' })
+    );
+    const embed = editReply.mock.calls[0][0].embeds?.[0].toJSON();
+    expect(embed?.description).toContain('could not be checked');
   });
 
   it('names the channel cap in the reply of a subscription', async () => {
@@ -358,7 +422,7 @@ describe('/vault handle', () => {
     expect(embed?.description).toContain('AOE');
     expect(embed?.description).toContain(`2 of ${MAX_VAULT_CHANNELS_PER_GUILD} channels subscribed`);
     expect(embed?.description).toContain('nothing posted yet');
-    expect(embed?.description).toContain('last post 11-25 10:12 UTC');
+    expect(embed?.description).toContain('last post 25 Nov, 10:12 UTC');
   });
 
   it('shows the newest entries of a clan, grouped by direction', async () => {
@@ -408,7 +472,7 @@ describe('/vault handle', () => {
     await handle(interaction);
 
     const embed = editReply.mock.calls[0][0].embeds?.[0].toJSON();
-    expect(embed?.description).toBe(`${ICONS.vault} No entries recorded for AOE.`);
+    expect(embed?.description).toBe(`${ICONS.vault} No entries recorded for AOE in the last 14 days.`);
   });
 
   it('counts distinct channels, not subscriptions, against the cap', async () => {
