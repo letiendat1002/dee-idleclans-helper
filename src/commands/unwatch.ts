@@ -49,7 +49,7 @@ export async function handle(interaction: ChatInputCommandInteraction): Promise<
     const item = Number.isInteger(itemId) ? await ItemCatalogue.getById(itemId) : null;
 
     if (!item) {
-      await interaction.editReply({ content: 'I do not know this item — pick one from the list.' });
+      await interaction.editReply({ content: 'I do not know this item. Pick one from the list.' });
       return;
     }
 

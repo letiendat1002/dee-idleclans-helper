@@ -67,6 +67,7 @@ export function buildShowcaseEmbed(avatarUrl: string | null = null): EmbedBuilde
     .setDescription(
       [
         '**What it answers**',
+        `${ICONS.margin} \`/price\` — the sell price and buy order of an item, right now`,
         `${ICONS.alert} \`/watch\` and \`/digest\` — a DM when a price crosses your threshold, and the notable moves in your channel`,
         '',
         'Every answer comes from the same 2-minute snapshot, so two players quoting a price in the same minute see the same number.',

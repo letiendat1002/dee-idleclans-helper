@@ -271,8 +271,10 @@ describe('/price share', () => {
     type CardRow = { toJSON(): { components: Array<{ custom_id: string }> } };
     const lastReply = editReply.mock.calls.at(-1)?.[0] as unknown as { components?: CardRow[] } | undefined;
     const shared = lastReply?.components?.[0]?.toJSON();
-    expect(shared?.components[0]?.custom_id).toBe('price:share:46');
-    expect(shared?.components[1]?.custom_id).toBe('price:watch:46');
+    // one watch button per direction, so no card ever asks anyone to type a direction
+    expect(shared?.components[0]?.custom_id).toBe('price:watch:46:below');
+    expect(shared?.components[1]?.custom_id).toBe('price:watch:46:above');
+    expect(shared?.components[2]?.custom_id).toBe('price:share:46');
   });
 
   it('puts no share button on a card that quotes nothing', async () => {
@@ -361,7 +363,7 @@ describe('/price watch button', () => {
 
   it('opens the watch modal on this item, pre-filled with its sell price', async () => {
     latestQuote.mockResolvedValue({ ask: 148 });
-    const { interaction, showModal } = fakeClick('price:watch:46');
+    const { interaction, showModal } = fakeClick('price:watch:46:above');
 
     await handleWatchButton(interaction);
 
@@ -370,8 +372,25 @@ describe('/price watch button', () => {
       toJSON(): { custom_id: string; components: Array<{ components: Array<{ custom_id: string; value?: string }> }> };
     };
     const json = modal.toJSON();
+    expect(json.custom_id).toBe('watch:46:above');
+    // the direction is already known, so the modal asks for the number only
+    expect(json.components).toHaveLength(1);
+    expect(json.components[0].components[0].value).toBe('148');
+  });
+
+  it('keeps the typed direction row for a card drawn before the change', async () => {
+    latestQuote.mockResolvedValue({ ask: 148 });
+    const { interaction, showModal } = fakeClick('price:watch:46');
+
+    await handleWatchButton(interaction);
+
+    const modal = showModal.mock.calls[0][0] as unknown as {
+      toJSON(): { custom_id: string; components: Array<{ components: Array<{ custom_id: string }> }> };
+    };
+    const json = modal.toJSON();
     expect(json.custom_id).toBe('watch:46');
-    expect(json.components[1].components[0].value).toBe('148');
+    expect(json.components).toHaveLength(2);
+    expect(json.components[0].components[0].custom_id).toBe('direction');
   });
 
   it('drops a modal Discord no longer accepts instead of throwing', async () => {

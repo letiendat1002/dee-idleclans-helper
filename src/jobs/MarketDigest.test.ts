@@ -462,11 +462,11 @@ describe('MarketDigest.run', () => {
     expect(description.startsWith('3 liquid items tracked · 3 notable moves since 13:30 UTC')).toBe(true);
     // no fence: inside one the custom emoji and the bold names would print as raw markup
     expect(description).not.toContain('```');
-    expect(description).toContain(`${ICONS.up} **Meteorite ore**  750g → 812g  (+8.3%)`);
+    expect(description).toContain(`${ICONS.up} **Meteorite ore**  avg 750g → now 812g  (+8.3%)`);
     expect(description).toContain('-# at 24h high · volume 32,776');
-    expect(description).toContain(`${ICONS.down} **Titanium ore**  652g → 634g  (-2.8%)`);
+    expect(description).toContain(`${ICONS.down} **Titanium ore**  avg 652g → now 634g  (-2.8%)`);
     expect(description).toContain('-# at 24h low · volume 78,077');
-    expect(description).toContain(`${ICONS.down} **Cooked carp**  179g → 176g  (-1.7%)`);
+    expect(description).toContain(`${ICONS.down} **Cooked carp**  avg 179g → now 176g  (-1.7%)`);
     expect(description).toContain('-# at 24h low · volume 788,774');
   });
 
@@ -498,6 +498,24 @@ describe('MarketDigest.run', () => {
     expect(description).toContain('trade avg 1d 750g · 7d 812g · 30d 900g');
   });
 
+  it('omits a trade-average window the game reported as zero', async () => {
+    stubPool({ quotes: QUOTES, seen: SEEN, histories: [] });
+    vi.mocked(getPriceAverages).mockResolvedValue({
+      avg1d: 0,
+      avg7d: 812,
+      avg30d: null,
+      tradeVolume1d: 0,
+    });
+    const { client, sends } = fakeClient([{ id: CHANNEL }]);
+
+    await MarketDigest.run(client, GUILD, [subscription()]);
+
+    const description = sentEmbed(sends.get(CHANNEL)!).description ?? '';
+    expect(description).toContain('trade avg 7d 812g');
+    expect(description).not.toContain('1d 0g');
+    expect(description).not.toContain('30d');
+  });
+
   it('rounds a fractional average instead of printing its full precision', async () => {
     stubPool({ quotes: QUOTES, seen: SEEN, histories: [] });
     detectSignalsMock.mockReturnValue([
@@ -510,7 +528,7 @@ describe('MarketDigest.run', () => {
     const description = sentEmbed(sends.get(CHANNEL)!).description ?? '';
     expect(description).toContain('-# at 24h high · volume');
     expect(description).not.toContain('35.542');
-    expect(description).toContain('36g → 148g');
+    expect(description).toContain('avg 36g → now 148g');
   });
 
   it('titles the embed with the current time and the fixed footer', async () => {
@@ -521,7 +539,7 @@ describe('MarketDigest.run', () => {
 
     const embed = sentEmbed(sends.get(CHANNEL)!);
     expect(embed.title).toBe('Market Watch — 14:30 UTC');
-    expect(embed.footer?.text).toContain('refreshed every 2 minutes');
+    expect(embed.footer?.text).toBe('Sell prices · snapshot 14:30 UTC');
   });
 
   it('skips an item that already signalled for the guild within six hours', async () => {

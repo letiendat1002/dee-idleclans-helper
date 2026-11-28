@@ -80,6 +80,29 @@ beforeEach(() => {
 });
 
 describe('/watchlist handle', () => {
+  it('names an item the catalogue no longer holds instead of printing its id', async () => {
+    getByIds.mockResolvedValue(new Map());
+    latestQuotesFor.mockResolvedValue(new Map());
+    list.mockResolvedValue([
+      {
+        id: 9,
+        itemId: 46,
+        direction: 'above',
+        threshold: 4_000,
+        armed: true,
+        delivered: true,
+        lastFiredAt: null,
+      },
+    ]);
+    const { interaction, editReply } = fakeHandle();
+
+    await handle(interaction);
+
+    const embed = editReply.mock.calls[0][0].embeds?.[0].toJSON();
+    expect(embed?.description).toContain('**Unknown item**');
+    expect(embed?.description).toContain('no sell order');
+  });
+
   it('acknowledges before the limiter, then answers a refusal', async () => {
     check.mockRejectedValueOnce(new DeeError('⏱ Slow down', 'E1', 'E1_004'));
     const { interaction, deferReply } = fakeHandle();
@@ -117,6 +140,7 @@ describe('/watchlist handle', () => {
     expect(embed?.description).toContain('Titanium bar');
     expect(embed?.description).toContain('DM blocked');
     expect(embed?.description).toContain('Fired — re-arms when the price comes back');
+    expect(embed?.description).toContain('sell price 3,389g');
     expect(options.components?.[0].toJSON().components[0].options).toHaveLength(3);
   });
 
@@ -153,15 +177,24 @@ describe('/watchlist handle', () => {
 
 describe('/watchlist select menu', () => {
   /** A select-menu interaction with the given value. */
-  function fakeMenu(value: string): StringSelectMenuInteraction {
+  function fakeMenu(value: string): {
+    interaction: StringSelectMenuInteraction;
+    update: ReturnType<typeof vi.fn>;
+  } {
+    const update = vi.fn().mockResolvedValue(undefined);
     return {
-      user: { id: 'user-1' },
-      values: [value],
-    } as unknown as StringSelectMenuInteraction;
+      update,
+      interaction: {
+        user: { id: 'user-1' },
+        client: { user: { displayAvatarURL: () => 'https://cdn.example/avatar.png' } },
+        values: [value],
+        update,
+      } as unknown as StringSelectMenuInteraction,
+    };
   }
 
   it('rejects a non-integer row id before touching the database', async () => {
-    await handleWatchlistMenu(fakeMenu('abc'));
+    await handleWatchlistMenu(fakeMenu('abc').interaction);
 
     expect(removeById).not.toHaveBeenCalled();
     expect(safeReply).toHaveBeenCalledWith(expect.anything(), {
@@ -173,7 +206,7 @@ describe('/watchlist select menu', () => {
   it('reports an already-removed alert', async () => {
     removeById.mockResolvedValueOnce(0);
 
-    await handleWatchlistMenu(fakeMenu('7'));
+    await handleWatchlistMenu(fakeMenu('7').interaction);
 
     expect(removeById).toHaveBeenCalledWith(7, 'user-1');
     expect(safeReply).toHaveBeenCalledWith(expect.anything(), {
@@ -182,19 +215,32 @@ describe('/watchlist select menu', () => {
     });
   });
 
-  it('confirms the removal', async () => {
-    await handleWatchlistMenu(fakeMenu('7'));
+  it('re-renders the card in place after a removal', async () => {
+    list.mockResolvedValueOnce([row({ id: 8 })]);
 
-    expect(safeReply).toHaveBeenCalledWith(expect.anything(), {
-      content: 'Removed the alert.',
-      flags: 64,
-    });
+    const { interaction, update } = fakeMenu('7');
+    await handleWatchlistMenu(interaction);
+
+    expect(update).toHaveBeenCalledWith(
+      expect.objectContaining({
+        embeds: expect.any(Array),
+        components: expect.any(Array),
+      })
+    );
+  });
+
+  it('shows the empty state when the last alert goes', async () => {
+    const { interaction, update } = fakeMenu('7');
+    await handleWatchlistMenu(interaction);
+
+    const embed = (update.mock.calls[0][0] as ComponentsPayload).embeds?.[0].toJSON();
+    expect(embed?.title).toBe('Your watchlist is empty');
   });
 
   it('answers a reference id when the removal throws', async () => {
     removeById.mockRejectedValueOnce(new Error('db down'));
 
-    await handleWatchlistMenu(fakeMenu('7'));
+    await handleWatchlistMenu(fakeMenu('7').interaction);
 
     expect(safeReply).toHaveBeenCalledWith(expect.anything(), {
       content: expect.stringContaining(ICONS.warning),

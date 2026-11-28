@@ -71,21 +71,22 @@ export async function handle(interaction: ChatInputCommandInteraction): Promise<
           value: [
             '`/price <item>` — sell price, buy order and trade averages',
             '`/graph item <item> [range]` — average traded price over 24h, 7d, 30d or 1y',
-            '`/watch <item>` — arm a DM price alert',
+            '`/watch <item> <direction>` — arm a DM price alert',
             '`/unwatch <item>` — remove a price alert',
             '`/watchlist` — the items you watch, with their sell price',
+            'Price alerts arrive by DM: enable DMs from this server.',
           ].join('\n'),
         },
         {
           name: `${ICONS.digest} Server`,
           value: [
             '`/digest add #channel` — subscribe a channel to the market digest',
-            '`/digest remove` — unsubscribe a channel',
+            '`/digest remove #channel` — unsubscribe a channel',
             '`/digest list` — the digest channels of this server',
             '`/digest interval <hours> [minutes]` — how often the digest posts, 15 minutes to once a day',
             '`/insight add #channel` — subscribe a channel to the market insights',
-            '`/insight remove` · `/insight list` — the insight channel of this server',
-            '`/insight interval <hours>` — how often insights may post, 1 to 24 hours',
+            '`/insight remove #channel` · `/insight list` — the insight channel of this server',
+            '`/insight interval <hours>` — how often insights may post, 1, 2, 4, 6, 12 or 24 hours',
             'Access is set in Server Settings > Integrations · one channel per server for each',
           ].join('\n'),
         },
@@ -116,7 +117,7 @@ export async function handle(interaction: ChatInputCommandInteraction): Promise<
       // one plain line.
       .setFooter({
         text:
-          'Made by HRDDee · 5 uses per minute (except /help) · digest, insights and vault post publicly' +
+          'Made by HRDDee · 5 uses per minute per command (except /help) · digest, insights and vault post publicly' +
           catalogueLine(),
       });
 

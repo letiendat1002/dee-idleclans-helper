@@ -18,7 +18,6 @@ export const COLORS = {
   brand: 0x6366f1,
   success: 0x22c55e,
   warning: 0xf59e0b,
-  danger: 0xef4444,
   muted: 0x64748b,
 } as const;
 
@@ -85,6 +84,20 @@ export function formatUtcClock(date: Date): string {
   return `${hours}:${minutes}`;
 }
 
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'] as const;
+
+/** A UTC day, e.g. "28 Nov". One format everywhere, so no card invents its own. */
+export function formatUtcDayMonth(date: Date | string): string {
+  const value = typeof date === 'string' ? new Date(date) : date;
+  return `${value.getUTCDate()} ${MONTHS[value.getUTCMonth()]}`;
+}
+
+/** A UTC day and clock, e.g. "28 Nov, 05:56 UTC". */
+export function formatUtcDateTime(date: Date | string): string {
+  const value = typeof date === 'string' ? new Date(date) : date;
+  return `${formatUtcDayMonth(value)}, ${formatUtcClock(value)} UTC`;
+}
+
 /**
  * The author line of an embed: the bot's name, and its own avatar when the
  * client knows it, so every card is recognisable without shipping an asset.
@@ -99,7 +112,26 @@ export function brandAuthor(avatarUrl: string | null | undefined): { name: strin
  * price.
  */
 export function formatMoney(value: number): string {
-  return `${Math.round(value).toLocaleString('en-US')}g`;
+  return `${formatNumber(value)}g`;
+}
+
+/** A count with its thousands separator, e.g. `78,077`. Rounded, never fractional. */
+export function formatNumber(value: number): string {
+  return Math.round(value).toLocaleString('en-US');
+}
+
+/** `30 minutes`, `1 hour`, `1 hour 30 minutes`: a reply must never say "90 minutes". */
+export function formatInterval(minutes: number): string {
+  if (minutes < 60) return `${minutes} minutes`;
+  const hours = Math.floor(minutes / 60);
+  const rest = minutes % 60;
+  const hourLabel = `${hours} ${hours === 1 ? 'hour' : 'hours'}`;
+  return rest === 0 ? hourLabel : `${hourLabel} ${rest} minutes`;
+}
+
+/** `1 channel`, `2 channels`: a reply must never say "1 channels". */
+export function countLabel(count: number): string {
+  return `${count} ${count === 1 ? 'channel' : 'channels'}`;
 }
 
 /** The footer of a price embed: which price it is, and the snapshot it came from. */
@@ -107,18 +139,6 @@ export function priceFooter(snapshotAt: Date | null): string {
   return snapshotAt === null
     ? 'Sell prices · no snapshot yet'
     : `Sell prices · snapshot ${formatUtcClock(snapshotAt)} UTC`;
-}
-
-/**
- * The footer of a daily card: which series it is, and the day it ends on.
- *
- * A daily card has no snapshot to stamp: its series ends on the last day the
- * rollup recorded, which is the only date it can honestly claim.
- */
-export function dailyPriceFooter(lastDay: string | null): string {
-  return lastDay === null
-    ? 'Sell prices · daily closes'
-    : `Sell prices · daily closes · last day ${lastDay}`;
 }
 
 /**
@@ -138,7 +158,7 @@ export function tradeAverageText(averages: PriceAverages | null | undefined): st
   }
   if (parts.length === 0) return null;
   if (averages.tradeVolume1d !== null) {
-    parts.push(`${averages.tradeVolume1d.toLocaleString('en-US')} traded (1d)`);
+    parts.push(`${formatNumber(averages.tradeVolume1d)} traded (1d)`);
   }
   return parts.join(' · ');
 }
