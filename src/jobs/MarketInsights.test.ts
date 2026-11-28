@@ -5,9 +5,10 @@ const {
   runMock,
   produceMock,
   expireMock,
-  claimMock,
+  undeliveredMock,
   listSubscriptionsMock,
   markSentMock,
+  markDeliveredMock,
   removeChannelMock,
   latestSnapshotAtMock,
   canPostMock,
@@ -15,9 +16,10 @@ const {
   runMock: vi.fn(),
   produceMock: vi.fn(),
   expireMock: vi.fn(),
-  claimMock: vi.fn(),
+  undeliveredMock: vi.fn(),
   listSubscriptionsMock: vi.fn(),
   markSentMock: vi.fn(),
+  markDeliveredMock: vi.fn(),
   removeChannelMock: vi.fn(),
   latestSnapshotAtMock: vi.fn(),
   canPostMock: vi.fn(),
@@ -25,7 +27,7 @@ const {
 
 vi.mock('../services/BookRollup.js', () => ({ BookRollup: { run: runMock } }));
 vi.mock('../services/InsightStore.js', () => ({
-  InsightStore: { produce: produceMock, expire: expireMock, claim: claimMock },
+  InsightStore: { produce: produceMock, expire: expireMock, undeliveredFor: undeliveredMock, markDelivered: markDeliveredMock },
 }));
 vi.mock('../services/InsightSettings.js', () => ({
   InsightSettings: {
@@ -157,9 +159,10 @@ describe('MarketInsights.tick', () => {
     runMock.mockResolvedValue({ done: true, hours: 48 });
     produceMock.mockResolvedValue({ scanned: true, queued: 0 });
     expireMock.mockResolvedValue(0);
-    claimMock.mockResolvedValue([]);
+    undeliveredMock.mockResolvedValue([]);
     listSubscriptionsMock.mockResolvedValue([]);
     markSentMock.mockResolvedValue(undefined);
+    markDeliveredMock.mockResolvedValue(undefined);
     removeChannelMock.mockResolvedValue(1);
     latestSnapshotAtMock.mockResolvedValue(new Date(NOW.getTime() - 60_000));
   });
@@ -178,17 +181,30 @@ describe('MarketInsights.tick', () => {
   it('posts the claimed findings without a notification and stamps the channel', async () => {
     const send = vi.fn().mockResolvedValue(undefined);
     listSubscriptionsMock.mockResolvedValue([SUBSCRIPTION]);
-    claimMock.mockResolvedValue([insight()]);
+    undeliveredMock.mockResolvedValue([insight()]);
 
     await MarketInsights.tick(clientWith(send, new Map([['20', { send }]])), NOW);
 
-    expect(claimMock).toHaveBeenCalledWith('20', 3);
+    expect(undeliveredMock).toHaveBeenCalledWith('20', 3);
     expect(send).toHaveBeenCalledTimes(1);
 
     const payload = send.mock.calls[0][0] as { flags: number; embeds: Array<{ toJSON(): { title?: string } }> };
     expect(payload.flags).toBe(4096);
     expect(payload.embeds[0].toJSON().title).toContain('Market Insight');
+    expect(markDeliveredMock).toHaveBeenCalledWith('20', ['1']);
+    expect(send.mock.invocationCallOrder[0]).toBeLessThan(markDeliveredMock.mock.invocationCallOrder[0]);
     expect(markSentMock).toHaveBeenCalledWith('10', '20');
+  });
+
+  it('leaves the findings unrecorded when the post is refused, so the next tick retries', async () => {
+    const send = vi.fn().mockRejectedValue(new Error('Missing Permissions'));
+    listSubscriptionsMock.mockResolvedValue([SUBSCRIPTION]);
+    undeliveredMock.mockResolvedValue([insight()]);
+
+    await MarketInsights.tick(clientWith(send, new Map([['20', { send }]])), NOW);
+
+    expect(markDeliveredMock).not.toHaveBeenCalled();
+    expect(markSentMock).not.toHaveBeenCalled();
   });
 
   it('refuses to post when the snapshot is stale', async () => {
@@ -198,7 +214,7 @@ describe('MarketInsights.tick', () => {
 
     await MarketInsights.tick(clientWith(send, new Map([['20', { send }]])), NOW);
 
-    expect(claimMock).not.toHaveBeenCalled();
+    expect(undeliveredMock).not.toHaveBeenCalled();
     expect(send).not.toHaveBeenCalled();
   });
 
@@ -208,7 +224,7 @@ describe('MarketInsights.tick', () => {
 
     await MarketInsights.tick(clientWith(vi.fn(), new Map([['20', { send: vi.fn() }]])), NOW);
 
-    expect(claimMock).not.toHaveBeenCalled();
+    expect(undeliveredMock).not.toHaveBeenCalled();
   });
 
   it('waits for the rate cap', async () => {
@@ -219,7 +235,7 @@ describe('MarketInsights.tick', () => {
 
     await MarketInsights.tick(clientWith(send, new Map([['20', { send }]])), NOW);
 
-    expect(claimMock).not.toHaveBeenCalled();
+    expect(undeliveredMock).not.toHaveBeenCalled();
   });
 
   it('drops a subscription whose channel is gone', async () => {
@@ -228,7 +244,7 @@ describe('MarketInsights.tick', () => {
     await MarketInsights.tick(clientWith(vi.fn()), NOW);
 
     expect(removeChannelMock).toHaveBeenCalledWith('10', '20');
-    expect(claimMock).not.toHaveBeenCalled();
+    expect(undeliveredMock).not.toHaveBeenCalled();
   });
 
   it('drops a subscription whose channel it may no longer post in', async () => {
@@ -243,7 +259,7 @@ describe('MarketInsights.tick', () => {
   it('keeps the subscription when the post fails and does not stamp it', async () => {
     const send = vi.fn().mockRejectedValue(new Error('missing access'));
     listSubscriptionsMock.mockResolvedValue([SUBSCRIPTION]);
-    claimMock.mockResolvedValue([insight()]);
+    undeliveredMock.mockResolvedValue([insight()]);
 
     await expect(MarketInsights.tick(clientWith(send, new Map([['20', { send }]])), NOW)).resolves.toBeUndefined();
 

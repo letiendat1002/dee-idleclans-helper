@@ -8,7 +8,7 @@ const {
   listChannelsMock,
   setIntervalMinutesMock,
   canPostMock,
-  queuedCountMock,
+  pendingCountMock,
 } = vi.hoisted(() => ({
   checkMock: vi.fn(),
   addChannelMock: vi.fn(),
@@ -16,12 +16,12 @@ const {
   listChannelsMock: vi.fn(),
   setIntervalMinutesMock: vi.fn(),
   canPostMock: vi.fn(),
-  queuedCountMock: vi.fn(),
+  pendingCountMock: vi.fn(),
 }));
 
 vi.mock('../utils/RateLimiter.js', () => ({ rateLimiter: { check: checkMock } }));
 vi.mock('../ui/channel.js', () => ({ canPost: canPostMock }));
-vi.mock('../services/InsightStore.js', () => ({ InsightStore: { queuedCount: queuedCountMock } }));
+vi.mock('../services/InsightStore.js', () => ({ InsightStore: { pendingCount: pendingCountMock } }));
 vi.mock('../services/InsightSettings.js', () => ({
   MAX_CHANNELS_PER_GUILD: 1,
   InsightSettings: {
@@ -97,7 +97,7 @@ beforeEach(() => {
   addChannelMock.mockResolvedValue({ ...SUBSCRIBED, channelId: '21' });
   removeChannelMock.mockResolvedValue(1);
   setIntervalMinutesMock.mockResolvedValue(360);
-  queuedCountMock.mockResolvedValue(0);
+  pendingCountMock.mockResolvedValue(0);
 });
 
 describe('/insight add', () => {
@@ -181,7 +181,7 @@ describe('/insight list', () => {
     listChannelsMock.mockResolvedValue([
       { ...SUBSCRIBED, lastSentAt: new Date('2026-11-27T04:05:00Z') },
     ]);
-    queuedCountMock.mockResolvedValue(2);
+    pendingCountMock.mockResolvedValue(2);
     const call = interaction('list');
 
     await handle(call);
@@ -193,13 +193,14 @@ describe('/insight list', () => {
     expect(text).toContain('2 findings waiting');
   });
 
-  it('says the queue is empty', async () => {
+  it('drops the waiting count when nothing is pending', async () => {
     listChannelsMock.mockResolvedValue([SUBSCRIBED]);
+    pendingCountMock.mockResolvedValue(0);
     const call = interaction('list');
 
     await handle(call);
 
-    expect(await repliedText(call)).toContain('0 findings waiting');
+    expect(await repliedText(call)).not.toContain('waiting');
   });
 
   it('says that nothing was posted yet', async () => {

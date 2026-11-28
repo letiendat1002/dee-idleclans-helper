@@ -10,7 +10,15 @@
 import { EmbedBuilder, type Client, type SendableChannels } from 'discord.js';
 import { createLogger } from '../utils/logger.js';
 import { canPost } from '../ui/channel.js';
-import { COLORS, brandAuthor, formatMoney, formatUtcClock } from '../ui/theme.js';
+import {
+  COLORS,
+  brandAuthor,
+  formatMoney,
+  formatNumber,
+  formatUtcClock,
+  formatUtcDateTime,
+  formatUtcDayMonth,
+} from '../ui/theme.js';
 import { SnapshotStore } from '../services/SnapshotStore.js';
 import { BookRollup } from '../services/BookRollup.js';
 import { InsightSettings, type InsightChannel } from '../services/InsightSettings.js';
@@ -30,15 +38,6 @@ const SUPPRESS_NOTIFICATIONS = 4096;
 /** The most findings one post carries. */
 const MAX_STANZAS = 3;
 
-/** Month names, because `toLocaleDateString` differs by runtime. */
-const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-
-/** `26 Nov`, in UTC. */
-function dayMonth(value: Date | string): string {
-  const date = new Date(value);
-  return `${date.getUTCDate()} ${MONTHS[date.getUTCMonth()]}`;
-}
-
 /** `1 hour`, `4 hours`, `24 hours`: a footer must not say `1 hours`. */
 function cadence(minutes: number): string {
   if (minutes < 60) return `${minutes} minutes`;
@@ -48,7 +47,7 @@ function cadence(minutes: number): string {
 
 /** `25 hours`, `4 days`: a duration the reader does not have to divide. */
 function duration(hours: number): string {
-  if (hours < 48) return `${hours} hours`;
+  if (hours < 48) return `${hours} ${hours === 1 ? 'hour' : 'hours'}`;
   const days = Math.floor(hours / 24);
   return `${days} ${days === 1 ? 'day' : 'days'}`;
 }
@@ -62,10 +61,8 @@ export function stanza(insight: Insight): string {
 
   const parts: string[] = [];
   if (body.ask !== null && body.ask !== undefined) parts.push(`last sell order ${formatMoney(body.ask)}`);
-  if (body.lastOfferVolume) parts.push(`${body.lastOfferVolume} units`);
-  if (body.lastOfferAt) {
-    parts.push(`${dayMonth(body.lastOfferAt)}, ${formatUtcClock(new Date(body.lastOfferAt))} UTC`);
-  }
+  if (body.lastOfferVolume) parts.push(`${formatNumber(body.lastOfferVolume)} units`);
+  if (body.lastOfferAt) parts.push(formatUtcDateTime(body.lastOfferAt));
 
   return parts.length > 0 ? [head, `-# ${parts.join(' · ')}`].join('\n') : head;
 }
@@ -86,7 +83,7 @@ export function buildEmbed(
   return new EmbedBuilder()
     .setColor(COLORS.brand)
     .setAuthor(brandAuthor(avatarUrl))
-    .setTitle(`Market Insight — ${dayMonth(snapshotAt)}`)
+    .setTitle(`Market Insight — ${formatUtcDayMonth(snapshotAt)}`)
     .setDescription(`-# ${scope}\n\n${insights.map(stanza).join('\n\n')}`)
     .setFooter({ text: `Sell prices · hourly book · snapshot ${formatUtcClock(snapshotAt)} UTC` });
 }
@@ -161,7 +158,7 @@ export class MarketInsights {
       const channel = await MarketInsights.postableChannel(client, subscription);
       if (!channel) continue;
 
-      const insights = await InsightStore.claim(subscription.channelId, MAX_STANZAS);
+      const insights = await InsightStore.undeliveredFor(subscription.channelId, MAX_STANZAS);
       if (insights.length === 0) continue;
 
       try {
@@ -169,18 +166,21 @@ export class MarketInsights {
           embeds: [buildEmbed(insights, subscription.intervalMin, snapshotAt, avatarUrl)],
           flags: SUPPRESS_NOTIFICATIONS,
         });
-        await InsightSettings.markSent(subscription.guildId, subscription.channelId);
-        logger.info('insight posted', {
-          channelId: subscription.channelId,
-          posted: insights.length,
-          ids: insights.map((row) => row.id),
-        });
       } catch (err) {
         logger.error('insight post failed for a channel', {
           channelId: subscription.channelId,
           error: err instanceof Error ? err.message : String(err),
         });
+        continue;
       }
+
+      await InsightStore.markDelivered(subscription.channelId, insights.map((row) => row.id));
+      await InsightSettings.markSent(subscription.guildId, subscription.channelId);
+      logger.info('insight posted', {
+        channelId: subscription.channelId,
+        posted: insights.length,
+        ids: insights.map((row) => row.id),
+      });
     }
   }
 
