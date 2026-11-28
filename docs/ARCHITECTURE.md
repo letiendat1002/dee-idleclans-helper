@@ -189,6 +189,9 @@ compose file therefore keeps a single replica.
 | `vault_channels` | new | per guild channel + clan | clan vault subscriptions, `created_at` is the no-backfill line |
 | `vault_events` | new | per clan entry | dedupe of the public clan log, pruned at 14 days |
 | `vault_deliveries` | new | per clan entry + channel | which channel already received an entry; written **after** a successful post, so a refused post is retried instead of lost. Pruned when its entry is pruned |
+| `insight_channels` | new | per guild channel | insight subscriptions; `interval_min` is a rate cap (60–1440), not a schedule |
+| `insights` | new | per detection | one row per finding, pruned at the news horizon (24 h); `status` flips on the **first** delivery and the row stays one cooldown (72 h) so the pattern is not re-queued |
+| `insight_deliveries` | new | per finding + channel | which channel already received a finding; written **after** a successful post, so a refused post is retried instead of lost. Pruned with its finding |
 | `guild_settings` | — | per guild | the live per-guild digest cadence (`digest_interval_min`); channel columns legacy |
 | `clans` | 0 | — | unused legacy table |
 | `schema_migrations` | 6 | per migration | applied migration versions |

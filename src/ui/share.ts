@@ -33,13 +33,23 @@ export interface ChannelCard {
   files?: AttachmentBuilder[];
 }
 
-export function watchButton(itemId: number): ActionRowBuilder<ButtonBuilder> {
-  return new ActionRowBuilder<ButtonBuilder>().addComponents(
+/**
+ * The watch buttons of a price card: one per direction.
+ *
+ * A button cannot carry a choice, so the card carries both directions instead of
+ * making the reader type `below` or `above` into a modal field.
+ */
+export function watchButtons(itemId: number): ButtonBuilder[] {
+  return [
     new ButtonBuilder()
-      .setCustomId(`price:watch:${itemId}`)
-      .setLabel('Watch price')
-      .setStyle(ButtonStyle.Primary)
-  );
+      .setCustomId(`price:watch:${itemId}:below`)
+      .setLabel('Watch below')
+      .setStyle(ButtonStyle.Primary),
+    new ButtonBuilder()
+      .setCustomId(`price:watch:${itemId}:above`)
+      .setLabel('Watch above')
+      .setStyle(ButtonStyle.Primary),
+  ];
 }
 
 export function shareButton(customId: string): ActionRowBuilder<ButtonBuilder> {

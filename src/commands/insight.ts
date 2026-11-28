@@ -26,7 +26,7 @@ import { rateLimiter } from '../utils/RateLimiter.js';
 import { DeeError, formatUnexpectedError } from '../utils/errors.js';
 import { createLogger } from '../utils/logger.js';
 import { canPost } from '../ui/channel.js';
-import { COLORS, ICONS, brandAuthor, formatUtcClock } from '../ui/theme.js';
+import { COLORS, ICONS, brandAuthor, countLabel, formatInterval, formatUtcDateTime } from '../ui/theme.js';
 import { InsightSettings, MAX_CHANNELS_PER_GUILD } from '../services/InsightSettings.js';
 import { InsightStore } from '../services/InsightStore.js';
 
@@ -38,9 +38,6 @@ const MAX_CHANNELS = MAX_CHANNELS_PER_GUILD;
 /** The cadences the command offers, in hours: a rate cap, not a schedule. */
 const HOUR_CHOICES = [1, 2, 4, 6, 12, 24];
 
-/** Month names, because `toLocaleDateString` differs by runtime. */
-const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-
 export const builder = new SlashCommandBuilder()
   .setName('insight')
   .setDescription('Configure the market insights of this server')
@@ -51,7 +48,11 @@ export const builder = new SlashCommandBuilder()
       .setName('add')
       .setDescription('Subscribe a channel to the market insights')
       .addChannelOption((opt) =>
-        opt.setName('channel').setDescription('Channel for the market insights').setRequired(true)
+        opt
+          .setName('channel')
+          .setDescription('Channel for the market insights')
+          .addChannelTypes(ChannelType.GuildText, ChannelType.GuildAnnouncement)
+          .setRequired(true)
       )
   )
   .addSubcommand((sub) =>
@@ -82,22 +83,6 @@ export const builder = new SlashCommandBuilder()
       )
   );
 
-/** `4 hours`, `1 hour`: a reply must not say `1 hours`. */
-function formatInterval(minutes: number): string {
-  const hours = Math.round(minutes / 60);
-  return `${hours} ${hours === 1 ? 'hour' : 'hours'}`;
-}
-
-/** `26 Nov`: the date a post last happened. */
-function dayMonth(value: Date): string {
-  return `${value.getUTCDate()} ${MONTHS[value.getUTCMonth()]}`;
-}
-
-/** `1 channel`, `2 channels`. */
-function countLabel(count: number): string {
-  return `${count} ${count === 1 ? 'channel' : 'channels'}`;
-}
-
 /** Subscribe a channel to the insights. */
 async function handleAdd(interaction: ChatInputCommandInteraction, guild: Guild): Promise<void> {
   const option = interaction.options.getChannel('channel', true);
@@ -118,7 +103,7 @@ async function handleAdd(interaction: ChatInputCommandInteraction, guild: Guild)
 
   if (!canPost(cached, me)) {
     await interaction.editReply({
-      content: 'I cannot post in that channel — grant me View Channel and Send Messages there.',
+      content: 'I cannot post in that channel. Grant me View Channel and Send Messages there.',
     });
     return;
   }
@@ -133,7 +118,7 @@ async function handleAdd(interaction: ChatInputCommandInteraction, guild: Guild)
     .setDescription(
       [
         `${ICONS.digest} Insights post in #${cached.name}, at most every ${formatInterval(channel.intervalMin)}. They never push a notification.`,
-        'No finding, no post: silence means nothing crossed its threshold.',
+        'Silence means nothing crossed its threshold.',
         '',
         `A server can subscribe at most ${countLabel(MAX_CHANNELS)}.`,
       ].join('\n')
@@ -157,7 +142,8 @@ async function handleRemove(interaction: ChatInputCommandInteraction, guild: Gui
   const embed = new EmbedBuilder()
     .setColor(COLORS.success)
     .setAuthor(brandAuthor(avatarUrl))
-    .setTitle(`Insights off — #${name}`);
+    .setTitle(`Insights off — #${name}`)
+    .setDescription(`The insights no longer post in #${name}.`);
 
   await interaction.editReply({ embeds: [embed] });
 }
@@ -166,16 +152,20 @@ async function handleRemove(interaction: ChatInputCommandInteraction, guild: Gui
 async function handleList(interaction: ChatInputCommandInteraction, guild: Guild): Promise<void> {
   const channels = await InsightSettings.listChannels(guild.id);
   const avatarUrl = interaction.client.user?.displayAvatarURL({ size: 128 }) ?? null;
-  const waiting = channels.length === 0 ? 0 : await InsightStore.queuedCount();
 
-  const lines = channels.map((channel) => {
-    const name = guild.channels.cache.get(channel.channelId)?.name ?? channel.channelId;
-    const last =
-      channel.lastSentAt === null
-        ? 'no insight sent yet'
-        : `last post ${dayMonth(channel.lastSentAt)}, ${formatUtcClock(channel.lastSentAt)} UTC`;
-    return `#${name} — every ${formatInterval(channel.intervalMin)} · ${last}`;
-  });
+  const lines = await Promise.all(
+    channels.map(async (channel) => {
+      const name = guild.channels.cache.get(channel.channelId)?.name ?? channel.channelId;
+      const last =
+        channel.lastSentAt === null
+          ? 'no insight sent yet'
+          : `last post ${formatUtcDateTime(channel.lastSentAt)}`;
+      const waiting = await InsightStore.pendingCount(channel.channelId);
+      const pending =
+        waiting === 0 ? '' : ` · ${waiting} ${waiting === 1 ? 'finding' : 'findings'} waiting`;
+      return `#${name} — every ${formatInterval(channel.intervalMin)} · ${last}${pending}`;
+    })
+  );
 
   const embed = new EmbedBuilder()
     .setColor(channels.length === 0 ? COLORS.muted : COLORS.brand)
@@ -184,11 +174,7 @@ async function handleList(interaction: ChatInputCommandInteraction, guild: Guild
     .setDescription(
       channels.length === 0
         ? 'No channel receives insights yet. Run `/insight add #channel` to pick one.'
-        : [
-            `${countLabel(channels.length)} subscribed · ${waiting} ${waiting === 1 ? 'finding' : 'findings'} waiting.`,
-            '',
-            ...lines,
-          ].join('\n')
+        : [`${countLabel(channels.length)} subscribed.`, '', ...lines].join('\n')
     );
 
   await interaction.editReply({ embeds: [embed] });

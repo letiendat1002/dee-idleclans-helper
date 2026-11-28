@@ -5,7 +5,15 @@ import { detectSignals, SIGNAL_CONFIG, type PriceSignal, type SignalInput } from
 import { ItemCatalogue } from '../services/ItemCatalogue.js';
 import { SnapshotStore } from '../services/SnapshotStore.js';
 import { DigestSettings, type DigestSubscription } from '../services/DigestSettings.js';
-import { COLORS, ICONS, brandAuthor, formatMoney, priceFooter } from '../ui/theme.js';
+import {
+  COLORS,
+  ICONS,
+  brandAuthor,
+  formatMoney,
+  formatNumber,
+  formatUtcClock,
+  priceFooter,
+} from '../ui/theme.js';
 import { canPost } from '../ui/channel.js';
 import { getPriceAveragesCached, type PriceAverages } from '../services/IdleClansApi.js';
 
@@ -75,9 +83,11 @@ async function safeAverages(itemId: number): Promise<PriceAverages | null> {
 function tradeAverageLine(averages: PriceAverages | null | undefined): string | null {
   if (!averages) return null;
   const parts: string[] = [];
-  if (averages.avg1d !== null) parts.push(`1d ${formatMoney(averages.avg1d)}`);
-  if (averages.avg7d !== null) parts.push(`7d ${formatMoney(averages.avg7d)}`);
-  if (averages.avg30d !== null) parts.push(`30d ${formatMoney(averages.avg30d)}`);
+  if (averages.avg1d !== null && averages.avg1d > 0) parts.push(`1d ${formatMoney(averages.avg1d)}`);
+  if (averages.avg7d !== null && averages.avg7d > 0) parts.push(`7d ${formatMoney(averages.avg7d)}`);
+  if (averages.avg30d !== null && averages.avg30d > 0) {
+    parts.push(`30d ${formatMoney(averages.avg30d)}`);
+  }
   if (parts.length === 0) return null;
   return `  trade avg ${parts.join(' · ')}`;
 }
@@ -106,7 +116,7 @@ export function digestDescription(
   const itemWord = eligible === 1 ? 'item' : 'items';
   const moveWord = signals.length === 1 ? 'move' : 'moves';
   const lines: string[] = [
-    `${eligible} liquid ${itemWord} tracked · ${signals.length} notable ${moveWord} since ${formatUtcTime(since)} UTC`,
+    `${eligible} liquid ${itemWord} tracked · ${signals.length} notable ${moveWord} since ${formatUtcClock(since)} UTC`,
     '',
   ];
 
@@ -115,10 +125,10 @@ export function digestDescription(
     const atLow = signal.position <= SIGNAL_CONFIG.positionEdge;
 
     lines.push(
-      `${icon} **${names[index]}**  ${formatMoney(signal.avgAsk)} → ${formatMoney(signal.currentAsk)}  (${formatDev(signal.dev)})`
+      `${icon} **${names[index]}**  avg ${formatMoney(signal.avgAsk)} → now ${formatMoney(signal.currentAsk)}  (${formatDev(signal.dev)})`
     );
     lines.push(
-      `-# ${atLow ? 'at 24h low' : 'at 24h high'} · volume ${signal.askVolume.toLocaleString('en-US')}`
+      `-# ${atLow ? 'at 24h low' : 'at 24h high'} · volume ${formatNumber(signal.askVolume)}`
     );
     const tradeLine = tradeAverageLine(averages[index]);
     if (tradeLine !== null) lines.push(`-# ${tradeLine.trim()}`);
@@ -127,14 +137,6 @@ export function digestDescription(
   lines.pop();
 
   return lines.join('\n');
-}
-
-/** Format a date as the UTC time of day, e.g. "14:30". */
-function formatUtcTime(date: Date): string {
-  const hours = String(date.getUTCHours()).padStart(2, '0');
-  const minutes = String(date.getUTCMinutes()).padStart(2, '0');
-
-  return `${hours}:${minutes}`;
 }
 
 /**
@@ -467,9 +469,9 @@ export class MarketDigest {
     return new EmbedBuilder()
       .setColor(COLORS.brand)
       .setAuthor(brandAuthor(avatarUrl))
-      .setTitle(`Market Watch — ${formatUtcTime(snapshotAt ?? now)} UTC`)
+      .setTitle(`Market Watch — ${formatUtcClock(snapshotAt ?? now)} UTC`)
       .setDescription(digestDescription(digest.names, digest.signals, digest.averages, digest.eligible, since))
-      .setFooter({ text: `${priceFooter(snapshotAt)} · refreshed every 2 minutes` });
+      .setFooter({ text: priceFooter(snapshotAt) });
   }
 
   /** Clear the interval timers, if one is running. */

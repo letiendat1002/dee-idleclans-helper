@@ -149,7 +149,7 @@ src/
   ui/reply.ts              safeReply — the one way to answer an interaction that may have expired
   ui/channel.ts            canPost — the one View+Send check every posting surface uses
   ui/share.ts              the card buttons: `Post to channel` (cooldown, attribution line)
-                           and `Watch price` (opens the /watch form on that item)
+                           and one watch button per direction (opens the /watch form)
   events/MessageHandler.ts @mention → public showcase embed (Task 9)
   jobs/
     MarketDigest.ts        per-guild scheduled digest post

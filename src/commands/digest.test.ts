@@ -292,7 +292,9 @@ describe('/digest handle', () => {
 
     const remove = sqlCalls().find((call) => call.sql.includes('DELETE FROM digest_channels'));
     expect(remove?.params).toEqual(['guild-1', 'channel-1']);
-    expect(editReply).toHaveBeenCalledWith({ content: expect.stringContaining('general') });
+    const embed = editReply.mock.calls[0][0].embeds?.[0].toJSON();
+    expect(embed?.title).toContain('Digest off');
+    expect(embed?.description).toContain('general');
   });
 
   it('lists the digest channels of the guild', async () => {

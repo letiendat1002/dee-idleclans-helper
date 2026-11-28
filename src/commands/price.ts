@@ -24,8 +24,8 @@ import { ErrCodes, DeeError, formatUnexpectedError, userError } from '../utils/e
 import { createLogger } from '../utils/logger.js';
 import { safeReply } from '../ui/reply.js';
 import { COLORS, brandAuthor, formatMoney, priceFooter, tradeAverageText } from '../ui/theme.js';
-import { postToChannel, selfAvatar, shareButton, watchButton, type ChannelCard } from '../ui/share.js';
-import { buildModal } from './watch.js';
+import { postToChannel, selfAvatar, shareButton, watchButtons, type ChannelCard } from '../ui/share.js';
+import { buildModal, isDirection } from './watch.js';
 
 const logger = createLogger('PRICE');
 
@@ -144,8 +144,8 @@ export async function handle(interaction: ChatInputCommandInteraction): Promise<
       components: onMarket
         ? [
             new ActionRowBuilder<ButtonBuilder>().addComponents(
-              ...shareButton(`price:share:${item.itemId}`).components,
-              ...watchButton(item.itemId).components
+              ...watchButtons(item.itemId),
+              ...shareButton(`price:share:${item.itemId}`).components
             ),
           ]
         : [],
@@ -158,7 +158,10 @@ export async function handle(interaction: ChatInputCommandInteraction): Promise<
 
 /** The watch button: open the `/watch` modal already pointed at this item. */
 export async function handleWatchButton(interaction: ButtonInteraction): Promise<void> {
-  const itemId = Number(interaction.customId.split(':')[2]);
+  const [, , rawItem, chosen] = interaction.customId.split(':');
+  const itemId = Number(rawItem);
+  // Old cards carry no direction and keep the modal's typed row; new cards name it.
+  const direction = chosen !== undefined && isDirection(chosen) ? chosen : undefined;
 
   try {
     await rateLimiter.check(interaction.user.id, 'watch');
@@ -185,7 +188,7 @@ export async function handleWatchButton(interaction: ButtonInteraction): Promise
   const quote = await SnapshotStore.latestQuote(item.itemId);
 
   try {
-    await interaction.showModal(buildModal(item.itemId, item.name, quote?.ask ?? null));
+    await interaction.showModal(buildModal(item.itemId, item.name, quote?.ask ?? null, direction));
   } catch (err) {
     // A card outlives the 3 s interaction token: a click on an old card, or a
     // second one, fails here with 10062. discord.js raises that rejection as an

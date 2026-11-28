@@ -177,6 +177,7 @@ describe('showcase content', () => {
     expect(embed.title).toBe('Idle Clans market intel');
     expect(embed.author?.name).toBe('Dee IdleClans Helper');
     expect(embed.description).not.toContain('/buy-or-craft');
+    expect(embed.description).toContain('`/price`');
     expect(embed.description).toContain('`/watch`');
     expect(embed.description).toContain('`/digest`');
     expect(embed.description).toContain('notable moves in your channel');

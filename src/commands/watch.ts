@@ -1,10 +1,11 @@
 /**
  * `/watch` — arm a price alert that arrives in a DM.
  *
- * The command is two steps: the command opens a modal, the modal carries the
- * direction and the threshold, and only the modal submit writes the alert.
- * A modal keeps the interaction small and lets the client check the input
- * before it reaches the bot.
+ * The command is two steps: the command carries the direction as a choice and
+ * opens a modal, the modal asks only for the threshold, and only the modal
+ * submit writes the alert. The direction lives in the command because a modal
+ * offers text inputs only: typing `below` into a field is a mistake waiting to
+ * happen, while the two directions are a closed set.
  */
 import {
   SlashCommandBuilder,
@@ -36,21 +37,48 @@ export const builder = new SlashCommandBuilder()
   .setDescription('Get a DM when the price of an item crosses your threshold')
   .addStringOption((opt) =>
     opt.setName('item').setDescription('Item name').setAutocomplete(true).setRequired(true)
+  )
+  .addStringOption((opt) =>
+    opt
+      .setName('direction')
+      .setDescription('Which way the price has to move')
+      .setRequired(true)
+      .addChoices(
+        { name: 'falls below the threshold', value: 'below' },
+        { name: 'rises above the threshold', value: 'above' }
+      )
   );
 
-/**
- * The modal that asks for the direction and the threshold.
- *
- * The threshold is pre-filled with the current ask, so the common alert — "tell
- * me when it falls" — needs one number typed.
- */
-export function buildModal(itemId: number, itemName: string, currentAsk: number | null): ModalBuilder {
-  const prefill = currentAsk === null || currentAsk <= 0 ? '' : String(Math.round(currentAsk));
+/** The directions an alert may take. */
+export type AlertDirection = 'below' | 'above';
 
-  return new ModalBuilder()
-    .setCustomId(`${MODAL_PREFIX}${itemId}`)
-    .setTitle(`Watch ${itemName}`.slice(0, 45))
-    .addComponents(
+/** True when `value` is one of the two directions. */
+export function isDirection(value: string): value is AlertDirection {
+  return value === 'below' || value === 'above';
+}
+
+/**
+ * The modal that asks for the threshold.
+ *
+ * The threshold is pre-filled with the current ask, so the common alert needs one
+ * number typed and nothing else. A modal opened without a direction (a card drawn
+ * before the direction moved into the command) keeps the typed direction row, so
+ * old messages in a channel still work.
+ */
+export function buildModal(
+  itemId: number,
+  itemName: string,
+  currentAsk: number | null,
+  direction?: AlertDirection
+): ModalBuilder {
+  const prefill = currentAsk === null || currentAsk <= 0 ? '' : String(Math.round(currentAsk));
+  const mode = direction === undefined ? '' : `:${direction}`;
+  const modal = new ModalBuilder()
+    .setCustomId(`${MODAL_PREFIX}${itemId}${mode}`)
+    .setTitle(`Watch ${itemName}`.slice(0, 45));
+
+  if (direction === undefined) {
+    modal.addComponents(
       new ActionRowBuilder<TextInputBuilder>().addComponents(
         new TextInputBuilder()
           .setCustomId('direction')
@@ -58,22 +86,28 @@ export function buildModal(itemId: number, itemName: string, currentAsk: number 
           .setStyle(TextInputStyle.Short)
           .setPlaceholder('below')
           .setRequired(true)
-      ),
-      new ActionRowBuilder<TextInputBuilder>().addComponents(
-        new TextInputBuilder()
-          .setCustomId('threshold')
-          .setLabel('Threshold in gold')
-          .setStyle(TextInputStyle.Short)
-          .setPlaceholder('3200')
-          .setRequired(true)
-          .setValue(prefill)
       )
     );
+  }
+
+  return modal.addComponents(
+    new ActionRowBuilder<TextInputBuilder>().addComponents(
+      new TextInputBuilder()
+        .setCustomId('threshold')
+        .setLabel(direction === 'above' ? 'Alert when the sell price rises above' : 'Alert when the sell price falls below')
+        .setStyle(TextInputStyle.Short)
+        .setPlaceholder('3200')
+        .setRequired(true)
+        .setValue(prefill)
+    )
+  );
 }
 
 export async function handle(interaction: ChatInputCommandInteraction): Promise<void> {
   const userId = interaction.user.id;
   const rawItem = interaction.options.getString('item', true);
+  const chosen = interaction.options.getString('direction', true);
+  const direction: AlertDirection = isDirection(chosen) ? chosen : 'below';
 
   try {
     await rateLimiter.check(userId, 'watch');
@@ -90,7 +124,7 @@ export async function handle(interaction: ChatInputCommandInteraction): Promise<
     const item = Number.isInteger(itemId) ? await ItemCatalogue.getById(itemId) : null;
 
     if (!item) {
-      await safeReply(interaction, { content: 'I do not know this item — pick one from the list.', flags: 64 });
+      await safeReply(interaction, { content: 'I do not know this item. Pick one from the list.', flags: 64 });
       return;
     }
 
@@ -101,7 +135,7 @@ export async function handle(interaction: ChatInputCommandInteraction): Promise<
 
     // a deferred interaction cannot open a modal: Discord rejects it as
     // already acknowledged, so the modal answers the command directly
-    await interaction.showModal(buildModal(item.itemId, item.name, ask));
+    await interaction.showModal(buildModal(item.itemId, item.name, ask, direction));
   } catch (err) {
     logger.error('/watch failed', { userId, error: err });
     await safeReply(interaction, { content: formatUnexpectedError('/watch', err), flags: 64 });
@@ -114,13 +148,20 @@ export async function handle(interaction: ChatInputCommandInteraction): Promise<
  */
 export async function handleWatchModal(interaction: ModalSubmitInteraction): Promise<void> {
   try {
-    const itemId = Number(interaction.customId.slice(MODAL_PREFIX.length));
-    const direction = interaction.fields.getTextInputValue('direction').trim().toLowerCase();
+    const [rawId, chosen] = interaction.customId.slice(MODAL_PREFIX.length).split(':');
+    const itemId = Number(rawId);
+    // A card drawn before the direction moved into the command still asks for it
+    // in the modal; the field is absent when the id already carries the direction.
+    let typed = chosen ?? '';
+    if (typed === '' && interaction.fields.fields.has('direction')) {
+      typed = interaction.fields.getTextInputValue('direction').trim().toLowerCase();
+    }
+    const direction = isDirection(typed) ? typed : null;
     const thresholdRaw = interaction.fields.getTextInputValue('threshold').trim();
 
-    if (direction !== 'below' && direction !== 'above') {
+    if (direction === null) {
       await safeReply(interaction, {
-        content: 'The direction must be **below** or **above**.',
+        content: 'The direction must be **below** or **above**. Run `/watch` again to retry.',
         flags: 64,
       });
       return;
@@ -129,7 +170,7 @@ export async function handleWatchModal(interaction: ModalSubmitInteraction): Pro
     const threshold = Number(thresholdRaw);
     if (!/^\d+$/.test(thresholdRaw) || !Number.isSafeInteger(threshold) || threshold <= 0) {
       await safeReply(interaction, {
-        content: 'The threshold must be a positive whole number of gold.',
+        content: 'The threshold must be a positive whole number of gold. Run `/watch` again to retry.',
         flags: 64,
       });
       return;
@@ -158,17 +199,22 @@ export async function handleWatchModal(interaction: ModalSubmitInteraction): Pro
     const avatarUrl = interaction.client.user?.displayAvatarURL({ size: 128 }) ?? null;
     const askText = ask === null || ask <= 0 ? 'no sell order' : formatMoney(ask);
     const motion = direction === 'below' ? `${ICONS.down} falls below` : `${ICONS.up} rises above`;
+    const alreadyCrossed =
+      ask !== null && ask > 0 && (direction === 'below' ? ask < threshold : ask > threshold);
+    const crossedLine = alreadyCrossed
+      ? `\n-# The sell price is already ${direction} that, so the alert fires on the next check.`
+      : '';
 
     const embed = new EmbedBuilder()
       .setColor(COLORS.success)
       .setAuthor(brandAuthor(avatarUrl))
       .setTitle(`Alert armed — ${item.name}`)
-      .setDescription(`A DM when the sell price ${motion} **${formatMoney(threshold)}**.`)
+      .setDescription(`A DM when the sell price ${motion} **${formatMoney(threshold)}**.${crossedLine}`)
       .addFields(
         { name: 'Sell price now', value: askText, inline: true },
         {
           name: 'What happens next',
-          value: 'It fires once, then re-arms when the price comes back.',
+          value: 'It fires once, then re-arms when the price comes back. DMs from this server must be on.',
           inline: true,
         }
       )

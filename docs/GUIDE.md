@@ -81,11 +81,13 @@ upstream API; a normal session never meets it.
 ```
 
 Shows sell price with depth, best buy order, and the 1 d / 7 d / 30 d trade
-average. Two buttons sit under the card: `Post to channel` posts it, and
-`Watch price` opens `/watch` already filled in with this item and its sell
-price, so arming an alert is one click and a threshold.
+average. Three buttons sit under the card: `Post to channel` posts it, and
+`Watch below` / `Watch above` open `/watch` already filled in with this item,
+its direction and its sell price, so arming an alert is one click and a
+threshold.
 
-- `price` accepts an item name or an id.
+- Type part of an item name and pick the entry from autocomplete; the command reads the
+  catalogue id behind it, so a typed name on its own is not matched.
 - No sell order and no buy order prints a plain sentence instead of a card, and
   that muted card carries no buttons — there is nothing to post and no price to
   alert on.
@@ -103,15 +105,18 @@ the chart has buttons to switch range in place.
 ### `/watch` — a DM at your price
 
 ```
-/watch item:Abyssal Maul
+/watch item:Abyssal Maul direction:below
 ```
 
-Opens a form: type `above` or `below`, then the threshold (pre-filled with the
-current sell price). The alert fires **once** when the price crosses, then
-re-arms after the price moves back across your threshold.
+Pick `direction` from the two choices the command offers, then type the
+threshold in the form (pre-filled with the current sell price). The alert fires
+**once** when the price crosses, then re-arms after the price moves back across
+your threshold.
 
-- Alerts are per user, not per channel, and arrive as a DM.
-- `/watchlist` lists your armed alerts; `/unwatch item:<name>` removes one.
+- Alerts are per user, not per channel, and arrive as a DM. DMs from this server must be on; if
+  one is blocked, `/watchlist` says so on that row.
+- `/watchlist` lists your armed alerts; `/unwatch item:<name>` removes one. A fired alert re-arms
+  when the price moves back across your threshold.
 
 ### `/digest` — scheduled market moves
 
@@ -155,8 +160,8 @@ in **Server Settings > Integrations** (default: Manage Server); anyone can read
 
 ### `/help`
 
-Lists the commands and the invite link. Also answers an `@mention` with the same
-overview.
+Lists the commands and the invite link. An `@mention` in a server gets the public
+showcase (what the bot answers, the invite, the community server), not the command list.
 
 ---
 
@@ -190,7 +195,7 @@ subscription deletes its row; alerts are deleted by `/unwatch`.
 | Symptom | Cause | Fix |
 |---|---|---|
 | A command is missing | global commands propagate up to an hour | reload Discord; re-invite if the app was added after the cache |
-| "I need Send Messages in this channel" | channel overwrite denies the bot | grant View Channel + Send Messages to the bot in that channel |
+| "I cannot post in that channel" | channel overwrite denies the bot | grant View Channel + Send Messages to the bot in that channel |
 | "The bot cannot create channels" | by design | create the channel yourself, then run the command again |
 | Digest never posts | not subscribed, or no notable moves in the interval | `/digest list`; lower the interval |
 | No DM for an alert | DMs from server members are off, or the price never crossed | enable DMs for the server; `/watchlist` to confirm it is armed |

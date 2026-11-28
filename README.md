@@ -14,9 +14,9 @@ shows: the **sell price** a buyer pays, the **buy order** a seller receives, the
 
 | Command | The question |
 | --- | --- |
-| `/price` | what does this item cost right now, and how did it move today? |
-| `/graph` | the sell price over the last 24 hours, 7 days or 30 days |
-| `/watch`, `/unwatch`, `/watchlist` | DM me when the sell price drops or the buy order rises |
+| `/price` | what does this item cost right now, with depth and trade averages? |
+| `/graph` | the average traded price over the last 24 hours, 7 days, 30 days or 1 year |
+| `/watch`, `/unwatch`, `/watchlist` | DM me when the sell price crosses my threshold |
 | `/digest` | post the market summary to a channel on a cadence |
 | `/insight` | post an item whose sell side has been empty for a day or more |
 | `/vault` | post clan vault activity to a channel |
