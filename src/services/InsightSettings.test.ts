@@ -13,6 +13,7 @@ const SUBSCRIBED = {
   channel_id: '20',
   created_by: '30',
   interval_min: '240',
+  max_cards_per_day: '2',
   created_at: null,
   last_sent_at: null,
 };
@@ -50,6 +51,29 @@ describe('InsightSettings.setIntervalMinutes', () => {
     await expect(InsightSettings.setIntervalMinutes('10', '20', 240)).rejects.toBeInstanceOf(
       DeeError,
     );
+  });
+});
+
+describe('InsightSettings.setMaxCardsPerDay', () => {
+  it.each([2, 0, 5])('accepts a whole number of %i cards a day', async (max) => {
+    queryMock.mockResolvedValueOnce({ rowCount: 1, rows: [] });
+
+    await expect(InsightSettings.setMaxCardsPerDay('10', '20', max)).resolves.toBeUndefined();
+    expect(queryMock.mock.calls[0][0]).toContain('UPDATE insight_channels');
+    expect(queryMock.mock.calls[0][1]).toEqual(['10', '20', max]);
+  });
+
+  it.each([-1, 6, 1.5, Number.NaN])('refuses %s cards a day', async (max) => {
+    await expect(InsightSettings.setMaxCardsPerDay('10', '20', max)).rejects.toThrow(
+      'whole number between 0 and 5',
+    );
+    expect(queryMock).not.toHaveBeenCalled();
+  });
+
+  it('refuses a channel that is not subscribed', async () => {
+    queryMock.mockResolvedValueOnce({ rowCount: 0, rows: [] });
+
+    await expect(InsightSettings.setMaxCardsPerDay('10', '20', 2)).rejects.toBeInstanceOf(DeeError);
   });
 });
 
@@ -92,6 +116,7 @@ describe('InsightSettings reads', () => {
     expect(channel.guildId).toBe('10');
     expect(channel.channelId).toBe('20');
     expect(channel.intervalMin).toBe(240);
+    expect(channel.maxCardsPerDay).toBe(2);
     expect(channel.createdAt?.toISOString()).toBe('2026-11-21T10:00:00.000Z');
     expect(channel.lastSentAt?.toISOString()).toBe('2026-11-27T04:05:00.000Z');
   });
@@ -146,6 +171,7 @@ describe('InsightSettings writes', () => {
       channelId: '21',
       createdBy: '30',
       intervalMin: 240,
+      maxCardsPerDay: 2,
       createdAt: null,
       lastSentAt: null,
     });

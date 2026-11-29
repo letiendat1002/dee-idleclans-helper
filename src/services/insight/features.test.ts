@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 
 import { buildFeatures, type FeatureRow } from './features.js';
+import { scaleOf } from './stats.js';
 import type { Period, TradeBucket } from '../TradeBuckets.js';
 
 /** The first day of the window every fixture starts on. */
@@ -294,5 +295,59 @@ describe('buildFeatures', () => {
     expect(built.ret).toBeNull();
     expect(built.unitsPerHour).toBeNull();
     expect(built.trust).toBeCloseTo(0, 10);
+  });
+});
+
+describe('buildFeatures: the volume, the scale and the span', () => {
+  it('answers no volume ratio for a window of two buckets', () => {
+    const built = row({ buckets: daily([100, 110]), minBuckets: 1 });
+
+    expect(built.volumeRatio).toBeNull();
+  });
+
+  it('answers no volume ratio when the window never trades', () => {
+    const built = row({ buckets: daily([100, 110, 120, 130], 0), minBuckets: 1 });
+
+    expect(built.unitsPerHour).toBeCloseTo(0, 10);
+    expect(built.volumeRatio).toBeNull();
+  });
+
+  it('reads the volume of the window against its usual rate', () => {
+    // Three buckets move 240 units a day and the fourth moves 720: the rate of
+    // each of the first three buckets is 10 an hour, so the window carries
+    // twice that.
+    const buckets = [
+      bucket({ bucketAt: new Date(START), avg: 100, units: 240 }),
+      bucket({ bucketAt: new Date(START + DAY_MS), avg: 110, units: 240 }),
+      bucket({ bucketAt: new Date(START + 2 * DAY_MS), avg: 120, units: 240 }),
+      bucket({ bucketAt: new Date(START + 3 * DAY_MS), avg: 130, units: 720 }),
+    ];
+
+    const built = row({ buckets, minBuckets: 1 });
+
+    expect(built.unitsPerHour).toBeCloseTo(1440 / 72, 10);
+    expect(built.volumeRatio).toBeCloseTo(2, 10);
+  });
+
+  it('answers the scale of the same series the z-score is measured in', () => {
+    const avgs = [100, 110, 121, 133.1];
+    const built = row({ buckets: daily(avgs), minBuckets: 1 });
+
+    expect(built.scale).toBeCloseTo(scaleOf(avgs), 10);
+  });
+
+  it('answers the real span of a window with a gap', () => {
+    const gap = [
+      bucket({ bucketAt: new Date(START), avg: 100 }),
+      bucket({ bucketAt: new Date(START + 4 * DAY_MS), avg: 120 }),
+    ];
+
+    const built = row({ buckets: gap, minBuckets: 1 });
+
+    expect(built.spanDays).toBeCloseTo(4, 10);
+  });
+
+  it('answers no span for a window of one bucket', () => {
+    expect(row({ buckets: daily([100]), minBuckets: 1 }).spanDays).toBe(0);
   });
 });
