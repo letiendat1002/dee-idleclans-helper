@@ -15,7 +15,7 @@ import { EmbedBuilder } from 'discord.js';
 
 import { COLORS, brandAuthor, formatUtcDayMonth } from '../../ui/theme.js';
 import type { Period } from '../TradeBuckets.js';
-import type { Finding } from './patterns.js';
+import type { Claim, Finding } from './patterns.js';
 
 /**
  * What the renderer may print about the item a finding is about.
