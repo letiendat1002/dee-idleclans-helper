@@ -153,6 +153,28 @@ tracked copy and the full ledger live in the maintainer's private notes repo
 Open before any code: interval default and floor, retention, the seasonality gate, and whether the
 existing channel is renamed (it keeps its id) or replaced.
 
+### T11b — Market Insights redesign · built 2026-11-30, posting off pending the gate
+
+Goal: make the insight feed say where today sits in an item's own price history, instead of one
+rare book pattern that cannot fire on a liquid item.
+
+The shipped card is dead by construction: at the 1,000-unit floor, **0 of 295** liquid items on
+the dev stack had a 24-hour dry spell, and the 21 dry items had at most **101 units** listed in
+seven days (D30 measured the same shape in production). The card also says `items that actually
+trade` about a *listed-depth* filter, and its silence sentence is wrong on four of the five ways
+the channel can go quiet.
+
+Decision: keep `/insight`, replace its source of truth with **price history** — percentile, range position, robust z and MAD per item, plus residual against the market index — so a card says where today sits in the item's own history instead of whether a book row happens to be empty. Add `/insight preview` as the liveness proof and stop deleting a subscription silently. The book-state variant (two-sided depth) was rejected: it restates `book_hourly`, which `/graph` already shows. Per-server watchlist insights stay deferred (D30 Level 3); if the production replay fails every gate, the fallback is Level 2 (drop `/insight`).
+
+Contract, card copy, pattern registry, calibration gates and the phased build plan:
+**`docs/MARKET-INSIGHTS.md`** (tracked). D30 records the decision and the measurements.
+
+**Status 2026-11-30.** Tasks 0–12 are merged (PRs #150–#153): trade history storage and backfill,
+the market index, feature rows, four patterns, the picker, the renderer, the measurement replay,
+the posting job and `/insight preview`. The gate was measured on the dev history and **no pattern
+passed** (state 0.59 against 0.80; events 0.09–0.52 against 0.70), so **posting is not enabled**.
+D31 holds the numbers and the open decision.
+
 ## 2. Measured facts (do not re-measure by guessing)
 
 | Fact | Value | Source |
@@ -197,7 +219,7 @@ the code is MIT. Read the private legal note on donations before touching anythi
 money — it holds the only **verified** list of rails a Vietnamese individual can actually withdraw
 from, and the wording that keeps a tip a gift instead of a charity campaign.
 
-Every track T1–T11 is closed. **T11 shipped as `v1.7.0`** (2026-11-27): `/insight` plus the
+Every track T1–T11 is closed except **T11b** (design approved, not built; `docs/MARKET-INSIGHTS.md`). **T11 shipped as `v1.7.0`** (2026-11-27): `/insight` plus the
 five-minute job, migration `015`, deployed as `b212b2e5` and live on production — only the dry sell
 side cleared the 90% gate; the flip and the range edge are parked in `docs/DEFERRED.md` (D21), and
 the trade side was measured and closed (D22: volume spike 45%, price move 66% persistence). The
@@ -208,6 +230,7 @@ with this file, this file wins.
 
 | Date | What landed | Evidence |
 | --- | --- | --- |
+| 2026-11-29 | **T11b Market Insights redesign — duyệt design, chưa code**: card hiện tại chết vì sàn 1 000 unit không gặp spell khô 24h nào (dev: 295 item đạt sàn, **0** khô; 21 item khô có ≤101 unit/7 ngày); card còn claim `items that actually trade` cho filter **listed depth**, và câu "silence" sai ở 4/5 nguyên nhân im. Chốt: giữ `/insight`, mở thành book-state card (event sell/buy depth so baseline 6 ngày + sell orders returning + dry state, in hai phía, rank surprise, tối đa 3), thêm `/insight preview`, không xoá subscription âm thầm; Level 3 hoãn, fallback Level 2 nếu replay fail | Đo dev 2026-11-29, 130 115 giờ `book_hourly`, 676 item tradeable: 45/79 item tăng/giảm gấp đôi sell depth, 30/63 item tăng/giảm gấp đôi buy depth (Meat burger buy 18 178 393 unit vs median 61 198; Cabbage 3 440 834 vs 205 104). Review Impeccable: 25/40 heuristic, 5 issue P0–P2 (claim sai, silence, một phía book, pending count, doc/code drift). Hợp đồng + plan: `docs/MARKET-INSIGHTS.md`; D30 cập nhật |
 | 2026-11-29 | production merge `21b697e` (PR #144), tag `v1.7.2`, deploy host `dee` image `sha-21b697ee`: 4/4 healthy, restarts 0, 0 error, snapshot 31s, schema gate 016; **lần deploy đầu fail và rollback** (lý do không giữ — deploy tay không tee; checklist §5 nay dùng `tee -a deploy.log`), lần hai `deployed 21b697ee`; 533 test, 39 file |
 | 2026-11-27 | **Đóng D22: không ship trade side**: đo 150 item thanh khoản nhất bằng trade history 7 ngày (bucket 6h, API công khai, không ghi DB) — volume spike 34,4 firings/ngày với 45% còn bận ở bucket kế; price move 23,1 firings/ngày với 66% giữ ≥ nửa move sau 6h; cả hai dưới ngưỡng 90% | 101/120 item có firing ⇒ nhiễu. Không thêm code, không migration `016`. Chi tiết + cách tái lập: `docs/DEFERRED.md` D22 |
 | 2026-11-28 | **Release v1.7.1** — `/vault add` kiểm tên clan với game, `/watch` hỏi direction bằng choice + card 2 nút, insight giao theo channel (`016_insight_deliveries.sql`, G11 đóng, G12 ghi lại), quét copy toàn bộ command: 531 test, coverage 87,4% dòng | production merge `a69401e` (PR #133), tag `v1.7.1`, deploy host `dee` image `sha-a69401ee`: 4/4 healthy, restarts 0, 0 error/30m, snapshot 114s, 9 command, schema gate 016, backup 51M + healthcheck pinged, `version guard` + `release notify` success |

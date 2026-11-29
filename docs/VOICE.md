@@ -23,9 +23,22 @@ jargon; they stay in the code and the database, never on screen. "Buy price" is 
 as the price you pay when buying, which is the sell price. An average of traded prices is a
 **trade avg**, labelled so it cannot be mistaken for a sell price.
 
-A book with nothing on sale is **no sell orders**, and the insight card leads with how long it has
-been empty (`No sell orders for 38 hours`). `Off the board` is the database state name and "last
-offer" is also avoided: the screen word is **sell order**.
+A book with nothing on sale is **no sell orders**. `Off the board` is the database state name and
+"last offer" is also avoided: the screen word is **sell order**. The insight card no longer speaks
+this vocabulary: it reads trade averages and prints `Lowest in 37 days` or `Trade average fell to
+48g`; see [MARKET-INSIGHTS.md](MARKET-INSIGHTS.md).
+
+## State or event
+
+Two kinds of fact, two shapes. A **state** is still true now: lead with how long it has been true,
+then the item (`Lowest in 37 days · Iron ore`, evidence `48g · 29 Nov · 4% of its 37-day range`).
+An **event** is a statement about a closed window: past tense, the move and its size against the
+item's own normal, then the day (`Trade average fell to 48g · Iron ore` / `29 Nov · 2.6× its usual
+move`). Never print a ratio the reader has to divide, and never dress an event as a state.
+
+**Listed depth is not trade.** `1,000 units for sale` is the depth at the lowest sell price;
+`traded` means units that changed hands, a different unit. Never say "trades" or "traded" about a
+filter built from listed depth.
 
 ## Banned shapes
 

@@ -47,6 +47,7 @@ task touches, not everything.
 | `docs/ARCHITECTURE.md` | an agent changing a flow, poller, table, cache key or budget | before that change |
 | `docs/VOICE.md` | anyone writing a user-facing string | before shipping copy |
 | `docs/UI-DESIGN.md` | an agent touching an embed, chart card, DM or label | before editing a surface |
+| `docs/MARKET-INSIGHTS.md` | an agent changing an insight detector, the insight card or `/insight` | before editing the insight engine, job or command |
 | `docs/CHART.md` | an agent changing a chart series, caption, bucket or window | before editing `/graph` code or copy |
 | `docs/DATA-PROVENANCE.md` | an agent adding or defending a printed figure | a number has no traceable source |
 | `docs/GAME-MECHANICS.md` | an agent modelling a game formula or modifier | before adding a derived number |
