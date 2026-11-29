@@ -14,6 +14,14 @@ referenced here; it keeps its own history.
 
 ## [Unreleased]
 
+### Added
+
+- `dih-updates` hears about a deploy and an outage, not only a release: `scripts/deploy.sh` posts
+  when the swap starts and when the version is live (with the seconds the bot was actually offline),
+  and `scripts/watchdog.sh` posts when health flips to unhealthy and when it comes back. Every
+  status line is silent -- no role mention -- so one release still means one ping, and a container
+  that flaps inside 30 minutes stays quiet.
+
 ### Changed
 
 - A manual deploy keeps its own record: `scripts/deploy.sh` copies everything it prints to
