@@ -20,12 +20,13 @@
 import { closePool, query } from '../src/db/pool.js';
 import { medianReturn } from '../src/services/MarketIndex.js';
 import type { Period, TradeBucket } from '../src/services/TradeBuckets.js';
-import { buildFeatures } from '../src/services/insight/features.js';
+import { buildFeatures, type FeatureRow } from '../src/services/insight/features.js';
 import { persistence, type PersistenceSample } from '../src/services/insight/measure.js';
 import {
   detect,
   MIN_BUCKETS_ANY,
   TRUST_MIN,
+  type Claim,
   type Finding,
   type PricePattern,
 } from '../src/services/insight/patterns.js';
@@ -253,15 +254,63 @@ function newStats(): Map<PricePattern, PatternStat> {
   return stats;
 }
 
+/** One day of the replay: the windows read before it and the features they built. */
+interface DayPass {
+  day: Date;
+  end: number;
+  windows: Map<number, TradeBucket[]>;
+  features: Map<number, FeatureRow>;
+}
+
+/** The item's first feature built after this day, or null when the replay ends first. */
+function featureAfter(passes: DayPass[], index: number, itemId: number): FeatureRow | null {
+  for (let later = index + 1; later < passes.length; later += 1) {
+    const feature = passes[later].features.get(itemId);
+    if (feature !== undefined) return feature;
+  }
+  return null;
+}
+
+/**
+ * What a claim is measured against at its next observation.
+ *
+ * A price claim is measured against the next price; a move claim against the
+ * same move on the next day, because a price and a residual share no scale. A
+ * run of days reduces both sides to a direction: the count has nothing to
+ * halve, and the claim is that the run went on.
+ */
+function sampleFor(
+  claim: Claim,
+  feature: FeatureRow,
+  later: FeatureRow | null,
+  nextPrice: number | null,
+  window: number[],
+): PersistenceSample {
+  const kind = claim.kind;
+  if (kind === 'streak') {
+    return {
+      kind,
+      value: Math.sign(feature.ret ?? 0),
+      next: later?.ret == null ? null : Math.sign(later.ret),
+      window,
+    };
+  }
+  if (kind === 'isolated')
+    return { kind, value: claim.value, next: later?.residual ?? null, window };
+  if (kind === 'volume')
+    return { kind, value: claim.value, next: later?.unitsPerHour ?? null, window };
+  return { kind, value: claim.value, next: nextPrice, window };
+}
+
 /**
  * Replay one period's history, one UTC day at a time.
  *
  * The window is the `days` most recent UTC days that hold a bucket, derived from
  * the newest one. Each day reads every item's last buckets that closed before
- * it, replays the market index from those same buckets, runs the shipped
- * analysis, and counts the cards the picker would have posted. A day without an
- * eligible item, without an index or without a finding simply contributes
- * nothing.
+ * it, replays the market index from those same buckets, and runs the shipped
+ * analysis. A second pass measures each claim against the next day that holds a
+ * feature for that item, and counts the cards the picker would have posted. A
+ * day without an eligible item or without a finding simply contributes nothing.
  */
 function measure(
   period: Period,
@@ -278,12 +327,7 @@ function measure(
     .slice(-days);
   const measuredDays = dayKeys.map((key) => new Date(`${key}T00:00:00.000Z`));
 
-  const stats = newStats();
-  const itemsPerDay: number[] = [];
-  const cardsPerDay: number[] = [];
-  let itemDays = 0;
-  let trustedItemDays = 0;
-
+  const passes: DayPass[] = [];
   for (const day of measuredDays) {
     const end = day.getTime() + DAY_MS;
 
@@ -294,11 +338,7 @@ function measure(
     }
 
     const marketRet = medianReturn(marketRows(windows));
-
-    let participants = 0;
-    let trusted = 0;
-    const dayFindings: Finding[] = [];
-
+    const features = new Map<number, FeatureRow>();
     for (const [itemId, window] of windows) {
       if (window.length < MIN_BUCKETS_ANY) continue;
 
@@ -310,39 +350,53 @@ function measure(
         marketRet,
         minBuckets: MIN_BUCKETS_ANY,
       });
-      if (feature === null) continue;
+      if (feature !== null) features.set(itemId, feature);
+    }
 
+    passes.push({ day, end, windows, features });
+  }
+
+  const stats = newStats();
+  const itemsPerDay: number[] = [];
+  const cardsPerDay: number[] = [];
+  let itemDays = 0;
+  let trustedItemDays = 0;
+
+  for (let index = 0; index < passes.length; index += 1) {
+    const pass = passes[index];
+    const dayFindings: Finding[] = [];
+    let participants = 0;
+    let trusted = 0;
+
+    for (const [itemId, feature] of pass.features) {
       participants += 1;
       if (feature.trust >= TRUST_MIN) trusted += 1;
 
       const claims = detect(feature);
       if (claims.length === 0) continue;
 
+      const window = pass.windows.get(itemId) ?? [];
       const windowAvgs = pricedAvgs(window);
-      const next = nextObservation(byItem.get(itemId) ?? [], end);
+      const nextPrice = nextObservation(byItem.get(itemId) ?? [], pass.end);
+      const later = featureAfter(passes, index, itemId);
 
       for (const claim of claims) {
         // The replay has no volume percentile, so the score is the significance
         // it does have. Only the ranking reaches `choose`, and cards/day is what
         // this measures; the real score changes which item is picked, not how many.
-        dayFindings.push({ ...claim, foundAt: day, score: claim.significance });
+        dayFindings.push({ ...claim, foundAt: pass.day, score: claim.significance });
 
         const stat = stats.get(claim.pattern);
         if (stat === undefined) continue;
         stat.findings += 1;
-        stat.samples.push({
-          kind: claim.claim.kind,
-          value: claim.claim.value,
-          next,
-          window: windowAvgs,
-        });
+        stat.samples.push(sampleFor(claim.claim, feature, later, nextPrice, windowAvgs));
       }
     }
 
     itemsPerDay.push(participants);
     itemDays += participants;
     trustedItemDays += trusted;
-    cardsPerDay.push(choose(dayFindings, maxCards, new Map(), day).length);
+    cardsPerDay.push(choose(dayFindings, maxCards, new Map(), pass.day).length);
   }
 
   return {
