@@ -21,12 +21,22 @@ export const MAX_INTERVAL_MIN = 1440;
 /** The gap a channel gets when it never chose one: four hours. */
 export const DEFAULT_INTERVAL_MIN = 240;
 
+/** The fewest cards a channel may receive a day: it may ask for none. */
+export const MIN_CARDS_PER_DAY = 0;
+
+/** The most cards a channel may receive a day. */
+export const MAX_CARDS_PER_DAY = 5;
+
+/** The cards a channel gets a day when it never chose a cap: two. */
+export const DEFAULT_MAX_CARDS_PER_DAY = 2;
+
 /** One subscribed channel. */
 export interface InsightChannel {
   guildId: string;
   channelId: string;
   createdBy: string;
   intervalMin: number;
+  maxCardsPerDay: number;
   createdAt: Date | null;
   lastSentAt: Date | null;
 }
@@ -37,6 +47,7 @@ interface InsightChannelDbRow {
   channel_id: string | number;
   created_by: string | number;
   interval_min: string | number;
+  max_cards_per_day: string | number;
   created_at: Date | string | null;
   last_sent_at: Date | string | null;
 }
@@ -54,6 +65,7 @@ function toChannel(row: InsightChannelDbRow): InsightChannel {
     channelId: String(row.channel_id),
     createdBy: String(row.created_by),
     intervalMin: Number(row.interval_min),
+    maxCardsPerDay: Number(row.max_cards_per_day),
     createdAt: toDate(row.created_at),
     lastSentAt: toDate(row.last_sent_at),
   };
@@ -92,6 +104,7 @@ export class InsightSettings {
         channelId,
         createdBy: userId,
         intervalMin: DEFAULT_INTERVAL_MIN,
+        maxCardsPerDay: DEFAULT_MAX_CARDS_PER_DAY,
         createdAt: null,
         lastSentAt: null,
       }
@@ -110,7 +123,7 @@ export class InsightSettings {
   /** Return the subscribed channels of a guild. */
   static async listChannels(guildId: string): Promise<InsightChannel[]> {
     const res = await query<InsightChannelDbRow>(
-      `SELECT guild_id, channel_id, created_by, interval_min, created_at, last_sent_at
+      `SELECT guild_id, channel_id, created_by, interval_min, max_cards_per_day, created_at, last_sent_at
        FROM insight_channels WHERE guild_id = $1
        ORDER BY created_at, channel_id`,
       [guildId],
@@ -121,7 +134,7 @@ export class InsightSettings {
   /** Return every subscription, for the scheduler's tick. */
   static async listSubscriptions(): Promise<InsightChannel[]> {
     const res = await query<InsightChannelDbRow>(
-      `SELECT guild_id, channel_id, created_by, interval_min, created_at, last_sent_at
+      `SELECT guild_id, channel_id, created_by, interval_min, max_cards_per_day, created_at, last_sent_at
        FROM insight_channels ORDER BY channel_id`,
     );
     return (res.rows ?? []).map(toChannel);
@@ -153,6 +166,26 @@ export class InsightSettings {
     return minutes;
   }
 
+  /** Set the daily card cap of a channel and store it. */
+  static async setMaxCardsPerDay(guildId: string, channelId: string, max: number): Promise<void> {
+    if (!Number.isInteger(max) || max < MIN_CARDS_PER_DAY || max > MAX_CARDS_PER_DAY) {
+      throw new DeeError(
+        `The daily cap must be a whole number between ${MIN_CARDS_PER_DAY} and ${MAX_CARDS_PER_DAY}.`,
+        'E1',
+        ErrCodes.INVALID_INPUT,
+      );
+    }
+
+    const res = await query(
+      'UPDATE insight_channels SET max_cards_per_day = $3 WHERE guild_id = $1 AND channel_id = $2',
+      [guildId, channelId, max],
+    );
+
+    if ((res.rowCount ?? 0) === 0) {
+      throw new DeeError('That channel does not receive insights.', 'E1', ErrCodes.INVALID_INPUT);
+    }
+  }
+
   /** Stamp the moment a post was accepted by Discord. */
   static async markSent(guildId: string, channelId: string): Promise<void> {
     await query(
@@ -170,7 +203,7 @@ export class InsightSettings {
   /** Read one row, or an empty list when it is gone. */
   private static async readChannel(guildId: string, channelId: string): Promise<InsightChannel[]> {
     const res = await query<InsightChannelDbRow>(
-      `SELECT guild_id, channel_id, created_by, interval_min, created_at, last_sent_at
+      `SELECT guild_id, channel_id, created_by, interval_min, max_cards_per_day, created_at, last_sent_at
        FROM insight_channels WHERE guild_id = $1 AND channel_id = $2`,
       [guildId, channelId],
     );
