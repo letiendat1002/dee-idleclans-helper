@@ -2,9 +2,11 @@ import { describe, it, expect } from 'vitest';
 
 import {
   detect,
+  DEFAULT_THRESHOLDS,
   EXTREME,
   MIN_BUCKETS_ANY,
   MULTIPLE_MIN,
+  STREAK_MIN,
   TRUST_MIN,
   VOLUME_RATIO_MIN,
 } from './patterns.js';
@@ -249,6 +251,67 @@ describe('detect', () => {
 
     it('claims nothing on a weekly window of thirteen buckets', () => {
       expect(detect(row({ period: '1y', buckets: 13, spanDays: 84, rangePos: 0.05 }))).toEqual([]);
+    });
+  });
+
+  describe('the thresholds', () => {
+    it('builds the default set from the constants of this module', () => {
+      expect(DEFAULT_THRESHOLDS.extreme).toBe(EXTREME);
+      expect(DEFAULT_THRESHOLDS.multipleMin).toBe(MULTIPLE_MIN);
+      expect(DEFAULT_THRESHOLDS.volumeRatioMin).toBe(VOLUME_RATIO_MIN);
+      expect(DEFAULT_THRESHOLDS.streakMin).toBe(STREAK_MIN);
+    });
+
+    it('reads the same claims with and without the default set', () => {
+      expect(detect(firingRow())).toEqual(detect(firingRow(), DEFAULT_THRESHOLDS));
+    });
+
+    it('drops the history claim when the extreme bar is below it', () => {
+      const huge = row({ rangePos: 0.05, pctRank: 0.5, price: 100 });
+
+      expect(detect(huge).map((finding) => finding.pattern)).toContain('history_position');
+      expect(detect(huge, { ...DEFAULT_THRESHOLDS, extreme: 0.01 })).toEqual([]);
+    });
+
+    it('claims the history when the extreme bar is above it', () => {
+      const middling = row({ rangePos: 0.3, pctRank: 0.3, price: 100 });
+
+      expect(detect(middling)).toEqual([]);
+      expect(detect(middling, { ...DEFAULT_THRESHOLDS, extreme: 0.5 })).toHaveLength(1);
+      expect(detect(middling, { ...DEFAULT_THRESHOLDS, extreme: 0.5 })[0].pattern).toBe(
+        'history_position',
+      );
+    });
+
+    it('drops the isolated move when the multiple bar is above it', () => {
+      const moved = row({ multiple: 3, residual: 0.02, fluctuation: 0.01 });
+
+      expect(detect(moved).map((finding) => finding.pattern)).toContain('isolated_move');
+      expect(detect(moved, { ...DEFAULT_THRESHOLDS, multipleMin: 99 })).toEqual([]);
+    });
+
+    it('drops the volume regime when the ratio bar is above it', () => {
+      const loud = row({ volumeRatio: 3.5, ret: 0.2, scale: 0.1, unitsPerHour: 20 });
+
+      expect(detect(loud).map((finding) => finding.pattern)).toContain('volume_regime');
+      expect(detect(loud, { ...DEFAULT_THRESHOLDS, volumeRatioMin: 99 })).toEqual([]);
+    });
+
+    it('drops the streak when the run bar is above it', () => {
+      const run = row({ events: { low: null, high: null, streak: 3 } });
+
+      expect(detect(run)[0].claim.kind).toBe('streak');
+      expect(detect(run, { ...DEFAULT_THRESHOLDS, streakMin: 99 })).toEqual([]);
+    });
+
+    it('keeps the other patterns when one bar moves', () => {
+      const findings = detect(firingRow(), { ...DEFAULT_THRESHOLDS, extreme: 0.01 });
+
+      expect(findings.map((finding) => finding.pattern)).toEqual([
+        'isolated_move',
+        'volume_regime',
+        'timeline_event',
+      ]);
     });
   });
 
