@@ -19,6 +19,13 @@ SERVICE=${SERVICE:-bot}
 SERVICES=${SERVICES:-"bot collector"}
 SHA_FILE="$REPO_DIR/.deployed-sha"
 
+# Keep a copy of what a run printed. The 1.7.2 deploy failed at 06:05Z on
+# 2026-11-29 and rolled back, and the reason was lost with the terminal.
+# shortcut: deploy.log grows unbounded, truncate it by hand past a few MB.
+LOG_FILE="$REPO_DIR/deploy.log"
+exec > >(tee -a "$LOG_FILE") 2>&1
+printf '=== %s deploy %s ===\n' "$(date -u +%FT%TZ)" "$BRANCH"
+
 cd "$REPO_DIR"
 
 # Each release gets its own image tag, so a restart can only ever start the build
