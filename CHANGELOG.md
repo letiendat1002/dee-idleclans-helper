@@ -21,6 +21,10 @@ referenced here; it keeps its own history.
   and `scripts/watchdog.sh` posts when health flips to unhealthy and when it comes back. Every
   status line is silent -- no role mention -- so one release still means one ping, and a container
   that flaps inside 30 minutes stays quiet.
+- Price-history insights: the bot stores the vendor's trade buckets, builds one daily feature row per
+  item and period, and can post at most two evidence-backed cards a day from four patterns. Every
+  card is a trade average about a named item and a completed day. Posting stays off until the
+  measured gate is met (`docs/MARKET-INSIGHTS.md`).
 
 ### Changed
 
@@ -43,11 +47,18 @@ referenced here; it keeps its own history.
 
 - A channel no longer receives a finding that fired before the channel subscribed
   (`InsightStore.undeliveredFor`, G12).
+- A channel the bot can no longer post in keeps its `insight_channels` row: `/insight list` shows
+  `off — I can no longer post there` and `/insight add` replaces it, instead of the row vanishing and
+  hiding the failure.
+- `/insight list` counts only claims the channel can still receive: `InsightStore.pendingCount` now
+  uses the same `fired_at >= channel.created_at` predicate as `undeliveredFor`.
 
 ### Removed
 
 - `SnapshotStore.dailyHistory()` and its eight tests — no caller since the daily card went away.
   The `price_daily` table stays: `pruneOlderThan` reads it to delete only days already rolled up.
+- The book-state insight detector (`InsightEngine`), its tests, the replay script and the
+  `dry_sell_side` copy. Insights now read trade averages only.
 
 Docs: `docs/DEFERRED.md` ids are unique again (four older closed rows that shared D12, D13, D14 and
 D17 became D25–D29, and the review table marks its back-references with `↳`); `docs/ROADMAP.md` no
@@ -122,7 +133,7 @@ the one-channel cap recorded), `docs/ROADMAP.md` row for this release.
   omitted instead of printed as `0g`.
 - Every subscribed channel receives every finding. The queue used to be claimed once, so with
   more than one server the oldest subscription took each finding and the others waited on an
-  empty queue; `/insight list` now shows what is still waiting for *that* channel. A post
+  empty queue; `/insight list` now shows what is still waiting for _that_ channel. A post
   Discord refuses is retried on the next tick instead of being counted as delivered.
 - `/digest remove` answers with an embed like `/vault remove` and `/insight remove`, and the
   `/digest add` and `/insight add` pickers accept only text and announcement channels.
@@ -250,7 +261,6 @@ one `danger` token that no surface drew; `docs/UI-DESIGN.md`, `docs/VOICE.md`, `
   share one function, and a failed build posts to the updates channel like a failed gate.
 - `package-lock.json` no longer drifts behind the manifest: the release guard fails when the three
   version strings disagree.
-
 
 ## [1.5.0] - 2026-11-25
 
