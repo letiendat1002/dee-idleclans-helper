@@ -20,6 +20,22 @@ referenced here; it keeps its own history.
   `deploy.log` in the checkout and stamps each run with the UTC time. The 1.7.2 deploy failed and
   rolled back on 2026-11-29 and the reason was lost with the terminal.
 
+### Changed
+
+- A market-insight card now talks about the market instead of the filter it came through: the scope
+  line reads `Nothing on sale for a day or more · items that actually trade`, and the cadence moved
+  to the footer where provenance lives. It claimed "ranked by market volume" while posting items
+  that sold one unit, because a liquid item never goes a day without a seller — the promise was the
+  opposite of what the pattern can select (`docs/DEFERRED.md` D30).
+- The insight liquidity floor goes from 20 to **1,000 units over seven days**, the top-300 line
+  measured on production. Below it the card described a market nobody is in: the real card of
+  2026-11-29 was `Elite secateurs`, 140 units a week.
+
+### Fixed
+
+- A channel no longer receives a finding that fired before the channel subscribed
+  (`InsightStore.undeliveredFor`, G12).
+
 ### Removed
 
 - `SnapshotStore.dailyHistory()` and its eight tests — no caller since the daily card went away.

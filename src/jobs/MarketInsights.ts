@@ -75,18 +75,20 @@ export function buildEmbed(
   snapshotAt: Date,
   avatarUrl: string | null,
 ): EmbedBuilder {
-  const scope = [
-    'Items with no sell orders for 24 hours or more',
-    'ranked by market volume',
-    `at most every ${cadence(intervalMin)}`,
-  ].join(' · ');
+  // The reader asked a market question, not how the filter works: no hour count,
+  // no "ranked by", and the cadence stays in the footer where provenance lives.
+  const scope = ['Nothing on sale for a day or more', 'items that actually trade'].join(' · ');
 
   return new EmbedBuilder()
     .setColor(COLORS.brand)
     .setAuthor(brandAuthor(avatarUrl))
     .setTitle(`Market Insight — ${formatUtcDayMonth(snapshotAt)}`)
     .setDescription(`-# ${scope}\n\n${insights.map(stanza).join('\n\n')}`)
-    .setFooter({ text: `Sell prices · hourly book · snapshot ${formatUtcClock(snapshotAt)} UTC` });
+    .setFooter({
+      text:
+        `Sell prices · hourly book · at most every ${cadence(intervalMin)} · ` +
+        `snapshot ${formatUtcClock(snapshotAt)} UTC`,
+    });
 }
 
 export class MarketInsights {
