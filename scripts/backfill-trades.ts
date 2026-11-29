@@ -148,12 +148,23 @@ async function newestBuckets(): Promise<Map<string, Date>> {
 }
 
 /**
- * Whether the history we hold is older than the threshold, for either period.
+ * How old a period's newest bucket may be before that period counts as stale.
+ *
+ * A weekly window only gets a new bucket once a week, so holding it to the
+ * daily threshold would call every run stale and page the owner for nothing.
+ */
+function staleLimitMs(period: Period, thresholdMs: number): number {
+  return period === '1y' ? 8 * 86_400_000 : thresholdMs;
+}
+
+/**
+ * The periods whose newest bucket is older than their own window allows.
  *
  * A period with no bucket at all is not stale: the run has not reached it yet,
  * and calling that stale would page the owner on the first ever backfill.
  */
-async function historyIsStale(periods: Period[], thresholdMs: number): Promise<boolean> {
+async function stalePeriods(periods: Period[], thresholdMs: number): Promise<Period[]> {
+  const stale: Period[] = [];
   const res = await query<{ period: string; newest: Date | null }>(
     'SELECT period, max(bucket_at) AS newest FROM trade_buckets WHERE period = ANY($1::text[]) GROUP BY period',
     [periods],
@@ -167,9 +178,9 @@ async function historyIsStale(periods: Period[], thresholdMs: number): Promise<b
   for (const period of periods) {
     const at = newest.get(period);
     if (at === undefined || at === null) continue;
-    if (now - at.getTime() > thresholdMs) return true;
+    if (now - at.getTime() > staleLimitMs(period, thresholdMs)) stale.push(period);
   }
-  return false;
+  return stale;
 }
 
 /** The moment the last upstream call went out. */
@@ -369,11 +380,17 @@ async function main(): Promise<number> {
         (result.failed.length > 0 ? ` · ${result.failed.length} failed` : ''),
     );
 
-    if (!alerted && (await historyIsStale(options.periods, thresholdMs))) {
+    const stale = await stalePeriods(options.periods, thresholdMs);
+    if (!alerted && stale.length > 0) {
       alerted = true;
+      const detail = stale
+        .map(
+          (period) => `${period} (${Math.round(staleLimitMs(period, thresholdMs) / 3_600_000)}h)`,
+        )
+        .join(', ');
       await alertOwner(
-        `Trade history is stale: the newest bucket of ${options.periods.join(' or ')} is older than ` +
-          `${Math.round(thresholdMs / 3_600_000)}h, so the backfill is not keeping the history fresh.`,
+        `Trade history is stale for ${detail}: the newest bucket is older than that, ` +
+          `so the backfill is not keeping the history fresh.`,
       );
     }
 
