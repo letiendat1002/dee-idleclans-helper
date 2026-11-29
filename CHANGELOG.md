@@ -12,7 +12,7 @@ Changes to this repo's docs (GUIDE, UI-DESIGN, VOICE, ROADMAP) are named on a
 `Docs:` line under the version that ships them. The private notes repo is never
 referenced here; it keeps its own history.
 
-## [Unreleased]
+## [1.7.2] - 2026-11-29
 
 ### Added
 
@@ -29,6 +29,11 @@ referenced here; it keeps its own history.
   statement (41s total, about 1.4s each). The book rollup gets the same split at 48 hours,
   because its first run over 30 days took 44s. Measured on 13.6M rows, 2026-11-29
   (`docs/DEFERRED.md` D3).
+
+Docs: `docs/CHART.md` for the ribbon and the price scale that now spans it, `docs/CONVENTIONS.md`
+for the hotfix branch path (§8.1) and for when a release branch is earned (§8.3),
+`docs/DEFERRED.md` (D3, D6, D8, D10, D12, D13, D15, D17, D18 and D21 closed with their evidence,
+the one-channel cap recorded), `docs/ROADMAP.md` row for this release.
 
 ## [1.7.1] - 2026-11-28
 
