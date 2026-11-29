@@ -46,11 +46,15 @@ exit 0
 STUB
 chmod +x "$stubs"/*
 
-# A bare origin built from this commit: the tree under test is what a release
-# would deploy, and the cases must never reach the network.
+# A bare origin built from the working tree, not from HEAD: the cases must run
+# the code about to be committed, and a harness that read HEAD would pass against
+# a tree that no longer exists. Nothing here reaches the network.
 stage="$work/stage"
 mkdir -p "$stage"
-git -C "$root" archive HEAD | tar -x -C "$stage"
+tar -C "$root" -c \
+  --exclude=./node_modules --exclude=./.git --exclude=./dist \
+  --exclude=./.env --exclude=./.deployed-sha --exclude=./deploy.log \
+  --exclude=./graphify-out --exclude=./.superpowers . | tar -x -C "$stage"
 printf '#!/usr/bin/env bash\nexit 0\n' >"$stage/scripts/backup-db.sh"
 git -C "$stage" init -q -b develop
 git -C "$stage" add -A
@@ -103,5 +107,41 @@ run_case build 'the build failed' STUB_FAIL=build
 run_case health 'the health gate failed' STUB_FAIL=up
 run_case schema 'the schema gate failed' STUB_SCHEMA=012_vault_deliveries
 
-[ "$status" -eq 0 ] || echo 'deploy failure paths: see the FAIL lines above'
+# The success path is what tells the channel a release went live. A deploy that
+# posts nothing on success leaves "Deploying" as the last word in the channel.
+success_dir="$work/success"
+success_hook="$work/success.hook"
+git clone -q "$origin" "$success_dir"
+printf 'DISCORD_TOKEN=stub\nDIH_UPDATES_WEBHOOK=https://example.invalid/hook\n' >"$success_dir/.env"
+: >"$success_hook"
+schema_name=$(basename "$(printf '%s\n' "$stage"/src/db/migrations/*.sql | sort | tail -1)" .sql)
+
+set +e
+( cd "$success_dir" && env PATH="$stubs:$PATH" TMPDIR="$work/tmp" REPO_DIR="$success_dir" \
+    STUB_CURL_LOG="$success_hook" STUB_SCHEMA="$schema_name" bash scripts/deploy.sh ) \
+  >"$work/success.log" 2>&1
+success_rc=$?
+set -e
+
+if [ "$success_rc" -ne 0 ]; then
+  echo "FAIL success: exited $success_rc"
+  sed 's/^/    /' "$work/success.log" | tail -8
+  status=1
+elif ! grep -qF 'Deploying' "$success_hook"; then
+  echo 'FAIL success: no deploy-start notice'
+  status=1
+elif ! grep -qF ' live** ' "$success_hook"; then
+  echo 'FAIL success: no deploy-done notice'
+  status=1
+elif grep -qF '<@&' "$success_hook"; then
+  echo 'FAIL success: a status notice mentions a role'
+  status=1
+elif [ "$(cat "$success_dir/.deployed-sha")" != "$(git -C "$origin" rev-parse production)" ]; then
+  echo 'FAIL success: the release was not recorded'
+  status=1
+else
+  echo 'ok   success: exited 0, posted start and live, release recorded'
+fi
+
+[ "$status" -eq 0 ] || echo 'deploy paths: see the FAIL lines above'
 exit "$status"
