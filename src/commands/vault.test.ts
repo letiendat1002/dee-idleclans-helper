@@ -14,7 +14,12 @@ vi.mock('../utils/RateLimiter.js', () => ({ rateLimiter: { check } }));
 vi.mock('../db/pool.js', () => ({ query: queryMock, pool: { connect: vi.fn() } }));
 vi.mock('../services/IdleClansApi.js', () => ({ getClanLogs: clanLogs }));
 
-import { ChannelType, MessageFlags, type APIEmbed, type ChatInputCommandInteraction } from 'discord.js';
+import {
+  ChannelType,
+  MessageFlags,
+  type APIEmbed,
+  type ChatInputCommandInteraction,
+} from 'discord.js';
 import { DeeError } from '../utils/errors.js';
 import { MAX_VAULT_CHANNELS_PER_GUILD } from '../services/VaultLog.js';
 import { ICONS } from '../ui/theme.js';
@@ -45,9 +50,7 @@ function stubPool(): void {
       const [guildId, channelId, clanName, userId] = params as string[];
       const known = channelRows.some(
         (row) =>
-          row.guild_id === guildId &&
-          row.channel_id === channelId &&
-          row.clan_name === clanName
+          row.guild_id === guildId && row.channel_id === channelId && row.clan_name === clanName,
       );
       if (!known) {
         channelRows.push({
@@ -75,7 +78,7 @@ function stubPool(): void {
       const before = channelRows.length;
       channelRows = channelRows.filter(
         (row) =>
-          !(row.guild_id === guildId && row.channel_id === channelId && row.clan_name === clanName)
+          !(row.guild_id === guildId && row.channel_id === channelId && row.clan_name === clanName),
       );
       return { rows: [], rowCount: before - channelRows.length };
     }
@@ -84,7 +87,7 @@ function stubPool(): void {
       const [guildId, channelId, clanName] = params as string[];
       const rows = channelRows.filter(
         (row) =>
-          row.guild_id === guildId && row.channel_id === channelId && row.clan_name === clanName
+          row.guild_id === guildId && row.channel_id === channelId && row.clan_name === clanName,
       );
       return { rows, rowCount: rows.length };
     }
@@ -228,7 +231,11 @@ describe('/vault handle', () => {
   });
 
   it('runs even when the member has no Manage Server, because Discord owns command access', async () => {
-    const { interaction, deferReply } = fake({ memberPermissions: false, botPost: true, subcommand: 'add' });
+    const { interaction, deferReply } = fake({
+      memberPermissions: false,
+      botPost: true,
+      subcommand: 'add',
+    });
 
     await handle(interaction);
 
@@ -258,7 +265,11 @@ describe('/vault handle', () => {
 
     expect(deferReply).toHaveBeenCalledWith({ flags: MessageFlags.Ephemeral });
     expect(channelRows).toHaveLength(1);
-    expect(channelRows[0]).toMatchObject({ guild_id: 'guild-1', channel_id: 'channel-1', clan_name: 'AOE' });
+    expect(channelRows[0]).toMatchObject({
+      guild_id: 'guild-1',
+      channel_id: 'channel-1',
+      clan_name: 'AOE',
+    });
     const embed = editReply.mock.calls[0][0].embeds?.[0].toJSON();
     expect(embed?.title).toContain('Clan vault on');
     expect(embed?.description).toContain('AOE');
@@ -297,7 +308,7 @@ describe('/vault handle', () => {
     expect(channelRows).toHaveLength(1);
     expect(logger.warn).toHaveBeenCalledWith(
       'clan check failed, subscribing anyway',
-      expect.objectContaining({ clanName: 'AOE' })
+      expect.objectContaining({ clanName: 'AOE' }),
     );
     const embed = editReply.mock.calls[0][0].embeds?.[0].toJSON();
     expect(embed?.description).toContain('could not be checked');
@@ -420,7 +431,9 @@ describe('/vault handle', () => {
     const embed = editReply.mock.calls[0][0].embeds?.[0].toJSON();
     expect(embed?.title).toContain('Clan vault channels');
     expect(embed?.description).toContain('AOE');
-    expect(embed?.description).toContain(`2 of ${MAX_VAULT_CHANNELS_PER_GUILD} channels subscribed`);
+    expect(embed?.description).toContain(
+      `2 of ${MAX_VAULT_CHANNELS_PER_GUILD} channels subscribed`,
+    );
     expect(embed?.description).toContain('nothing posted yet');
     expect(embed?.description).toContain('last post 25 Nov, 10:12 UTC');
   });
@@ -472,24 +485,64 @@ describe('/vault handle', () => {
     await handle(interaction);
 
     const embed = editReply.mock.calls[0][0].embeds?.[0].toJSON();
-    expect(embed?.description).toBe(`${ICONS.vault} No entries recorded for AOE in the last 14 days.`);
+    expect(embed?.description).toBe(
+      `${ICONS.vault} No entries recorded for AOE in the last 14 days.`,
+    );
   });
 
   it('counts distinct channels, not subscriptions, against the cap', async () => {
     channelRows = [
-      { guild_id: 'guild-1', channel_id: 'channel-1', clan_name: 'AOE', created_by: 'user-1', created_at: CREATED_AT },
-      { guild_id: 'guild-1', channel_id: 'channel-1', clan_name: 'TST', created_by: 'user-1', created_at: CREATED_AT },
-      { guild_id: 'guild-1', channel_id: 'channel-2', clan_name: 'AOE', created_by: 'user-1', created_at: CREATED_AT },
-      { guild_id: 'guild-1', channel_id: 'channel-2', clan_name: 'TST', created_by: 'user-1', created_at: CREATED_AT },
-      { guild_id: 'guild-1', channel_id: 'channel-3', clan_name: 'AOE', created_by: 'user-1', created_at: CREATED_AT },
-      { guild_id: 'guild-1', channel_id: 'channel-3', clan_name: 'TST', created_by: 'user-1', created_at: CREATED_AT },
+      {
+        guild_id: 'guild-1',
+        channel_id: 'channel-1',
+        clan_name: 'AOE',
+        created_by: 'user-1',
+        created_at: CREATED_AT,
+      },
+      {
+        guild_id: 'guild-1',
+        channel_id: 'channel-1',
+        clan_name: 'TST',
+        created_by: 'user-1',
+        created_at: CREATED_AT,
+      },
+      {
+        guild_id: 'guild-1',
+        channel_id: 'channel-2',
+        clan_name: 'AOE',
+        created_by: 'user-1',
+        created_at: CREATED_AT,
+      },
+      {
+        guild_id: 'guild-1',
+        channel_id: 'channel-2',
+        clan_name: 'TST',
+        created_by: 'user-1',
+        created_at: CREATED_AT,
+      },
+      {
+        guild_id: 'guild-1',
+        channel_id: 'channel-3',
+        clan_name: 'AOE',
+        created_by: 'user-1',
+        created_at: CREATED_AT,
+      },
+      {
+        guild_id: 'guild-1',
+        channel_id: 'channel-3',
+        clan_name: 'TST',
+        created_by: 'user-1',
+        created_at: CREATED_AT,
+      },
     ];
     const { interaction, editReply } = fake({ memberPermissions: true, subcommand: 'list' });
 
     await handle(interaction);
 
     const embed = editReply.mock.calls[0][0].embeds?.[0].toJSON();
-    expect(embed?.description).toContain(`3 of ${MAX_VAULT_CHANNELS_PER_GUILD} channels subscribed`);
+    expect(embed?.description).toContain(
+      `3 of ${MAX_VAULT_CHANNELS_PER_GUILD} channels subscribed`,
+    );
     expect(embed?.description).not.toContain(`6 of`);
   });
 });

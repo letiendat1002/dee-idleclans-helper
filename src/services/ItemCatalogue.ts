@@ -1,7 +1,12 @@
 import { pool, query } from '../db/pool.js';
 import { createLogger } from '../utils/logger.js';
 import { cacheService, CacheKeys, TTL } from '../cache/CacheService.js';
-import { getBuildVersions, getGameData, getItemsMetadata, type ItemMetadata } from './IdleClansApi.js';
+import {
+  getBuildVersions,
+  getGameData,
+  getItemsMetadata,
+  type ItemMetadata,
+} from './IdleClansApi.js';
 
 const logger = createLogger('CATALOGUE');
 
@@ -33,7 +38,9 @@ export interface ItemRow {
 
 /** The shape of the `/Configuration/game-data` payload after parsing. */
 export interface GameData {
-  Items: { Items: Array<{ ItemId: number; Name: string; BaseValue: number; AssociatedSkill: number }> };
+  Items: {
+    Items: Array<{ ItemId: number; Name: string; BaseValue: number; AssociatedSkill: number }>;
+  };
   Tasks: Record<string, Array<{ Items: Array<Record<string, unknown>> }>>;
 }
 
@@ -248,7 +255,7 @@ export class ItemCatalogue {
          FROM price_snapshots s
         WHERE s.captured_at = (SELECT MAX(captured_at) FROM price_snapshots)
           AND NOT EXISTS (SELECT 1 FROM items i WHERE i.item_id = s.item_id)`,
-      []
+      [],
     );
     const missing = res.rows.map((r) => Number(r.item_id));
     if (missing.length === 0) return;
@@ -277,7 +284,7 @@ export class ItemCatalogue {
 
     const stored = await query<{ value?: string | null }>(
       'SELECT value FROM catalogue_meta WHERE key = $1',
-      [VERSION_KEY]
+      [VERSION_KEY],
     );
     const storedVersion = stored.rows[0]?.value ?? null;
 
@@ -321,13 +328,19 @@ export class ItemCatalogue {
         }
 
         if (typeof meta.tradeable !== 'boolean') {
-          logger.warn('item metadata has a non-boolean tradeable flag, storing it as not tradeable', {
-            itemId: Number(gi.ItemId),
-            tradeable: meta.tradeable,
-          });
+          logger.warn(
+            'item metadata has a non-boolean tradeable flag, storing it as not tradeable',
+            {
+              itemId: Number(gi.ItemId),
+              tradeable: meta.tradeable,
+            },
+          );
         }
 
-        const skillId = gi.AssociatedSkill === null || gi.AssociatedSkill === undefined ? null : Number(gi.AssociatedSkill);
+        const skillId =
+          gi.AssociatedSkill === null || gi.AssociatedSkill === undefined
+            ? null
+            : Number(gi.AssociatedSkill);
         const itemRecipes = recipes.get(Number(gi.ItemId)) ?? [];
         const hasRecipe = itemRecipes.length > 0;
 
@@ -354,14 +367,14 @@ export class ItemCatalogue {
             deriveCategory(skillId),
             hasRecipe,
             JSON.stringify(itemRecipes),
-          ]
+          ],
         );
       }
 
       await client.query(
         `INSERT INTO catalogue_meta (key, value) VALUES ($1, $2)
          ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value`,
-        [VERSION_KEY, latestBuildVersion]
+        [VERSION_KEY, latestBuildVersion],
       );
 
       await client.query('COMMIT');
@@ -380,7 +393,7 @@ export class ItemCatalogue {
 
   static async search(
     term: string,
-    opts?: { recipeOnly?: boolean; tradeableOnly?: boolean; limit?: number }
+    opts?: { recipeOnly?: boolean; tradeableOnly?: boolean; limit?: number },
   ): Promise<ItemRow[]> {
     const limit = Math.max(1, Math.min(opts?.limit ?? 25, 100));
     const q = term.toLowerCase();
@@ -431,7 +444,7 @@ export class ItemCatalogue {
     try {
       const allRes = await query<ItemDbRow>(
         'SELECT item_id, name, loc_key, tradeable, base_value, skill_id, category, has_recipe, recipes FROM items',
-        []
+        [],
       );
       const allRows = allRes.rows.map(rowToItem);
       await cacheService.set(CacheKeys.catalogueIndex, allRows, TTL.catalogueIndex);
@@ -445,7 +458,7 @@ export class ItemCatalogue {
   static async getById(itemId: number): Promise<ItemRow | null> {
     const res = await query<ItemDbRow>(
       'SELECT item_id, name, loc_key, tradeable, base_value, skill_id, category, has_recipe, recipes FROM items WHERE item_id = $1',
-      [itemId]
+      [itemId],
     );
     const row = res.rows[0];
     return row ? rowToItem(row) : null;
@@ -464,7 +477,7 @@ export class ItemCatalogue {
 
     const res = await query<ItemDbRow>(
       'SELECT item_id, name, loc_key, tradeable, base_value, skill_id, category, has_recipe, recipes FROM items WHERE item_id = ANY($1)',
-      [itemIds]
+      [itemIds],
     );
 
     for (const row of res.rows.map(rowToItem)) {

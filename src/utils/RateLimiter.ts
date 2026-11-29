@@ -48,7 +48,7 @@ export class RateLimiter {
       userId,
       command,
       max,
-      windowMs
+      windowMs,
     );
 
     if (!allowed) {
@@ -58,7 +58,7 @@ export class RateLimiter {
         `${ICONS.clock} Slow down. Try again in **${seconds}s**.`,
         'E1',
         ErrCodes.RATE_LIMIT,
-        true // ephemeral
+        true, // ephemeral
       );
     }
   }

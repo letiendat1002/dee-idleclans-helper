@@ -130,7 +130,7 @@ function stubPool(fixture: PoolFixture = {}): void {
       const guildId = String(params[0]);
       const since = new Date(String(params[1]));
       const rows = (fixture.cooldowns ?? []).filter(
-        (row) => row.guild_id === guildId && new Date(row.last_signal_at) >= since
+        (row) => row.guild_id === guildId && new Date(row.last_signal_at) >= since,
       );
       return { rows, rowCount: rows.length };
     }
@@ -211,21 +211,28 @@ function fakeClient(fixtures: ChannelFixture[]): {
 /** The embed of the message the channel received. */
 function sentEmbed(
   send: ReturnType<typeof vi.fn>,
-  index = 0
+  index = 0,
 ): { title?: string; description?: string; footer?: { text: string } } {
   const payload = send.mock.calls[index][0] as { embeds: Array<{ toJSON(): unknown }> };
-  return payload.embeds[0].toJSON() as { title?: string; description?: string; footer?: { text: string } };
+  return payload.embeds[0].toJSON() as {
+    title?: string;
+    description?: string;
+    footer?: { text: string };
+  };
 }
 
 /** The message payload the channel received. */
-function sentPayload(send: ReturnType<typeof vi.fn>, index = 0): { embeds: unknown[]; flags: number } {
+function sentPayload(
+  send: ReturnType<typeof vi.fn>,
+  index = 0,
+): { embeds: unknown[]; flags: number } {
   return send.mock.calls[index][0] as { embeds: unknown[]; flags: number };
 }
 
 /** A price signal the mocked signal engine returns. */
 function signal(
   overrides: Partial<PriceSignal> &
-    Pick<PriceSignal, 'itemId' | 'direction' | 'dev' | 'currentAsk' | 'avgAsk' | 'position'>
+    Pick<PriceSignal, 'itemId' | 'direction' | 'dev' | 'currentAsk' | 'avgAsk' | 'position'>,
 ): PriceSignal {
   return {
     lo: 0,
@@ -267,9 +274,39 @@ const SEEN = [46, 12, 99, 7, 8];
 
 /** The signals of the three liquid items. */
 const SIGNALS: PriceSignal[] = [
-  signal({ itemId: 46, direction: 'down', dev: -0.028, currentAsk: 634, avgAsk: 652, lo: 634, hi: 700, position: 0, askVolume: 78077 }),
-  signal({ itemId: 12, direction: 'down', dev: -0.017, currentAsk: 176, avgAsk: 179, lo: 176, hi: 200, position: 0, askVolume: 788774 }),
-  signal({ itemId: 99, direction: 'up', dev: 0.083, currentAsk: 812, avgAsk: 750, lo: 700, hi: 812, position: 1, askVolume: 32776 }),
+  signal({
+    itemId: 46,
+    direction: 'down',
+    dev: -0.028,
+    currentAsk: 634,
+    avgAsk: 652,
+    lo: 634,
+    hi: 700,
+    position: 0,
+    askVolume: 78077,
+  }),
+  signal({
+    itemId: 12,
+    direction: 'down',
+    dev: -0.017,
+    currentAsk: 176,
+    avgAsk: 179,
+    lo: 176,
+    hi: 200,
+    position: 0,
+    askVolume: 788774,
+  }),
+  signal({
+    itemId: 99,
+    direction: 'up',
+    dev: 0.083,
+    currentAsk: 812,
+    avgAsk: 750,
+    lo: 700,
+    hi: 812,
+    position: 1,
+    askVolume: 32776,
+  }),
 ];
 
 /** The catalogue names of the items under test. */
@@ -300,7 +337,12 @@ const EIGHT_SIGNALS: PriceSignal[] = [
 ];
 
 /** A cooldown row of an item that signalled recently. */
-function cooldown(guildId: string, itemId: number, direction: string, minutesAgoValue: number): CooldownFixture {
+function cooldown(
+  guildId: string,
+  itemId: number,
+  direction: string,
+  minutesAgoValue: number,
+): CooldownFixture {
   return {
     guild_id: guildId,
     item_id: itemId,
@@ -381,7 +423,9 @@ describe('MarketDigest.run', () => {
     stubPool({ quotes: QUOTES, seen: SEEN, histories: [] });
     const { client, sends } = fakeClient([{ id: 'channel-other' }]);
 
-    const result = await MarketDigest.run(client, GUILD, [subscription({ channelId: 'channel-gone' })]);
+    const result = await MarketDigest.run(client, GUILD, [
+      subscription({ channelId: 'channel-gone' }),
+    ]);
 
     expect(result).toEqual({ channels: 0, signals: 0 });
     expect(sends.has('channel-gone')).toBe(false);
@@ -459,7 +503,9 @@ describe('MarketDigest.run', () => {
     await MarketDigest.run(client, GUILD, [subscription()]);
 
     const description = sentEmbed(sends.get(CHANNEL)!).description ?? '';
-    expect(description.startsWith('3 liquid items tracked · 3 notable moves since 13:30 UTC')).toBe(true);
+    expect(description.startsWith('3 liquid items tracked · 3 notable moves since 13:30 UTC')).toBe(
+      true,
+    );
     // no fence: inside one the custom emoji and the bold names would print as raw markup
     expect(description).not.toContain('```');
     expect(description).toContain(`${ICONS.up} **Meteorite ore**  avg 750g → now 812g  (+8.3%)`);
@@ -477,9 +523,11 @@ describe('MarketDigest.run', () => {
 
     await MarketDigest.run(client, GUILD, [subscription()]);
 
-    expect(sentEmbed(sends.get(CHANNEL)!).description?.startsWith('3 liquid items tracked · 1 notable move since')).toBe(
-      true
-    );
+    expect(
+      sentEmbed(sends.get(CHANNEL)!).description?.startsWith(
+        '3 liquid items tracked · 1 notable move since',
+      ),
+    ).toBe(true);
   });
 
   it("adds the game's trade averages on their own line", async () => {
@@ -519,7 +567,17 @@ describe('MarketDigest.run', () => {
   it('rounds a fractional average instead of printing its full precision', async () => {
     stubPool({ quotes: QUOTES, seen: SEEN, histories: [] });
     detectSignalsMock.mockReturnValue([
-      signal({ itemId: 99, direction: 'up', dev: 3.164, currentAsk: 148, avgAsk: 35.542857142857144, lo: 35, hi: 148, position: 1, askVolume: 14191 }),
+      signal({
+        itemId: 99,
+        direction: 'up',
+        dev: 3.164,
+        currentAsk: 148,
+        avgAsk: 35.542857142857144,
+        lo: 35,
+        hi: 148,
+        position: 1,
+        askVolume: 14191,
+      }),
     ]);
     const { client, sends } = fakeClient([{ id: CHANNEL }]);
 
@@ -680,7 +738,9 @@ describe('MarketDigest.run', () => {
     stubPool({ quotes: QUOTES, seen: SEEN, histories: [] });
     const { client, sends } = fakeClient([{ id: CHANNEL }]);
 
-    await MarketDigest.run(client, GUILD, [subscription({ lastSentAt: new Date('2026-11-11T13:30:00Z') })]);
+    await MarketDigest.run(client, GUILD, [
+      subscription({ lastSentAt: new Date('2026-11-11T13:30:00Z') }),
+    ]);
 
     expect(sentEmbed(sends.get(CHANNEL)!, 0).description).toContain('since 13:30 UTC');
   });

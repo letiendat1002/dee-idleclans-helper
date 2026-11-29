@@ -21,7 +21,13 @@ vi.mock('../services/IdleClansApi.js', () => ({
 }));
 
 import type { ClanLogEntry } from '../services/IdleClansApi.js';
-import { VaultNotifier, formatVaultLine, vaultDescription, vaultRollupLines, vaultWindow } from './VaultNotifier.js';
+import {
+  VaultNotifier,
+  formatVaultLine,
+  vaultDescription,
+  vaultRollupLines,
+  vaultWindow,
+} from './VaultNotifier.js';
 
 /** The guild the tests post to. */
 const GUILD = 'guild-1';
@@ -78,7 +84,7 @@ function stubPool(): void {
       const channelId = byGuild ? (params[1] as string) : (params[0] as string);
       const before = channelRows.length;
       channelRows = channelRows.filter(
-        (row) => row.channel_id !== channelId || (guildId !== null && row.guild_id !== guildId)
+        (row) => row.channel_id !== channelId || (guildId !== null && row.guild_id !== guildId),
       );
       return { rows: [], rowCount: before - channelRows.length };
     }
@@ -117,7 +123,7 @@ function stubPool(): void {
       const inserted: EventRow[] = [];
       eventKeys.forEach((eventKey, index) => {
         const known = eventRows.some(
-          (row) => row.clan_name === clanName && row.event_key === eventKey
+          (row) => row.clan_name === clanName && row.event_key === eventKey,
         );
         if (known) return;
 
@@ -144,9 +150,10 @@ function stubPool(): void {
           (row) =>
             row.clan_name === clanName &&
             row.event_key === eventKey &&
-            row.channel_id === channelId
+            row.channel_id === channelId,
         );
-        if (!known) deliveryRows.push({ clan_name: clanName, event_key: eventKey, channel_id: channelId });
+        if (!known)
+          deliveryRows.push({ clan_name: clanName, event_key: eventKey, channel_id: channelId });
       }
       return { rows: [], rowCount: eventKeys.length };
     }
@@ -167,8 +174,8 @@ function stubPool(): void {
               (delivery) =>
                 delivery.clan_name === row.clan_name &&
                 delivery.event_key === row.event_key &&
-                delivery.channel_id === channelId
-            )
+                delivery.channel_id === channelId,
+            ),
         )
         .sort((a, b) => a.happened_at.getTime() - b.happened_at.getTime());
       return { rows, rowCount: rows.length };
@@ -178,8 +185,8 @@ function stubPool(): void {
       const before = deliveryRows.length;
       deliveryRows = deliveryRows.filter((delivery) =>
         eventRows.some(
-          (row) => row.clan_name === delivery.clan_name && row.event_key === delivery.event_key
-        )
+          (row) => row.clan_name === delivery.clan_name && row.event_key === delivery.event_key,
+        ),
       );
       return { rows: [], rowCount: before - deliveryRows.length };
     }
@@ -203,7 +210,7 @@ interface ChannelFixture {
 /** A client whose guild holds the given channels. */
 function fakeClient(
   fixtures: ChannelFixture[],
-  options: { meMissing?: boolean } = {}
+  options: { meMissing?: boolean } = {},
 ): {
   client: Client;
   sends: Map<string, ReturnType<typeof vi.fn>>;
@@ -249,7 +256,7 @@ function entry(message: string, timestamp: string, member = 'USERNAME'): ClanLog
 /** The embed of the message the channel received. */
 function sentEmbed(
   send: ReturnType<typeof vi.fn>,
-  index = 0
+  index = 0,
 ): { title?: string; description?: string; footer?: { text: string } } {
   const payload = send.mock.calls[index][0] as { embeds: Array<{ toJSON(): unknown }> };
   return payload.embeds[0].toJSON() as {
@@ -322,14 +329,12 @@ describe('VaultNotifier.runClan', () => {
   it('caps a post at thirty lines and posts the rest on the next tick', async () => {
     subscribe('channel-1', 'AOE', new Date('2026-11-01T00:00:00Z'));
     getClanLogsMock.mockResolvedValue(
-      Array.from(
-        { length: 32 },
-        (_, index) =>
-          entry(
-            `USERNAME added ${index + 1}x Gold.`,
-            `2026-11-02T10:${String(index).padStart(2, '0')}:00.000Z`
-          )
-      )
+      Array.from({ length: 32 }, (_, index) =>
+        entry(
+          `USERNAME added ${index + 1}x Gold.`,
+          `2026-11-02T10:${String(index).padStart(2, '0')}:00.000Z`,
+        ),
+      ),
     );
     const { client, sends } = fakeClient([{ id: 'channel-1' }]);
     const send = sends.get('channel-1') as ReturnType<typeof vi.fn>;
@@ -351,7 +356,10 @@ describe('VaultNotifier.runClan', () => {
     getClanLogsMock.mockResolvedValue([
       entry('USERNAME added 5x Gold.', '2026-11-02T10:00:00.000Z'),
     ]);
-    const { client, sends } = fakeClient([{ id: 'channel-gone', canPost: false }, { id: 'channel-1' }]);
+    const { client, sends } = fakeClient([
+      { id: 'channel-gone', canPost: false },
+      { id: 'channel-1' },
+    ]);
 
     const result = await VaultNotifier.runClan(client, 'AOE');
 
@@ -485,13 +493,13 @@ describe('vaultWindow', () => {
 
   it('prints only the clock when both entries fall on one UTC day', () => {
     expect(vaultWindow([eventAt('2026-11-02T10:00:00Z'), eventAt('2026-11-02T10:38:00Z')])).toBe(
-      '10:00–10:38 UTC'
+      '10:00–10:38 UTC',
     );
   });
 
   it('prints the end date too when the span crosses a UTC midnight', () => {
     expect(vaultWindow([eventAt('2026-11-26T10:40:00Z'), eventAt('2026-11-28T07:46:00Z')])).toBe(
-      '2026-11-26 10:40–2026-11-28 07:46 UTC'
+      '2026-11-26 10:40–2026-11-28 07:46 UTC',
     );
   });
 });
@@ -588,7 +596,7 @@ describe('vaultDescription', () => {
     });
 
     expect(description.indexOf('**Net recorded since 11-12**')).toBeLessThan(
-      description.indexOf('**In · 1**')
+      description.indexOf('**In · 1**'),
     );
     expect(description).toContain('Vault 1 · +5 Gold');
   });
@@ -629,7 +637,7 @@ const event = (
   message: string,
   quantity: number,
   fromTier: number | null = null,
-  toTier: number | null = null
+  toTier: number | null = null,
 ) => ({
   clanName: 'AOE',
   eventKey: `key-${kind}-${quantity}`,
@@ -646,21 +654,24 @@ const event = (
 describe('formatVaultLine', () => {
   it('reads a deposit and a withdrawal with the same vault wording', () => {
     expect(formatVaultLine(event('deposit', 'USERNAME added 69 Gold (tier 1).', 69, null, 1))).toBe(
-      '`11-25 04:35` USERNAME added **69 Gold** to vault 1'
+      '`11-25 04:35` USERNAME added **69 Gold** to vault 1',
     );
     expect(
-      formatVaultLine(event('withdraw', 'USERNAME withdrew 67 Gold from tier 1.', 67, 1, null))
+      formatVaultLine(event('withdraw', 'USERNAME withdrew 67 Gold from tier 1.', 67, 1, null)),
     ).toBe('`11-25 04:35` USERNAME withdrew **67 Gold** from vault 1');
   });
 
   it('names both vaults of a move', () => {
     expect(
-      formatVaultLine(event('move', 'USERNAME moved 5 Gold from tier 1 to tier 2.', 5, 1, 2))
+      formatVaultLine(event('move', 'USERNAME moved 5 Gold from tier 1 to tier 2.', 5, 1, 2)),
     ).toBe('`11-25 04:35` USERNAME moved **5 Gold** from vault 1 to vault 2');
   });
 
   it('keeps the count marker on an item and drops it on a currency', () => {
-    const shark = { ...event('deposit', 'USERNAME added 5x Shark tooth.', 5), itemName: 'Shark tooth' };
+    const shark = {
+      ...event('deposit', 'USERNAME added 5x Shark tooth.', 5),
+      itemName: 'Shark tooth',
+    };
 
     expect(formatVaultLine(shark)).toBe('`11-25 04:35` USERNAME added **5x Shark tooth**');
     // the rule reads the name, not the casing the game happened to use
@@ -670,7 +681,7 @@ describe('formatVaultLine', () => {
 
   it('leaves the location out when the game named none', () => {
     expect(formatVaultLine(event('deposit', 'USERNAME added 5 Gold.', 5))).toBe(
-      '`11-25 04:35` USERNAME added **5 Gold**'
+      '`11-25 04:35` USERNAME added **5 Gold**',
     );
   });
 });

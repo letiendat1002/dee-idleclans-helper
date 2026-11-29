@@ -23,12 +23,16 @@ beforeEach(() => {
 
 describe('InsightSettings.setIntervalMinutes', () => {
   it('refuses anything below the one-hour floor', async () => {
-    await expect(InsightSettings.setIntervalMinutes('10', '20', 59)).rejects.toBeInstanceOf(DeeError);
+    await expect(InsightSettings.setIntervalMinutes('10', '20', 59)).rejects.toBeInstanceOf(
+      DeeError,
+    );
     expect(queryMock).not.toHaveBeenCalled();
   });
 
   it('refuses anything past a day', async () => {
-    await expect(InsightSettings.setIntervalMinutes('10', '20', 1441)).rejects.toBeInstanceOf(DeeError);
+    await expect(InsightSettings.setIntervalMinutes('10', '20', 1441)).rejects.toBeInstanceOf(
+      DeeError,
+    );
     expect(queryMock).not.toHaveBeenCalled();
   });
 
@@ -43,7 +47,9 @@ describe('InsightSettings.setIntervalMinutes', () => {
   it('refuses a channel that is not subscribed', async () => {
     queryMock.mockResolvedValueOnce({ rowCount: 0, rows: [] });
 
-    await expect(InsightSettings.setIntervalMinutes('10', '20', 240)).rejects.toBeInstanceOf(DeeError);
+    await expect(InsightSettings.setIntervalMinutes('10', '20', 240)).rejects.toBeInstanceOf(
+      DeeError,
+    );
   });
 });
 
@@ -52,7 +58,7 @@ describe('InsightSettings.addChannel', () => {
     queryMock.mockResolvedValueOnce({ rows: [SUBSCRIBED] });
 
     await expect(InsightSettings.addChannel('10', '21', '30')).rejects.toThrow(
-      `at most ${MAX_CHANNELS_PER_GUILD} channel`
+      `at most ${MAX_CHANNELS_PER_GUILD} channel`,
     );
   });
 
@@ -72,7 +78,13 @@ describe('InsightSettings.addChannel', () => {
 describe('InsightSettings reads', () => {
   it('maps stored rows, keeping a missing stamp null', async () => {
     queryMock.mockResolvedValueOnce({
-      rows: [{ ...SUBSCRIBED, created_at: '2026-11-21T10:00:00.000Z', last_sent_at: '2026-11-27T04:05:00.000Z' }],
+      rows: [
+        {
+          ...SUBSCRIBED,
+          created_at: '2026-11-21T10:00:00.000Z',
+          last_sent_at: '2026-11-27T04:05:00.000Z',
+        },
+      ],
     });
 
     const [channel] = await InsightSettings.listSubscriptions();
@@ -140,7 +152,9 @@ describe('InsightSettings writes', () => {
   });
 
   it('refuses a fraction of a minute', async () => {
-    await expect(InsightSettings.setIntervalMinutes('10', '20', 240.5)).rejects.toBeInstanceOf(DeeError);
+    await expect(InsightSettings.setIntervalMinutes('10', '20', 240.5)).rejects.toBeInstanceOf(
+      DeeError,
+    );
     expect(queryMock).not.toHaveBeenCalled();
   });
 });

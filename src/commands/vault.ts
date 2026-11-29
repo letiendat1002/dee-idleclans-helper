@@ -58,15 +58,15 @@ export const builder = new SlashCommandBuilder()
         opt
           .setName('clan')
           .setDescription('Name of the clan, exactly as written in game')
-          .setRequired(true)
+          .setRequired(true),
       )
       .addChannelOption((opt) =>
         opt
           .setName('channel')
           .setDescription('Channel for the clan vault')
           .addChannelTypes(ChannelType.GuildText, ChannelType.GuildAnnouncement)
-          .setRequired(true)
-      )
+          .setRequired(true),
+      ),
   )
   .addSubcommand((sub) =>
     sub
@@ -77,18 +77,18 @@ export const builder = new SlashCommandBuilder()
           .setName('clan')
           .setDescription('Name of the clan')
           .setRequired(true)
-          .setAutocomplete(true)
+          .setAutocomplete(true),
       )
       .addStringOption((opt) =>
         opt
           .setName('channel')
           .setDescription('Channel to unsubscribe')
           .setRequired(true)
-          .setAutocomplete(true)
-      )
+          .setAutocomplete(true),
+      ),
   )
   .addSubcommand((sub) =>
-    sub.setName('list').setDescription('Show the clan vault channels of this server')
+    sub.setName('list').setDescription('Show the clan vault channels of this server'),
   )
   .addSubcommand((sub) =>
     sub
@@ -99,15 +99,15 @@ export const builder = new SlashCommandBuilder()
           .setName('clan')
           .setDescription('Name of the clan')
           .setRequired(true)
-          .setAutocomplete(true)
+          .setAutocomplete(true),
       )
       .addIntegerOption((opt) =>
         opt
           .setName('limit')
           .setDescription('How many entries to show (1-30, default 20)')
           .setMinValue(1)
-          .setMaxValue(MAX_ENTRIES)
-      )
+          .setMaxValue(MAX_ENTRIES),
+      ),
   );
 
 /**
@@ -182,7 +182,7 @@ async function handleAdd(interaction: ChatInputCommandInteraction, guild: Guild)
         ...(known === null
           ? ['The game could not be checked just now. A name that is not exact will post nothing.']
           : []),
-      ].join('\n')
+      ].join('\n'),
     );
 
   await interaction.editReply({ embeds: [embed] });
@@ -249,7 +249,7 @@ async function handleList(interaction: ChatInputCommandInteraction, guild: Guild
         ...(lines.length === 0
           ? ['No channel follows a clan vault yet. Follow one with `/vault add`.']
           : lines),
-      ].join('\n')
+      ].join('\n'),
     );
 
   await interaction.editReply({ embeds: [embed] });
@@ -286,7 +286,7 @@ async function handleRecent(interaction: ChatInputCommandInteraction): Promise<v
             '',
             ...(rollupLines.length > 0 ? [...rollupLines, ''] : []),
             ...vaultBody(events),
-          ].join('\n')
+          ].join('\n'),
     )
     .setFooter({ text: vaultFooter() });
 
@@ -355,10 +355,10 @@ export async function autocomplete(interaction: AutocompleteInteraction): Promis
 
   if (focused.name === 'clan') {
     const clans = [...new Set(subscriptions.map((row) => row.clanName))].filter((clan) =>
-      clan.toLowerCase().includes(term)
+      clan.toLowerCase().includes(term),
     );
     await interaction.respond(
-      clans.slice(0, 25).map((clan) => ({ name: clan.slice(0, 100), value: clan }))
+      clans.slice(0, 25).map((clan) => ({ name: clan.slice(0, 100), value: clan })),
     );
     return;
   }

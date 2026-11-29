@@ -139,7 +139,7 @@ export function toFinding(
   itemId: number,
   impact: number,
   name: string,
-  now: Date
+  now: Date,
 ): Finding {
   return {
     itemId,

@@ -77,7 +77,7 @@ export class WatchlistService {
     guildId: string | null,
     itemId: number,
     direction: WatchDirection,
-    threshold: number
+    threshold: number,
   ): Promise<WatchlistRow> {
     const res = await query<WatchlistDbRow>(
       `INSERT INTO watchlists (discord_user_id, guild_id, item_id, direction, threshold)
@@ -88,7 +88,7 @@ export class WatchlistService {
                      armed = TRUE,
                      delivered = TRUE
        RETURNING ${COLUMNS}`,
-      [userId, guildId, itemId, direction, threshold]
+      [userId, guildId, itemId, direction, threshold],
     );
 
     return toRow(res.rows[0]);
@@ -100,7 +100,7 @@ export class WatchlistService {
   static async list(userId: string): Promise<WatchlistRow[]> {
     const res = await query<WatchlistDbRow>(
       `SELECT ${COLUMNS} FROM watchlists WHERE discord_user_id = $1 ORDER BY created_at, id`,
-      [userId]
+      [userId],
     );
 
     return res.rows.map(toRow);
@@ -110,10 +110,10 @@ export class WatchlistService {
    * Remove every alert of the user for an item and return how many rows went.
    */
   static async remove(userId: string, itemId: number): Promise<number> {
-    const res = await query(
-      'DELETE FROM watchlists WHERE discord_user_id = $1 AND item_id = $2',
-      [userId, itemId]
-    );
+    const res = await query('DELETE FROM watchlists WHERE discord_user_id = $1 AND item_id = $2', [
+      userId,
+      itemId,
+    ]);
 
     return res.rowCount ?? 0;
   }
@@ -125,10 +125,10 @@ export class WatchlistService {
    * row of another user is none of the caller's business.
    */
   static async removeById(id: number, userId: string): Promise<number> {
-    const res = await query(
-      'DELETE FROM watchlists WHERE id = $1 AND discord_user_id = $2',
-      [id, userId]
-    );
+    const res = await query('DELETE FROM watchlists WHERE id = $1 AND discord_user_id = $2', [
+      id,
+      userId,
+    ]);
 
     return res.rowCount ?? 0;
   }
@@ -140,9 +140,7 @@ export class WatchlistService {
    * re-arms when the price comes back to the other side of the threshold.
    */
   static async listAll(): Promise<WatchlistRow[]> {
-    const res = await query<WatchlistDbRow>(
-      `SELECT ${COLUMNS} FROM watchlists ORDER BY id`
-    );
+    const res = await query<WatchlistDbRow>(`SELECT ${COLUMNS} FROM watchlists ORDER BY id`);
 
     return res.rows.map(toRow);
   }

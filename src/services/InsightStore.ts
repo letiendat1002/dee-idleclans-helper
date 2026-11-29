@@ -108,8 +108,9 @@ export class InsightStore {
    * the same findings twelve times.
    */
   static async produce(now = new Date()): Promise<{ scanned: boolean; queued: number }> {
-    const newest = (await query<{ hour: Date | null }>('SELECT max(hour) AS hour FROM book_hourly')).rows[0]
-      ?.hour ?? null;
+    const newest =
+      (await query<{ hour: Date | null }>('SELECT max(hour) AS hour FROM book_hourly')).rows[0]
+        ?.hour ?? null;
     if (newest === null) return { scanned: false, queued: 0 };
 
     const newestKey = new Date(newest).toISOString();
@@ -121,7 +122,7 @@ export class InsightStore {
       query<HourRow>(
         `SELECT item_id, hour, ask, ask_low, ask_high, bid, ask_volume, bid_volume, samples
          FROM book_hourly WHERE hour >= $1 ORDER BY item_id, hour`,
-        [from]
+        [from],
       ),
       query<{ item_id: number; name: string }>('SELECT item_id, name FROM items WHERE tradeable'),
     ]);
@@ -148,7 +149,8 @@ export class InsightStore {
     // Eligibility and impact share one pass: an item is eligible when it has
     // enough coverage in 24h, and its impact is its volume rank among peers.
     const dayAgo = now.getTime() - 24 * HOUR_MS;
-    const eligible: Array<{ itemId: number; series: BookHour[]; volume: number; impact: number }> = [];
+    const eligible: Array<{ itemId: number; series: BookHour[]; volume: number; impact: number }> =
+      [];
     for (const [itemId, series] of seriesById) {
       if (!nameById.has(itemId)) continue;
       const recent = series.filter((hour) => hour.hour.getTime() >= dayAgo);
@@ -206,7 +208,7 @@ export class InsightStore {
         finding.firedAt,
         finding.windowEnd,
         COOLDOWN_MS,
-      ]
+      ],
     );
     return (res.rowCount ?? 0) > 0;
   }
@@ -230,7 +232,7 @@ export class InsightStore {
          )
        ORDER BY i.score DESC, i.fired_at
        LIMIT ${MAX_CANDIDATES}`,
-      [channelId]
+      [channelId],
     );
 
     return pickDiverse(res.rows.map(toInsight), limit);
@@ -250,12 +252,12 @@ export class InsightStore {
       `INSERT INTO insight_deliveries (insight_id, channel_id)
        SELECT unnest($1::bigint[]), $2
        ON CONFLICT DO NOTHING`,
-      [ids, channelId]
+      [ids, channelId],
     );
     await query(
       `UPDATE insights SET status = 'sent', sent_at = COALESCE(sent_at, NOW()), channel_id = COALESCE(channel_id, $1)
        WHERE id = ANY($2::bigint[]) AND status = 'queued'`,
-      [channelId, ids]
+      [channelId, ids],
     );
   }
 
@@ -265,10 +267,10 @@ export class InsightStore {
    */
   static async expire(): Promise<number> {
     const queued = await query(
-      `DELETE FROM insights WHERE status = 'queued' AND fired_at < NOW() - INTERVAL '${QUEUE_TTL}'`
+      `DELETE FROM insights WHERE status = 'queued' AND fired_at < NOW() - INTERVAL '${QUEUE_TTL}'`,
     );
     const sent = await query(
-      `DELETE FROM insights WHERE status = 'sent' AND sent_at < NOW() - make_interval(secs => ${COOLDOWN_MS / 1000})`
+      `DELETE FROM insights WHERE status = 'sent' AND sent_at < NOW() - make_interval(secs => ${COOLDOWN_MS / 1000})`,
     );
     return (queued.rowCount ?? 0) + (sent.rowCount ?? 0);
   }
@@ -282,7 +284,7 @@ export class InsightStore {
            SELECT 1 FROM insight_deliveries d
            WHERE d.insight_id = i.id AND d.channel_id = $1
          )`,
-      [channelId]
+      [channelId],
     );
     return Number(res.rows[0]?.count ?? 0);
   }

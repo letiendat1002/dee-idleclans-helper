@@ -1,22 +1,25 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 
-const { logger, safeReply, check, getById, search, latestQuote, latestSnapshotAt, add } = vi.hoisted(() => ({
-  logger: { debug: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn() },
-  safeReply: vi.fn(),
-  check: vi.fn(),
-  getById: vi.fn(),
-  search: vi.fn(),
-  latestQuote: vi.fn(),
-  latestSnapshotAt: vi.fn(),
-  add: vi.fn(),
-}));
+const { logger, safeReply, check, getById, search, latestQuote, latestSnapshotAt, add } =
+  vi.hoisted(() => ({
+    logger: { debug: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn() },
+    safeReply: vi.fn(),
+    check: vi.fn(),
+    getById: vi.fn(),
+    search: vi.fn(),
+    latestQuote: vi.fn(),
+    latestSnapshotAt: vi.fn(),
+    add: vi.fn(),
+  }));
 
 vi.mock('../utils/logger.js', () => ({ createLogger: () => logger }));
 vi.mock('../ui/reply.js', () => ({ safeReply }));
 import { ICONS } from '../ui/theme.js';
 vi.mock('../utils/RateLimiter.js', () => ({ rateLimiter: { check } }));
 vi.mock('../services/ItemCatalogue.js', () => ({ ItemCatalogue: { getById, search } }));
-vi.mock('../services/SnapshotStore.js', () => ({ SnapshotStore: { latestQuote, latestSnapshotAt } }));
+vi.mock('../services/SnapshotStore.js', () => ({
+  SnapshotStore: { latestQuote, latestSnapshotAt },
+}));
 vi.mock('../services/WatchlistService.js', () => ({ WatchlistService: { add } }));
 
 import type { ChatInputCommandInteraction, ModalSubmitInteraction } from 'discord.js';
@@ -41,7 +44,7 @@ function commandInteraction(overrides: Record<string, unknown> = {}): ChatInputC
 /** A modal submit with the given input fields. */
 function modalInteraction(
   customId: string,
-  fields: Record<string, string>
+  fields: Record<string, string>,
 ): ModalSubmitInteraction {
   return {
     customId,
@@ -101,8 +104,13 @@ describe('/watch handle', () => {
     expect(json.title).toContain('Titanium bar');
     // the direction is a command choice, so the modal keeps the threshold alone
     expect(json.components).toHaveLength(1);
-    const inputs = json.components.flatMap((row: { components: Array<{ custom_id: string; value?: string }> }) => row.components);
-    expect(inputs.find((input: { custom_id: string; value?: string }) => input.custom_id === 'threshold')?.value).toBe('3389');
+    const inputs = json.components.flatMap(
+      (row: { components: Array<{ custom_id: string; value?: string }> }) => row.components,
+    );
+    expect(
+      inputs.find((input: { custom_id: string; value?: string }) => input.custom_id === 'threshold')
+        ?.value,
+    ).toBe('3389');
   });
 
   it('carries the direction the command picked into the modal', async () => {
@@ -123,8 +131,15 @@ describe('/watch handle', () => {
     await handle(interaction);
 
     const modal = (interaction.showModal as ReturnType<typeof vi.fn>).mock.calls[0][0];
-    const inputs = modal.toJSON().components.flatMap((row: { components: Array<{ custom_id: string; value?: string }> }) => row.components);
-    expect(inputs.find((input: { custom_id: string; value?: string }) => input.custom_id === 'threshold')?.value).toBe('');
+    const inputs = modal
+      .toJSON()
+      .components.flatMap(
+        (row: { components: Array<{ custom_id: string; value?: string }> }) => row.components,
+      );
+    expect(
+      inputs.find((input: { custom_id: string; value?: string }) => input.custom_id === 'threshold')
+        ?.value,
+    ).toBe('');
   });
 
   it('answers a reference id when the catalogue throws', async () => {
@@ -133,7 +148,10 @@ describe('/watch handle', () => {
 
     await handle(interaction);
 
-    expect(safeReply).toHaveBeenCalledWith(interaction, { content: expect.stringContaining(ICONS.warning), flags: 64 });
+    expect(safeReply).toHaveBeenCalledWith(interaction, {
+      content: expect.stringContaining(ICONS.warning),
+      flags: 64,
+    });
   });
 });
 
@@ -159,14 +177,18 @@ describe('/watch modal', () => {
 
       expect(add).not.toHaveBeenCalled();
       expect(safeReply).toHaveBeenCalledWith(interaction, {
-        content: 'The threshold must be a positive whole number of gold. Run `/watch` again to retry.',
+        content:
+          'The threshold must be a positive whole number of gold. Run `/watch` again to retry.',
         flags: 64,
       });
-    }
+    },
   );
 
   it('trims and lowercases a direction typed on an old card', async () => {
-    const interaction = modalInteraction('watch:46', { direction: '  BELOW ', threshold: ' 3200 ' });
+    const interaction = modalInteraction('watch:46', {
+      direction: '  BELOW ',
+      threshold: ' 3200 ',
+    });
 
     await handleWatchModal(interaction);
 
@@ -180,7 +202,10 @@ describe('/watch modal', () => {
     await handleWatchModal(interaction);
 
     expect(add).not.toHaveBeenCalled();
-    expect(safeReply).toHaveBeenCalledWith(interaction, { content: 'I do not know this item.', flags: 64 });
+    expect(safeReply).toHaveBeenCalledWith(interaction, {
+      content: 'I do not know this item.',
+      flags: 64,
+    });
   });
 
   it('says the alert fires on the next check when the price is already past the threshold', async () => {
@@ -215,7 +240,10 @@ describe('/watch modal', () => {
 
     await handleWatchModal(interaction);
 
-    expect(safeReply).toHaveBeenCalledWith(interaction, { content: expect.stringContaining(ICONS.warning), flags: 64 });
+    expect(safeReply).toHaveBeenCalledWith(interaction, {
+      content: expect.stringContaining(ICONS.warning),
+      flags: 64,
+    });
   });
 });
 

@@ -4,9 +4,8 @@ import { detectSignals, SIGNAL_CONFIG, type PriceSignal, type SignalInput } from
 
 /** The ask history the matrix cases share: 24 points around 100. */
 const HISTORY: number[] = [
-  95, 100, 105, 100, 95, 100, 105, 100,
-  95, 100, 105, 100, 95, 100, 105, 100,
-  95, 100, 105, 100, 95, 100, 105, 100,
+  95, 100, 105, 100, 95, 100, 105, 100, 95, 100, 105, 100, 95, 100, 105, 100, 95, 100, 105, 100, 95,
+  100, 105, 100,
 ];
 
 /**
@@ -44,7 +43,7 @@ function makeInput(
   currentAsk: number | null,
   askVolume: number | null = 5000,
   askHistory: number[] = HISTORY,
-  itemId = 1
+  itemId = 1,
 ): SignalInput {
   return { itemId, currentAsk, askVolume, askHistory };
 }

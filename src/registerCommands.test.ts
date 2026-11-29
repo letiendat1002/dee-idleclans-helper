@@ -61,6 +61,8 @@ describe('registerCommands', () => {
     await registerCommands(['guild-1']);
 
     expect(logger.info).toHaveBeenCalledWith(expect.stringContaining('Registered 9 commands'));
-    expect(logger.info).toHaveBeenCalledWith(expect.stringContaining('1 guild'), { guildIds: ['guild-1'] });
+    expect(logger.info).toHaveBeenCalledWith(expect.stringContaining('1 guild'), {
+      guildIds: ['guild-1'],
+    });
   });
 });

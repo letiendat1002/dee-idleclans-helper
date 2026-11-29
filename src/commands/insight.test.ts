@@ -21,7 +21,9 @@ const {
 
 vi.mock('../utils/RateLimiter.js', () => ({ rateLimiter: { check: checkMock } }));
 vi.mock('../ui/channel.js', () => ({ canPost: canPostMock }));
-vi.mock('../services/InsightStore.js', () => ({ InsightStore: { pendingCount: pendingCountMock } }));
+vi.mock('../services/InsightStore.js', () => ({
+  InsightStore: { pendingCount: pendingCountMock },
+}));
 vi.mock('../services/InsightSettings.js', () => ({
   MAX_CHANNELS_PER_GUILD: 1,
   InsightSettings: {
@@ -62,7 +64,10 @@ const GUILD = {
 };
 
 /** The interaction fields the handler reads. */
-function interaction(subcommand: string, options: Record<string, unknown> = {}): ChatInputCommandInteraction {
+function interaction(
+  subcommand: string,
+  options: Record<string, unknown> = {},
+): ChatInputCommandInteraction {
   return {
     options: {
       getSubcommand: () => subcommand,
@@ -82,8 +87,12 @@ function interaction(subcommand: string, options: Record<string, unknown> = {}):
 
 /** The description of the embed the handler replied with. */
 async function repliedText(interaction: ChatInputCommandInteraction): Promise<string> {
-  const call = (interaction.editReply as unknown as { mock: { calls: Array<[unknown]> } }).mock.calls[0];
-  const payload = call[0] as { content?: string; embeds?: Array<{ toJSON(): { title?: string; description?: string } }> };
+  const call = (interaction.editReply as unknown as { mock: { calls: Array<[unknown]> } }).mock
+    .calls[0];
+  const payload = call[0] as {
+    content?: string;
+    embeds?: Array<{ toJSON(): { title?: string; description?: string } }>;
+  };
   if (payload.content !== undefined) return payload.content;
   const embed = payload.embeds?.[0]?.toJSON();
   return `${embed?.title ?? ''}\n${embed?.description ?? ''}`;
@@ -241,18 +250,23 @@ describe('/insight refusals', () => {
 
     await handle(call);
 
-    expect((call.deferReply as unknown as { mock: { calls: Array<[unknown]> } }).mock.calls).toEqual([
-      [{ flags: MessageFlags.Ephemeral }],
-    ]);
+    expect(
+      (call.deferReply as unknown as { mock: { calls: Array<[unknown]> } }).mock.calls,
+    ).toEqual([[{ flags: MessageFlags.Ephemeral }]]);
     expect(await repliedText(call)).toContain('Too many calls.');
   });
 
   it('stays quiet outside a guild', async () => {
-    const call = { ...interaction('list'), inCachedGuild: () => false } as unknown as ChatInputCommandInteraction;
+    const call = {
+      ...interaction('list'),
+      inCachedGuild: () => false,
+    } as unknown as ChatInputCommandInteraction;
 
     await handle(call);
 
-    expect((call.deferReply as unknown as { mock: { calls: unknown[] } }).mock.calls).toHaveLength(0);
+    expect((call.deferReply as unknown as { mock: { calls: unknown[] } }).mock.calls).toHaveLength(
+      0,
+    );
   });
 });
 

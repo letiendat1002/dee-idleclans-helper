@@ -1,7 +1,12 @@
 import { EmbedBuilder, type Client, type SendableChannels } from 'discord.js';
 import { query } from '../db/pool.js';
 import { createLogger } from '../utils/logger.js';
-import { detectSignals, SIGNAL_CONFIG, type PriceSignal, type SignalInput } from '../services/AlertEngine.js';
+import {
+  detectSignals,
+  SIGNAL_CONFIG,
+  type PriceSignal,
+  type SignalInput,
+} from '../services/AlertEngine.js';
 import { ItemCatalogue } from '../services/ItemCatalogue.js';
 import { SnapshotStore } from '../services/SnapshotStore.js';
 import { DigestSettings, type DigestSubscription } from '../services/DigestSettings.js';
@@ -83,8 +88,10 @@ async function safeAverages(itemId: number): Promise<PriceAverages | null> {
 function tradeAverageLine(averages: PriceAverages | null | undefined): string | null {
   if (!averages) return null;
   const parts: string[] = [];
-  if (averages.avg1d !== null && averages.avg1d > 0) parts.push(`1d ${formatMoney(averages.avg1d)}`);
-  if (averages.avg7d !== null && averages.avg7d > 0) parts.push(`7d ${formatMoney(averages.avg7d)}`);
+  if (averages.avg1d !== null && averages.avg1d > 0)
+    parts.push(`1d ${formatMoney(averages.avg1d)}`);
+  if (averages.avg7d !== null && averages.avg7d > 0)
+    parts.push(`7d ${formatMoney(averages.avg7d)}`);
   if (averages.avg30d !== null && averages.avg30d > 0) {
     parts.push(`30d ${formatMoney(averages.avg30d)}`);
   }
@@ -111,7 +118,7 @@ export function digestDescription(
   signals: PriceSignal[],
   averages: Array<PriceAverages | null | undefined>,
   eligible: number,
-  since: Date
+  since: Date,
 ): string {
   const itemWord = eligible === 1 ? 'item' : 'items';
   const moveWord = signals.length === 1 ? 'move' : 'moves';
@@ -125,10 +132,10 @@ export function digestDescription(
     const atLow = signal.position <= SIGNAL_CONFIG.positionEdge;
 
     lines.push(
-      `${icon} **${names[index]}**  avg ${formatMoney(signal.avgAsk)} → now ${formatMoney(signal.currentAsk)}  (${formatDev(signal.dev)})`
+      `${icon} **${names[index]}**  avg ${formatMoney(signal.avgAsk)} → now ${formatMoney(signal.currentAsk)}  (${formatDev(signal.dev)})`,
     );
     lines.push(
-      `-# ${atLow ? 'at 24h low' : 'at 24h high'} · volume ${formatNumber(signal.askVolume)}`
+      `-# ${atLow ? 'at 24h low' : 'at 24h high'} · volume ${formatNumber(signal.askVolume)}`,
     );
     const tradeLine = tradeAverageLine(averages[index]);
     if (tradeLine !== null) lines.push(`-# ${tradeLine.trim()}`);
@@ -164,7 +171,7 @@ export class MarketDigest {
   static async run(
     client: Client,
     guildId: string,
-    subscriptions: DigestSubscription[]
+    subscriptions: DigestSubscription[],
   ): Promise<DigestResult> {
     const now = new Date();
 
@@ -275,7 +282,9 @@ export class MarketDigest {
         }
       }
     } catch (err) {
-      logger.error('market digest tick failed', { error: err instanceof Error ? err.message : String(err) });
+      logger.error('market digest tick failed', {
+        error: err instanceof Error ? err.message : String(err),
+      });
     } finally {
       MarketDigest.ticking = false;
     }
@@ -305,7 +314,9 @@ export class MarketDigest {
         }
       }
     } catch (err) {
-      logger.error('digest reconcile failed', { error: err instanceof Error ? err.message : String(err) });
+      logger.error('digest reconcile failed', {
+        error: err instanceof Error ? err.message : String(err),
+      });
     }
   }
 
@@ -332,7 +343,7 @@ export class MarketDigest {
    */
   private static async postableChannel(
     client: Client,
-    subscription: DigestSubscription
+    subscription: DigestSubscription,
   ): Promise<SendableChannels | null> {
     const guild = client.guilds.cache.get(subscription.guildId);
     if (!guild) return null;
@@ -379,7 +390,7 @@ export class MarketDigest {
 
     const histories = await SnapshotStore.askHistories(
       candidates.map((candidate) => candidate.itemId),
-      new Date(now.getTime() - SIGNAL_CONFIG.windowMs)
+      new Date(now.getTime() - SIGNAL_CONFIG.windowMs),
     );
     const inputs = candidates.map((candidate) => ({
       ...candidate,
@@ -387,7 +398,8 @@ export class MarketDigest {
     }));
 
     const signals = detectSignals(inputs);
-    const fresh = signals.length === 0 ? [] : await MarketDigest.withoutCooldown(guildId, signals, now);
+    const fresh =
+      signals.length === 0 ? [] : await MarketDigest.withoutCooldown(guildId, signals, now);
     const shown = fresh.sort((a, b) => Math.abs(b.dev) - Math.abs(a.dev)).slice(0, MAX_ITEMS);
 
     if (shown.length === 0) return null;
@@ -396,7 +408,7 @@ export class MarketDigest {
       shown.map(async (signal) => {
         const row = await ItemCatalogue.getById(signal.itemId);
         return row?.name ?? String(signal.itemId);
-      })
+      }),
     );
 
     const averages = await Promise.all(shown.map((signal) => safeAverages(signal.itemId)));
@@ -416,12 +428,12 @@ export class MarketDigest {
   private static async withoutCooldown(
     guildId: string,
     signals: PriceSignal[],
-    now: Date
+    now: Date,
   ): Promise<PriceSignal[]> {
     const res = await query<{ item_id: number; direction: string }>(
       `SELECT item_id, direction FROM alert_cooldowns
        WHERE guild_id = $1 AND last_signal_at >= $2`,
-      [guildId, new Date(now.getTime() - COOLDOWN_MS)]
+      [guildId, new Date(now.getTime() - COOLDOWN_MS)],
     );
 
     const cooling = new Set(res.rows.map((row) => `${row.item_id}:${row.direction}`));
@@ -433,7 +445,7 @@ export class MarketDigest {
   private static async writeCooldowns(
     guildId: string,
     signals: PriceSignal[],
-    at: Date
+    at: Date,
   ): Promise<void> {
     await query(
       `INSERT INTO alert_cooldowns (guild_id, item_id, direction, last_signal_at)
@@ -446,7 +458,7 @@ export class MarketDigest {
         signals.map((signal) => signal.itemId),
         signals.map((signal) => signal.direction),
         at,
-      ]
+      ],
     );
   }
 
@@ -464,13 +476,15 @@ export class MarketDigest {
     since: Date,
     now: Date,
     snapshotAt: Date | null,
-    avatarUrl: string | null
+    avatarUrl: string | null,
   ): EmbedBuilder {
     return new EmbedBuilder()
       .setColor(COLORS.brand)
       .setAuthor(brandAuthor(avatarUrl))
       .setTitle(`Market Watch — ${formatUtcClock(snapshotAt ?? now)} UTC`)
-      .setDescription(digestDescription(digest.names, digest.signals, digest.averages, digest.eligible, since))
+      .setDescription(
+        digestDescription(digest.names, digest.signals, digest.averages, digest.eligible, since),
+      )
       .setFooter({ text: priceFooter(snapshotAt) });
   }
 

@@ -56,9 +56,7 @@ function stubPool(): void {
       const [guildId, channelId, clanName, userId] = params as string[];
       const known = channelRows.some(
         (row) =>
-          row.guild_id === guildId &&
-          row.channel_id === channelId &&
-          row.clan_name === clanName
+          row.guild_id === guildId && row.channel_id === channelId && row.clan_name === clanName,
       );
       if (!known) {
         channelRows.push({
@@ -77,11 +75,7 @@ function stubPool(): void {
       const before = channelRows.length;
       channelRows = channelRows.filter(
         (row) =>
-          !(
-            row.guild_id === guildId &&
-            row.channel_id === channelId &&
-            row.clan_name === clanName
-          )
+          !(row.guild_id === guildId && row.channel_id === channelId && row.clan_name === clanName),
       );
       return { rows: [], rowCount: before - channelRows.length };
     }
@@ -127,7 +121,7 @@ function stubPool(): void {
       const inserted: EventRow[] = [];
       eventKeys.forEach((eventKey, index) => {
         const known = eventRows.some(
-          (row) => row.clan_name === clanName && row.event_key === eventKey
+          (row) => row.clan_name === clanName && row.event_key === eventKey,
         );
         if (known) return;
 
@@ -186,19 +180,37 @@ describe('parseVaultLine', () => {
   it('parses the new-format deposit', () => {
     const line = parseVaultLine('USERNAME added 300710x Gold (tier 2).', 'USERNAME');
 
-    expect(line).toEqual({ kind: 'deposit', quantity: 300710, itemName: 'Gold', fromTier: null, toTier: 2 });
+    expect(line).toEqual({
+      kind: 'deposit',
+      quantity: 300710,
+      itemName: 'Gold',
+      fromTier: null,
+      toTier: 2,
+    });
   });
 
   it('parses the old-format deposit', () => {
     const line = parseVaultLine('USERNAME added 300710x Gold.', 'USERNAME');
 
-    expect(line).toEqual({ kind: 'deposit', quantity: 300710, itemName: 'Gold', fromTier: null, toTier: null });
+    expect(line).toEqual({
+      kind: 'deposit',
+      quantity: 300710,
+      itemName: 'Gold',
+      fromTier: null,
+      toTier: null,
+    });
   });
 
   it('parses a withdrawal with a tier', () => {
     const line = parseVaultLine('USERNAME withdrew 5x Gold from tier 3.', 'USERNAME');
 
-    expect(line).toEqual({ kind: 'withdraw', quantity: 5, itemName: 'Gold', fromTier: 3, toTier: null });
+    expect(line).toEqual({
+      kind: 'withdraw',
+      quantity: 5,
+      itemName: 'Gold',
+      fromTier: 3,
+      toTier: null,
+    });
   });
 
   it('parses a tier move', () => {
@@ -210,7 +222,7 @@ describe('parseVaultLine', () => {
   it('keeps an item name that contains parentheses', () => {
     const line = parseVaultLine(
       'USERNAME added 12x Common enchantment scroll (defence) (tier 1).',
-      'USERNAME'
+      'USERNAME',
     );
 
     expect(line).toEqual({
@@ -229,13 +241,25 @@ describe('parseVaultLine', () => {
   it('treats Gold as an item', () => {
     const line = parseVaultLine('USERNAME withdrew 1x Gold.', 'USERNAME');
 
-    expect(line).toEqual({ kind: 'withdraw', quantity: 1, itemName: 'Gold', fromTier: null, toTier: null });
+    expect(line).toEqual({
+      kind: 'withdraw',
+      quantity: 1,
+      itemName: 'Gold',
+      fromTier: null,
+      toTier: null,
+    });
   });
 
   it('takes the member of the entry over the name in the text', () => {
     const line = parseVaultLine('OTHER added 1x Gold.', 'MEMBER');
 
-    expect(line).toEqual({ kind: 'deposit', quantity: 1, itemName: 'Gold', fromTier: null, toTier: null });
+    expect(line).toEqual({
+      kind: 'deposit',
+      quantity: 1,
+      itemName: 'Gold',
+      fromTier: null,
+      toTier: null,
+    });
   });
 });
 
@@ -288,7 +312,7 @@ describe('VaultLog.recordNewEvents', () => {
     expect(recorded).toHaveLength(0);
     expect(logger.warn).toHaveBeenCalledWith(
       'clan vault line not understood',
-      expect.objectContaining({ message: 'USERNAME moved 5x Gold from tier 1.' })
+      expect.objectContaining({ message: 'USERNAME moved 5x Gold from tier 1.' }),
     );
   });
 
@@ -332,7 +356,7 @@ describe('VaultLog.subscribe', () => {
 
     expect(failure).toBeInstanceOf(DeeError);
     expect(failure instanceof DeeError ? failure.message : '').toContain(
-      String(MAX_VAULT_CHANNELS_PER_GUILD)
+      String(MAX_VAULT_CHANNELS_PER_GUILD),
     );
     expect(channelRows).toHaveLength(MAX_VAULT_CHANNELS_PER_GUILD);
   });
@@ -397,7 +421,7 @@ describe('VaultLog.pruneOlderThanDays', () => {
           timestamp: '2026-11-02T10:00:00.000Z',
         },
       ],
-      CREATED_AT
+      CREATED_AT,
     );
 
     const deleted = await VaultLog.pruneOlderThanDays(14);
@@ -414,7 +438,7 @@ function storedEvent(
   kind: string,
   itemName: string,
   quantity: number,
-  happenedAt: string
+  happenedAt: string,
 ): EventRow {
   return {
     clan_name: 'AOE',
@@ -431,10 +455,34 @@ function storedEvent(
 describe('VaultLog.rollup', () => {
   it('sums the recorded deltas of each vault tier', async () => {
     eventRows = [
-      storedEvent('USERNAME added 300710x Gold (tier 2).', 'deposit', 'Gold', 300710, '2026-11-02T10:00:00Z'),
-      storedEvent('USERNAME added 5x Pine log (tier 1).', 'deposit', 'Pine log', 5, '2026-11-02T10:05:00Z'),
-      storedEvent('USERNAME withdrew 2x Gold from tier 1.', 'withdraw', 'Gold', 2, '2026-11-02T10:10:00Z'),
-      storedEvent('USERNAME moved 3x Pine log from tier 1 to tier 2.', 'move', 'Pine log', 3, '2026-11-02T10:15:00Z'),
+      storedEvent(
+        'USERNAME added 300710x Gold (tier 2).',
+        'deposit',
+        'Gold',
+        300710,
+        '2026-11-02T10:00:00Z',
+      ),
+      storedEvent(
+        'USERNAME added 5x Pine log (tier 1).',
+        'deposit',
+        'Pine log',
+        5,
+        '2026-11-02T10:05:00Z',
+      ),
+      storedEvent(
+        'USERNAME withdrew 2x Gold from tier 1.',
+        'withdraw',
+        'Gold',
+        2,
+        '2026-11-02T10:10:00Z',
+      ),
+      storedEvent(
+        'USERNAME moved 3x Pine log from tier 1 to tier 2.',
+        'move',
+        'Pine log',
+        3,
+        '2026-11-02T10:15:00Z',
+      ),
       storedEvent('USERNAME joined the clan.', 'other', '', 0, '2026-11-02T10:20:00Z'),
     ];
 
@@ -463,12 +511,48 @@ describe('VaultLog.rollup', () => {
 
   it('drops an item that nets to zero and counts the items it did not print', async () => {
     eventRows = [
-      storedEvent('USERNAME added 10x Oak log (tier 1).', 'deposit', 'Oak log', 10, '2026-11-02T10:00:00Z'),
-      storedEvent('USERNAME added 8x Willow log (tier 1).', 'deposit', 'Willow log', 8, '2026-11-02T10:01:00Z'),
-      storedEvent('USERNAME added 6x Maple log (tier 1).', 'deposit', 'Maple log', 6, '2026-11-02T10:02:00Z'),
-      storedEvent('USERNAME added 4x Teak log (tier 1).', 'deposit', 'Teak log', 4, '2026-11-02T10:03:00Z'),
-      storedEvent('USERNAME added 5x Iron ore (tier 1).', 'deposit', 'Iron ore', 5, '2026-11-02T10:04:00Z'),
-      storedEvent('USERNAME withdrew 5x Iron ore from tier 1.', 'withdraw', 'Iron ore', 5, '2026-11-02T10:05:00Z'),
+      storedEvent(
+        'USERNAME added 10x Oak log (tier 1).',
+        'deposit',
+        'Oak log',
+        10,
+        '2026-11-02T10:00:00Z',
+      ),
+      storedEvent(
+        'USERNAME added 8x Willow log (tier 1).',
+        'deposit',
+        'Willow log',
+        8,
+        '2026-11-02T10:01:00Z',
+      ),
+      storedEvent(
+        'USERNAME added 6x Maple log (tier 1).',
+        'deposit',
+        'Maple log',
+        6,
+        '2026-11-02T10:02:00Z',
+      ),
+      storedEvent(
+        'USERNAME added 4x Teak log (tier 1).',
+        'deposit',
+        'Teak log',
+        4,
+        '2026-11-02T10:03:00Z',
+      ),
+      storedEvent(
+        'USERNAME added 5x Iron ore (tier 1).',
+        'deposit',
+        'Iron ore',
+        5,
+        '2026-11-02T10:04:00Z',
+      ),
+      storedEvent(
+        'USERNAME withdrew 5x Iron ore from tier 1.',
+        'withdraw',
+        'Iron ore',
+        5,
+        '2026-11-02T10:05:00Z',
+      ),
     ];
 
     const rollup = await VaultLog.rollup('AOE');

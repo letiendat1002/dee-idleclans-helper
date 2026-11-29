@@ -61,7 +61,11 @@ function toChannel(row: InsightChannelDbRow): InsightChannel {
 
 export class InsightSettings {
   /** Subscribe a channel, refusing a second channel of the same guild. */
-  static async addChannel(guildId: string, channelId: string, userId: string): Promise<InsightChannel> {
+  static async addChannel(
+    guildId: string,
+    channelId: string,
+    userId: string,
+  ): Promise<InsightChannel> {
     const existing = await InsightSettings.listChannels(guildId);
     const known = existing.find((channel) => channel.channelId === channelId);
     if (known) return known;
@@ -70,7 +74,7 @@ export class InsightSettings {
       throw new DeeError(
         `A server can subscribe at most ${MAX_CHANNELS_PER_GUILD} channel${MAX_CHANNELS_PER_GUILD === 1 ? '' : 's'} to insights. Remove one first.`,
         'E1',
-        ErrCodes.INVALID_INPUT
+        ErrCodes.INVALID_INPUT,
       );
     }
 
@@ -78,7 +82,7 @@ export class InsightSettings {
       `INSERT INTO insight_channels (guild_id, channel_id, created_by)
        VALUES ($1, $2, $3)
        ON CONFLICT (guild_id, channel_id) DO NOTHING`,
-      [guildId, channelId, userId]
+      [guildId, channelId, userId],
     );
 
     const rows = await InsightSettings.readChannel(guildId, channelId);
@@ -98,7 +102,7 @@ export class InsightSettings {
   static async removeChannel(guildId: string, channelId: string): Promise<number> {
     const res = await query(
       'DELETE FROM insight_channels WHERE guild_id = $1 AND channel_id = $2',
-      [guildId, channelId]
+      [guildId, channelId],
     );
     return res.rowCount ?? 0;
   }
@@ -109,7 +113,7 @@ export class InsightSettings {
       `SELECT guild_id, channel_id, created_by, interval_min, created_at, last_sent_at
        FROM insight_channels WHERE guild_id = $1
        ORDER BY created_at, channel_id`,
-      [guildId]
+      [guildId],
     );
     return (res.rows ?? []).map(toChannel);
   }
@@ -118,24 +122,28 @@ export class InsightSettings {
   static async listSubscriptions(): Promise<InsightChannel[]> {
     const res = await query<InsightChannelDbRow>(
       `SELECT guild_id, channel_id, created_by, interval_min, created_at, last_sent_at
-       FROM insight_channels ORDER BY channel_id`
+       FROM insight_channels ORDER BY channel_id`,
     );
     return (res.rows ?? []).map(toChannel);
   }
 
   /** Set the rate cap of a channel and return the minutes stored. */
-  static async setIntervalMinutes(guildId: string, channelId: string, minutes: number): Promise<number> {
+  static async setIntervalMinutes(
+    guildId: string,
+    channelId: string,
+    minutes: number,
+  ): Promise<number> {
     if (!Number.isInteger(minutes) || minutes < MIN_INTERVAL_MIN || minutes > MAX_INTERVAL_MIN) {
       throw new DeeError(
         `The interval must be between ${MIN_INTERVAL_MIN} minutes and 24 hours.`,
         'E1',
-        ErrCodes.INVALID_INPUT
+        ErrCodes.INVALID_INPUT,
       );
     }
 
     const res = await query(
       'UPDATE insight_channels SET interval_min = $3 WHERE guild_id = $1 AND channel_id = $2',
-      [guildId, channelId, minutes]
+      [guildId, channelId, minutes],
     );
 
     if ((res.rowCount ?? 0) === 0) {
@@ -149,7 +157,7 @@ export class InsightSettings {
   static async markSent(guildId: string, channelId: string): Promise<void> {
     await query(
       'UPDATE insight_channels SET last_sent_at = NOW() WHERE guild_id = $1 AND channel_id = $2',
-      [guildId, channelId]
+      [guildId, channelId],
     );
   }
 
@@ -164,7 +172,7 @@ export class InsightSettings {
     const res = await query<InsightChannelDbRow>(
       `SELECT guild_id, channel_id, created_by, interval_min, created_at, last_sent_at
        FROM insight_channels WHERE guild_id = $1 AND channel_id = $2`,
-      [guildId, channelId]
+      [guildId, channelId],
     );
     return (res.rows ?? []).map(toChannel);
   }

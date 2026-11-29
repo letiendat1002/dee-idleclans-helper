@@ -58,7 +58,11 @@ function columnsOf(png: Buffer, rgb: number[]): number[] {
   for (let y = 0; y < CHART_HEIGHT; y++) {
     for (let x = 0; x < CHART_WIDTH; x++) {
       const offset = (y * CHART_WIDTH + x) * 4;
-      if (buffer[offset] === rgb[0] && buffer[offset + 1] === rgb[1] && buffer[offset + 2] === rgb[2]) {
+      if (
+        buffer[offset] === rgb[0] &&
+        buffer[offset + 1] === rgb[1] &&
+        buffer[offset + 2] === rgb[2]
+      ) {
         columns.add(x);
       }
     }
@@ -73,7 +77,11 @@ function rowsOf(png: Buffer, rgb: number[]): number[] {
   for (let y = 0; y < CHART_HEIGHT; y++) {
     for (let x = 0; x < CHART_WIDTH; x++) {
       const offset = (y * CHART_WIDTH + x) * 4;
-      if (buffer[offset] === rgb[0] && buffer[offset + 1] === rgb[1] && buffer[offset + 2] === rgb[2]) {
+      if (
+        buffer[offset] === rgb[0] &&
+        buffer[offset + 1] === rgb[1] &&
+        buffer[offset + 2] === rgb[2]
+      ) {
         rows.add(y);
       }
     }
@@ -97,7 +105,10 @@ describe('encodePng', () => {
     rgba[3] = 255;
 
     const decoded = inflateSync(
-      encodePng(2, 2, rgba).subarray(8 + 25 + 8, 8 + 25 + 8 + encodePng(2, 2, rgba).readUInt32BE(8 + 25))
+      encodePng(2, 2, rgba).subarray(
+        8 + 25 + 8,
+        8 + 25 + 8 + encodePng(2, 2, rgba).readUInt32BE(8 + 25),
+      ),
     );
 
     // two scanlines, each one filter byte plus four pixel bytes
@@ -156,7 +167,7 @@ describe('renderHistoryPng', () => {
       series([
         { avg: 100, volume: 10 },
         { avg: 120, volume: 40 },
-      ])
+      ]),
     ) as Buffer;
     const rows = rowsOf(png, BAR);
 
@@ -175,7 +186,7 @@ describe('renderHistoryPng', () => {
       series([
         { avg: 100, volume: 1 },
         { avg: 110, volume: 100 },
-      ])
+      ]),
     ) as Buffer;
 
     // the band is 29 px tall, so the tallest bar reaches y = 260 - 29 = 231

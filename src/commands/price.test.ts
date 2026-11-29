@@ -1,18 +1,26 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 
-const { logger, safeReply, check, getById, latestQuote, latestSnapshotAt, latestQuoteAt, recentlySeenItemIds, getPriceAverages } = vi.hoisted(
-  () => ({
-    logger: { debug: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn() },
-    safeReply: vi.fn(),
-    check: vi.fn(),
-    getById: vi.fn(),
-    latestQuote: vi.fn(),
-    latestSnapshotAt: vi.fn(),
-    latestQuoteAt: vi.fn(),
-    recentlySeenItemIds: vi.fn(),
-    getPriceAverages: vi.fn(),
-  })
-);
+const {
+  logger,
+  safeReply,
+  check,
+  getById,
+  latestQuote,
+  latestSnapshotAt,
+  latestQuoteAt,
+  recentlySeenItemIds,
+  getPriceAverages,
+} = vi.hoisted(() => ({
+  logger: { debug: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn() },
+  safeReply: vi.fn(),
+  check: vi.fn(),
+  getById: vi.fn(),
+  latestQuote: vi.fn(),
+  latestSnapshotAt: vi.fn(),
+  latestQuoteAt: vi.fn(),
+  recentlySeenItemIds: vi.fn(),
+  getPriceAverages: vi.fn(),
+}));
 
 vi.mock('../utils/logger.js', () => ({ createLogger: () => logger }));
 vi.mock('../ui/reply.js', () => ({ safeReply }));
@@ -23,11 +31,7 @@ vi.mock('../services/SnapshotStore.js', () => ({
 }));
 vi.mock('../services/IdleClansApi.js', () => ({ getPriceAveragesCached: getPriceAverages }));
 
-import {
-  MessageFlags,
-  type ButtonInteraction,
-  type ChatInputCommandInteraction,
-} from 'discord.js';
+import { MessageFlags, type ButtonInteraction, type ChatInputCommandInteraction } from 'discord.js';
 import { DeeError, ErrCodes } from '../utils/errors.js';
 import { COLORS } from '../ui/theme.js';
 import { handle, handleShareButton, handleWatchButton } from './price.js';
@@ -166,7 +170,7 @@ describe('/price', () => {
     expect(embed.color).toBe(COLORS.muted);
   });
 
-  it('reads the named item\'s own newest quote instead of every item in the table', async () => {
+  it("reads the named item's own newest quote instead of every item in the table", async () => {
     const { interaction } = fakeHandle();
 
     await handle(interaction);
@@ -195,13 +199,18 @@ describe('/price', () => {
   });
 
   it('prints the trade averages as their own labelled line', async () => {
-    getPriceAverages.mockResolvedValue({ avg1d: 162, avg7d: 142, avg30d: 140, tradeVolume1d: 5000 });
+    getPriceAverages.mockResolvedValue({
+      avg1d: 162,
+      avg7d: 142,
+      avg30d: 140,
+      tradeVolume1d: 5000,
+    });
     const { interaction, editReply } = fakeHandle();
 
     await handle(interaction);
 
     expect(lastEmbed(editReply).description).toContain(
-      '-# trade avg 1d **162g** · 7d **142g** · 30d **140g** · 5,000 traded (1d)'
+      '-# trade avg 1d **162g** · 7d **142g** · 30d **140g** · 5,000 traded (1d)',
     );
   });
 
@@ -269,7 +278,8 @@ describe('/price share', () => {
     await handle(interaction);
 
     type CardRow = { toJSON(): { components: Array<{ custom_id: string }> } };
-    const lastReply = editReply.mock.calls.at(-1)?.[0] as unknown as { components?: CardRow[] } | undefined;
+    const lastReply = editReply.mock.calls.at(-1)?.[0] as unknown as
+      { components?: CardRow[] } | undefined;
     const shared = lastReply?.components?.[0]?.toJSON();
     // one watch button per direction, so no card ever asks anyone to type a direction
     expect(shared?.components[0]?.custom_id).toBe('price:watch:46:below');
@@ -357,7 +367,12 @@ describe('/price watch button', () => {
     return {
       showModal,
       reply,
-      interaction: { customId, user: { id: 'user-1' }, showModal, reply } as unknown as ButtonInteraction,
+      interaction: {
+        customId,
+        user: { id: 'user-1' },
+        showModal,
+        reply,
+      } as unknown as ButtonInteraction,
     };
   }
 
@@ -369,7 +384,10 @@ describe('/price watch button', () => {
 
     expect(showModal).toHaveBeenCalledTimes(1);
     const modal = showModal.mock.calls[0][0] as unknown as {
-      toJSON(): { custom_id: string; components: Array<{ components: Array<{ custom_id: string; value?: string }> }> };
+      toJSON(): {
+        custom_id: string;
+        components: Array<{ components: Array<{ custom_id: string; value?: string }> }>;
+      };
     };
     const json = modal.toJSON();
     expect(json.custom_id).toBe('watch:46:above');
@@ -385,7 +403,10 @@ describe('/price watch button', () => {
     await handleWatchButton(interaction);
 
     const modal = showModal.mock.calls[0][0] as unknown as {
-      toJSON(): { custom_id: string; components: Array<{ components: Array<{ custom_id: string }> }> };
+      toJSON(): {
+        custom_id: string;
+        components: Array<{ components: Array<{ custom_id: string }> }>;
+      };
     };
     const json = modal.toJSON();
     expect(json.custom_id).toBe('watch:46');
@@ -411,7 +432,7 @@ describe('/price watch button', () => {
 
     expect(showModal).not.toHaveBeenCalled();
     expect(reply).toHaveBeenCalledWith(
-      expect.objectContaining({ content: 'That item is gone from the catalogue.' })
+      expect.objectContaining({ content: 'That item is gone from the catalogue.' }),
     );
   });
 

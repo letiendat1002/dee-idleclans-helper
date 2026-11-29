@@ -44,7 +44,9 @@ describe('formatUnexpectedError', () => {
     const message = formatUnexpectedError('/help', 'a string');
 
     expect(message).toContain(ICONS.warning);
-    expect(logger.error).toHaveBeenCalledWith(expect.stringContaining('/help'), { error: 'a string' });
+    expect(logger.error).toHaveBeenCalledWith(expect.stringContaining('/help'), {
+      error: 'a string',
+    });
   });
 });
 

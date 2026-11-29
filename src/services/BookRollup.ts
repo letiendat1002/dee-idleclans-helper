@@ -34,11 +34,11 @@ export class BookRollup {
    */
   static async run(now = new Date()): Promise<{ done: boolean; hours: number }> {
     const lastClosed = new Date(
-      Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate(), now.getUTCHours())
+      Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate(), now.getUTCHours()),
     );
-    const newest = (await query<{ hour: Date | null }>(
-      'SELECT max(hour) AS hour FROM book_hourly'
-    )).rows[0]?.hour ?? null;
+    const newest =
+      (await query<{ hour: Date | null }>('SELECT max(hour) AS hour FROM book_hourly')).rows[0]
+        ?.hour ?? null;
 
     if (newest !== null && new Date(newest).getTime() >= lastClosed.getTime() - 3_600_000) {
       return { done: false, hours: 0 };
@@ -70,7 +70,7 @@ export class BookRollup {
          ask_volume = EXCLUDED.ask_volume,
          bid_volume = EXCLUDED.bid_volume,
          samples = EXCLUDED.samples`,
-      [from, lastClosed]
+      [from, lastClosed],
     );
 
     const rows = res.rowCount ?? 0;

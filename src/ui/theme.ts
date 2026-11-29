@@ -46,7 +46,8 @@ export function appIconIds(raw: string | undefined): Record<string, string> {
     const parsed: unknown = JSON.parse(raw);
     if (typeof parsed !== 'object' || parsed === null) return {};
     const snowflakes = Object.entries(parsed as Record<string, unknown>).filter(
-      (entry): entry is [string, string] => typeof entry[1] === 'string' && /^\d{17,20}$/.test(entry[1])
+      (entry): entry is [string, string] =>
+        typeof entry[1] === 'string' && /^\d{17,20}$/.test(entry[1]),
     );
     return Object.fromEntries(snowflakes);
   } catch {
@@ -58,7 +59,11 @@ export function appIconIds(raw: string | undefined): Record<string, string> {
 const APP_ICON_IDS = appIconIds(process.env.ICONS_JSON);
 
 /** One icon token: this app's upload when it has one, the production token otherwise. */
-export function iconToken(name: string, productionId: string, ids: Record<string, string> = APP_ICON_IDS): string {
+export function iconToken(
+  name: string,
+  productionId: string,
+  ids: Record<string, string> = APP_ICON_IDS,
+): string {
   return `<:${name}:${ids[name] ?? productionId}>`;
 }
 
@@ -84,7 +89,20 @@ export function formatUtcClock(date: Date): string {
   return `${hours}:${minutes}`;
 }
 
-const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'] as const;
+const MONTHS = [
+  'Jan',
+  'Feb',
+  'Mar',
+  'Apr',
+  'May',
+  'Jun',
+  'Jul',
+  'Aug',
+  'Sep',
+  'Oct',
+  'Nov',
+  'Dec',
+] as const;
 
 /** A UTC day, e.g. "28 Nov". One format everywhere, so no card invents its own. */
 export function formatUtcDayMonth(date: Date | string): string {
@@ -102,7 +120,10 @@ export function formatUtcDateTime(date: Date | string): string {
  * The author line of an embed: the bot's name, and its own avatar when the
  * client knows it, so every card is recognisable without shipping an asset.
  */
-export function brandAuthor(avatarUrl: string | null | undefined): { name: string; iconURL?: string } {
+export function brandAuthor(avatarUrl: string | null | undefined): {
+  name: string;
+  iconURL?: string;
+} {
   return avatarUrl ? { name: BRAND_NAME, iconURL: avatarUrl } : { name: BRAND_NAME };
 }
 
@@ -151,8 +172,10 @@ export function tradeAverageText(averages: PriceAverages | null | undefined): st
   if (!averages) return null;
   const parts: string[] = [];
   // 0 means nothing traded, the same absence rule as an ask of 0.
-  if (averages.avg1d !== null && averages.avg1d > 0) parts.push(`1d **${formatMoney(averages.avg1d)}**`);
-  if (averages.avg7d !== null && averages.avg7d > 0) parts.push(`7d **${formatMoney(averages.avg7d)}**`);
+  if (averages.avg1d !== null && averages.avg1d > 0)
+    parts.push(`1d **${formatMoney(averages.avg1d)}**`);
+  if (averages.avg7d !== null && averages.avg7d > 0)
+    parts.push(`7d **${formatMoney(averages.avg7d)}**`);
   if (averages.avg30d !== null && averages.avg30d > 0) {
     parts.push(`30d **${formatMoney(averages.avg30d)}**`);
   }
@@ -162,4 +185,3 @@ export function tradeAverageText(averages: PriceAverages | null | undefined): st
   }
   return parts.join(' · ');
 }
-
