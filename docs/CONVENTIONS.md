@@ -404,7 +404,11 @@ the architecture audit; do not restate them from memory.
 ### 8.1 Branch, commit, merge
 
 - **Branch** from `develop`, named `<type>/<short-desc>`; allowed types are `feat`, `fix`, `docs`,
-  `chore`, `refactor`, `test`. One branch per coherent change, not per file.
+  `chore`, `refactor`, `test`. One branch per coherent change, not per file. When the change has a
+  GitHub issue, the slug starts with its number (`fix/42-teak-price`).
+- **Hotfix exception**: a `fix/` branch that has to repair `production` while `develop` holds
+  unreleased work is cut from `production` instead, and lands the other way round — PR
+  `production` → `develop` after the release. No other branch starts from `production`.
 - **Commit** message is `type: subject` — one line, imperative subject, no body, no trailer, no
   `Co-Authored-By`. The subject says what the code now does, not which file moved.
   Example: `fix: stop drawing a flat series as a gap`.
@@ -452,6 +456,10 @@ back onto a laptop.
 4. Tag the deployed commit `vX.Y.Z` and push the tag; `version-guard` checks the tag,
    `package.json` and `CHANGELOG.md` agree before it is accepted.
 5. PR `production` → `develop` (merge-back), so the next branch starts from the released code.
+
+A `release/<env>/<date>` branch is not used: with one deployed environment, `production` **is** the
+release branch. Introduce one only when a second environment (UAT/QC) with its own deploy needs a
+freeze; until then it is a merge hop nobody reviews.
 
 `CHANGELOG.md` gets its `[Unreleased]` entries in the PRs that make the change; the version section
 is renamed and dated in the release PR, not afterwards.
