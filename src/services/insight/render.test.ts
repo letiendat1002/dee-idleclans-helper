@@ -230,3 +230,13 @@ describe('the copy contract', () => {
     }
   });
 });
+
+describe('a price is said once', () => {
+  it('does not repeat a price the headline already carries', () => {
+    for (const kind of KINDS) {
+      const body = renderBody(finding(kind), subject());
+
+      expect(body.split('48g').length - 1, kind).toBe(1);
+    }
+  });
+});

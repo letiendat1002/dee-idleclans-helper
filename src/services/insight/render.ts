@@ -173,6 +173,17 @@ function rangeShare(subject: InsightSubject): string | null {
 }
 
 /**
+ * Whether the headline already printed the price.
+ *
+ * Every event headline ends in `… to 48g`, so repeating the price on the line
+ * below it reads as two facts. The state headlines carry no price at all, and
+ * the line below is where the reader first meets it.
+ */
+function headlineCarriesPrice(kind: Claim['kind']): boolean {
+  return kind !== 'range_low' && kind !== 'range_high' && kind !== 'percentile';
+}
+
+/**
  * Line 2: the evidence behind the fact -- the price and its date, then the
  * share or multiple, or the volume baseline an event was measured against.
  */
@@ -194,7 +205,7 @@ function evidence(finding: Finding, subject: InsightSubject): string {
   }
 
   const parts: string[] = [];
-  if (subject.price !== null) parts.push(gold(subject.price));
+  if (subject.price !== null && !headlineCarriesPrice(kind)) parts.push(gold(subject.price));
   parts.push(date);
 
   if (kind === 'percentile') {
