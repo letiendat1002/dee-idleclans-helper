@@ -40,11 +40,12 @@ const MIN_HOURS = 12;
 /**
  * The fewest units offered over the whole window for a card to be worth posting.
  *
- * Measured on eight days of production book: without it 1.38 cards a day, a third
- * of them items offering two or six units in a week; with it at 20, 0.63 a day and
- * every posted finding still held 92% of the time.
+ * Measured on eight days of production book: at 20 the feed posted items that
+ * traded two or six units in a week. The floor is now the top-300 liquidity line
+ * (1,285 units over seven days), so a card only concerns an item people trade.
+ * Below it the card describes a market nobody is in — see `docs/DEFERRED.md` D30.
  */
-const MIN_ASK_VOLUME = 20;
+const MIN_ASK_VOLUME = 1000;
 
 /** A row of `book_hourly` as Postgres returns it. */
 interface HourRow {
@@ -216,8 +217,9 @@ export class InsightStore {
   /**
    * Claim the best few queued findings for one channel.
    *
-   * The rows are marked sent before the post, so two channels can never post
-   * the same finding; a failed post loses it, which is better than a duplicate.
+   * A finding older than the channel itself is skipped, so a server that
+   * subscribes at noon never receives the market state of the previous evening
+   * (G12). A post that fails is retried: the delivery table records success.
    */
   static async undeliveredFor(channelId: string, limit = 3): Promise<Insight[]> {
     // A finding reaches every channel that asked for insights: the queue is shared
@@ -226,6 +228,9 @@ export class InsightStore {
       `SELECT i.id, i.item_id, i.pattern, i.state, i.score, i.body, i.fired_at, i.window_end
        FROM insights i
        WHERE i.fired_at > NOW() - INTERVAL '${QUEUE_TTL}'
+         AND i.fired_at >= (
+           SELECT ic.created_at FROM insight_channels ic WHERE ic.channel_id = $1::bigint
+         )
          AND NOT EXISTS (
            SELECT 1 FROM insight_deliveries d
            WHERE d.insight_id = i.id AND d.channel_id = $1

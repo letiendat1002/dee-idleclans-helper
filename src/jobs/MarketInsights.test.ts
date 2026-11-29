@@ -112,8 +112,9 @@ describe('buildEmbed', () => {
     expect(embed.title).toContain('Market Insight');
     expect(embed.title).toContain('27 Nov');
     expect(embed.author?.name).toBe('Dee IdleClans Helper');
-    expect(embed.description).toContain('24 hours or more');
-    expect(embed.description).toContain('at most every 4 hours');
+    expect(embed.description).toContain('Nothing on sale for a day or more');
+    expect(embed.description).toContain('items that actually trade');
+    expect(embed.footer?.text).toContain('at most every 4 hours');
     expect(embed.footer?.text).toContain('snapshot 04:05 UTC');
     expect(embed.footer?.text).toContain('hourly book');
     expect(embed.thumbnail).toBeUndefined();
@@ -137,10 +138,10 @@ describe('buildEmbed', () => {
     expect(description).toContain('\n\n');
   });
 
-  it('scales the stated cadence to the interval', () => {
-    const description = buildEmbed([insight()], 1440, snapshotAt, null).toJSON().description ?? '';
+  it('keeps the cadence in the footer, scaled to the interval', () => {
+    const footer = buildEmbed([insight()], 1440, snapshotAt, null).toJSON().footer?.text ?? '';
 
-    expect(description).toContain('at most every 24 hours');
+    expect(footer).toContain('at most every 24 hours');
   });
 });
 

@@ -149,6 +149,23 @@ describe('InsightStore.produce', () => {
     expect(inserts()).toHaveLength(0);
   });
 
+  it('skips a dry item that trades, but below the liquidity floor', async () => {
+    route({
+      rows: [
+        // Dry for 25 hours and it does trade: 18 units in the week, under the 1,000 floor.
+        ...span(1, 48, (i) => (i < 23 ? '0' : '5')),
+        ...day(2, () => '1000'),
+      ],
+      names: [
+        { item_id: 1, name: 'Elite secateurs' },
+        { item_id: 2, name: 'Grapes' },
+      ],
+    });
+
+    await expect(InsightStore.produce(NOW)).resolves.toEqual({ scanned: true, queued: 0 });
+    expect(inserts()).toHaveLength(0);
+  });
+
   it('queues a dry sell side with the impact rank of its volume', async () => {
     route({
       rows: [
@@ -256,6 +273,16 @@ describe('InsightStore.undeliveredFor', () => {
     expect(queryMock.mock.calls.some(([sql]) => String(sql).includes('UPDATE insights'))).toBe(
       false,
     );
+  });
+
+  it('never offers a finding older than the channel that would receive it', async () => {
+    route({ queued: [queuedRow('1', 11, 'dry_sell_side', '0.9')] });
+
+    await InsightStore.undeliveredFor('20', 3);
+
+    const sql = String(queryMock.mock.calls[0][0]);
+    expect(sql).toContain('FROM insight_channels ic');
+    expect(sql).toContain('ic.channel_id = $1::bigint');
   });
 
   it('returns nothing and does not mark anything when the queue is empty', async () => {
