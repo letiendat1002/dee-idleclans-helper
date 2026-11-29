@@ -33,9 +33,18 @@ import {
   countLabel,
   formatInterval,
   formatUtcDateTime,
+  formatUtcDayMonth,
 } from '../ui/theme.js';
-import { InsightSettings, MAX_CHANNELS_PER_GUILD } from '../services/InsightSettings.js';
+import {
+  InsightSettings,
+  DEFAULT_MAX_CARDS_PER_DAY,
+  MAX_CHANNELS_PER_GUILD,
+} from '../services/InsightSettings.js';
 import { InsightStore } from '../services/InsightStore.js';
+import { ItemCatalogue } from '../services/ItemCatalogue.js';
+import { choose } from '../services/insight/select.js';
+import { renderPublic } from '../services/insight/render.js';
+import { lastCompletedDay, type ScannedFinding } from '../services/insight/scan.js';
 
 const logger = createLogger('INSIGHT');
 
@@ -92,6 +101,18 @@ export const builder = new SlashCommandBuilder()
               value: hours,
             })),
           ),
+      ),
+  )
+  .addSubcommand((sub) =>
+    sub
+      .setName('preview')
+      .setDescription('Show what the insights would post today')
+      .addStringOption((opt) =>
+        opt
+          .setName('item')
+          .setDescription('Item to preview')
+          .setAutocomplete(true)
+          .setRequired(false),
       ),
   );
 
@@ -243,6 +264,81 @@ async function handleInterval(
   await interaction.editReply({ embeds: [embed] });
 }
 
+/**
+ * Show what the insights would post today.
+ *
+ * The path is the read-only half of the job: the features of the last completed
+ * day, the claims they make, and the cards the channel would receive. Nothing
+ * is queued, delivered or stamped, so the preview cannot spend the day of the
+ * channel it describes.
+ */
+async function handlePreview(
+  interaction: ChatInputCommandInteraction,
+  guild: Guild,
+): Promise<void> {
+  const now = new Date();
+  const asOf = lastCompletedDay(now);
+
+  if (!(await InsightStore.hasFeatureDay(asOf))) {
+    await interaction.editReply({
+      content: `The features of ${formatUtcDayMonth(asOf)} are not built yet, so there is nothing to show.`,
+    });
+    return;
+  }
+
+  const findings = await InsightStore.scan(asOf);
+  const subscription = (await InsightSettings.listChannels(guild.id))[0] ?? null;
+  const cap = subscription?.maxCardsPerDay ?? DEFAULT_MAX_CARDS_PER_DAY;
+  const state = subscription
+    ? await InsightStore.deliveryState(subscription.channelId, now)
+    : { lastSentByItem: new Map<number, Date>(), postedToday: 0 };
+
+  // `choose` hands back the same objects, so the subject of the card rides along.
+  const picked = choose(
+    findings,
+    cap - state.postedToday,
+    state.lastSentByItem,
+    now,
+  ) as ScannedFinding[];
+
+  const raw = interaction.options.getString('item');
+  if (raw !== null) {
+    const itemId = Number(raw);
+    const item = Number.isInteger(itemId) ? await ItemCatalogue.getById(itemId) : null;
+
+    if (!item) {
+      await interaction.editReply({
+        content: 'I do not know this item. Pick one from the list.',
+      });
+      return;
+    }
+
+    const mine = picked.filter((finding) => finding.itemId === itemId);
+    if (mine.length === 0) {
+      await interaction.editReply({
+        content: `No item cleared the thresholds today for ${item.name}.`,
+      });
+      return;
+    }
+
+    await interaction.editReply({
+      embeds: mine.map((finding) => renderPublic(finding, finding.subject).embeds[0]),
+    });
+    return;
+  }
+
+  if (picked.length === 0) {
+    await interaction.editReply({ content: 'No item cleared the thresholds today.' });
+    return;
+  }
+
+  const eligible = new Set(findings.map((finding) => finding.itemId)).size;
+  await interaction.editReply({
+    content: `${eligible} ${eligible === 1 ? 'item' : 'items'} eligible · ${picked.length} ${picked.length === 1 ? 'card' : 'cards'} today.`,
+    embeds: picked.map((finding) => renderPublic(finding, finding.subject).embeds[0]),
+  });
+}
+
 export async function handle(interaction: ChatInputCommandInteraction): Promise<void> {
   const userId = interaction.user.id;
 
@@ -265,6 +361,8 @@ export async function handle(interaction: ChatInputCommandInteraction): Promise<
       await handleList(interaction, guild);
     } else if (subcommand === 'interval') {
       await handleInterval(interaction, guild);
+    } else if (subcommand === 'preview') {
+      await handlePreview(interaction, guild);
     }
   } catch (err) {
     if (err instanceof DeeError) {
@@ -284,6 +382,13 @@ export async function autocomplete(interaction: AutocompleteInteraction): Promis
   const guild = interaction.guild;
   if (!guild) {
     await interaction.respond([]);
+    return;
+  }
+
+  if (interaction.options.getSubcommand() === 'preview') {
+    const focused = interaction.options.getFocused(false);
+    const rows = await ItemCatalogue.search(focused, { tradeableOnly: true, limit: 25 });
+    await interaction.respond(rows.map((row) => ({ name: row.name, value: String(row.itemId) })));
     return;
   }
 
