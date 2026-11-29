@@ -94,10 +94,14 @@ function queued(id: string, itemId: number, score = 0.5): QueuedInsight {
 }
 
 /** A client whose one guild has one text channel the bot may post in. */
-function clientWith(send: ReturnType<typeof vi.fn>, channels = new Map<string, unknown>()): Client {
+function clientWith(
+  send: ReturnType<typeof vi.fn>,
+  channels = new Map<string, unknown>(),
+  me: unknown = { id: 'bot' },
+): Client {
   const guild = {
     channels: { cache: channels },
-    members: { me: { id: 'bot' } },
+    members: { me },
   };
   return {
     user: { displayAvatarURL: () => 'https://cdn.example/a.png' },
@@ -232,6 +236,16 @@ describe('MarketInsights.tick', () => {
     await MarketInsights.tick(clientWith(send), NOW);
 
     expect(removeChannelMock).toHaveBeenCalledWith('10', '20');
+    expect(send).not.toHaveBeenCalled();
+  });
+
+  it('keeps the row when the member cache is not filled yet', async () => {
+    const send = vi.fn().mockResolvedValue(undefined);
+    listSubscriptionsMock.mockResolvedValue([SUBSCRIPTION]);
+
+    await MarketInsights.tick(clientWith(send, new Map([['20', { send }]]), null), NOW);
+
+    expect(removeChannelMock).not.toHaveBeenCalled();
     expect(send).not.toHaveBeenCalled();
   });
 

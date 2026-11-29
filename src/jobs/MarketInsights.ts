@@ -183,11 +183,15 @@ export class MarketInsights {
     if (!guild) return null;
 
     const channel = guild.channels.cache.get(subscription.channelId);
-    const me = guild.members.me;
-    if (!channel || !me) {
+    if (!channel) {
       await InsightSettings.removeChannel(subscription.guildId, subscription.channelId);
       return null;
     }
+
+    // A member cache that is not filled yet says nothing about the permission,
+    // so a cold cache costs one pass instead of a subscription.
+    const me = guild.members.me;
+    if (!me) return null;
 
     if (!canPost(channel, me) || !('send' in channel)) {
       logger.warn('insight channel kept, the bot can no longer post there', {
