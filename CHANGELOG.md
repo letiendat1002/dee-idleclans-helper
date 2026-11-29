@@ -12,6 +12,17 @@ Changes to this repo's docs (GUIDE, UI-DESIGN, VOICE, ROADMAP) are named on a
 `Docs:` line under the version that ships them. The private notes repo is never
 referenced here; it keeps its own history.
 
+## [Unreleased]
+
+### Fixed
+
+- A daily price rollup no longer dies at the database's 15-second statement limit. The
+  thirty-day window was one statement that sorted 13.6M rows and took 28.5s, so a boot after
+  two weeks of downtime cancelled it and lost those days for good; it now writes one day per
+  statement (41s total, about 1.4s each). The book rollup gets the same split at 48 hours,
+  because its first run over 30 days took 44s. Measured on 13.6M rows, 2026-11-29
+  (`docs/DEFERRED.md` D3).
+
 ## [1.7.1] - 2026-11-28
 
 ### Added

@@ -47,7 +47,7 @@ rotate, và không tạo mục riêng cho nó ở đây.
 | # | Debt | Mức | Ghi chú |
 |---|---|---|---|
 | D1 | Rate window (Redis) + cooldown share (RAM) giả định **một process** | trung bình | lên multi-instance thì chuyển cả hai sang Redis; luật đã ghi `CONVENTIONS.md` §6.5 |
-| D3 | `statement_timeout` 15s chưa đo với backfill lớn | thấp | theo dõi log `canceling statement due to statement timeout` |
+| ~~D3~~ | ~~`statement_timeout` 15s chưa đo với backfill lớn~~ — **đóng 2026-11-29 sau khi đo** | — | Postgres 16 rời, **13,6M dòng** `price_snapshots` (630 item × 30 ngày × poll/2 phút): rollup 30 ngày **một câu = 28,5 s** ⇒ bị cancel ở 15 s; 7 ngày = 8,8 s; 1 ngày = 1,3 s. Book rollup 720h một câu ≈ 44 s (48h = 2,9 s). Sửa: rollup **1 ngày/câu** (41 s tổng, mỗi câu 1,4 s) và book rollup **48h/câu** (44 s tổng, mỗi câu 2,9 s); re-run khi đã rollup = 0 dòng. Guard: test đếm 30 câu và 15 chunk. |
 | D4 | ~~CI không chạy `npm run coverage`~~ — **đóng 2026-11-24 (v1.0.3)** | thấp | CI chạy `npm run coverage` và `vitest.config.ts` giữ ngưỡng 84/71/85/85, đặt dưới mức thực tế để chặn tụt chứ không phải mục tiêu |
 | D5 | `.env` nằm ở nhiều chỗ: checkout workspace (stack đang chạy), checkout deploy riêng (chép tay mode 600), và `.env.dev` cho app dev | thấp, dễ sai | mỗi lần rotate phải sửa đúng file của stack đang chạy; `.env.dev` là app khác nên token khác. Kiểm bằng token prefix khi nghi ngờ (không chép prefix vào repo) |
 | D6 | T4 "docs consolidation" queued (11 docs). **2026-11-28: phần lặp thật nằm ở `CONVENTIONS.md` §9 ↔ `DEFERRED.md`, không phải `AGENTS.md`** (file đó chỉ là bản đồ + con trỏ) — §9 đã gộp còn 2 sự thật agent cần | trung bình | không chặn release |
@@ -82,7 +82,7 @@ riêng**; mỗi mục có trigger rõ để quay lại, và số đo đủ để
 | # | Quyết định 2026-11-25 | Mở lại khi |
 |---|---|---|
 | D1 | Giữ một process. Multi-instance là thay đổi thiết kế (rate window + cooldown sang Redis), không phải fix | có nhu cầu chạy ≥2 instance |
-| D3 | `statement_timeout` 15 s giữ nguyên. Log `canceling statement due to statement timeout` là tín hiệu duy nhất | log đó xuất hiện |
+| ~~D3~~ | ~~`statement_timeout` 15 s giữ nguyên~~ — **đóng 2026-11-29** | — | Không nâng timeout: chia câu lệnh cho vừa ngưỡng (bảng tech debt D3). Log `canceling statement due to statement timeout` không còn là đường fail của rollup |
 | D5 | Giữ 3 chỗ `.env`; bản đồ file nào thuộc stack nào đã ở `OPERATIONS.md` §1. Không gộp: gộp dễ làm dev trỏ nhầm DB production | rotate credential lần tới |
 | D8 | Không thêm dải low/high. Chart v3 vẽ avg + volume; dải là thông tin thêm, không phải lỗi | owner muốn thấy độ rộng giá |
 | D10 | Không thêm `samples` vào footer. Dữ liệu 1 ngày chưa đủ để quyết ngưỡng "ít mẫu" | có ngày built từ 1 poll mà người dùng thật đọc |
