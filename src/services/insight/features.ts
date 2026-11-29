@@ -16,6 +16,12 @@ import { mad, median, percentileRank, rangePos, scaleOf, shrinkBeta, trust } fro
 /** One hour in milliseconds -- the unit a volume rate is built on. */
 const HOUR_MS = 3_600_000;
 
+/** One day in milliseconds -- the unit a window's span is reported in. */
+const DAY_MS = 86_400_000;
+
+/** The fewest per-bucket rates a volume ratio may be read from. */
+const MIN_VOLUME_RATES = 3;
+
 /** How many of the last returns the fluctuation is measured on. */
 const FLUCTUATION_WINDOW = 14;
 
@@ -50,6 +56,9 @@ export interface FeatureRow {
   fluctuation: number | null;
   multiple: number | null;
   unitsPerHour: number | null;
+  volumeRatio: number | null;
+  scale: number;
+  spanDays: number;
   trust: number;
   events: {
     low: { value: number; at: Date } | null;
@@ -110,6 +119,53 @@ function unitsPerHourOf(buckets: TradeBucket[]): number | null {
   let units = 0;
   for (const bucket of buckets) units += bucket.units ?? 0;
   return units / hours;
+}
+
+/**
+ * The volume of the window against the volume it usually carries.
+ *
+ * The rate of a bucket is the units it moved over the hours until the next
+ * bucket: a bucket without a volume moved nothing, and the last bucket has no
+ * next one, so it has no rate. The middle of those rates is what the window
+ * usually carries, and the window's own rate against it is the ratio.
+ *
+ * Too few rates, or a window whose middle rate is zero, answer null: there is
+ * nothing to compare the window against.
+ */
+function volumeRatioOf(buckets: TradeBucket[], unitsPerHour: number | null): number | null {
+  if (unitsPerHour === null) return null;
+
+  const rates: number[] = [];
+  for (let index = 0; index < buckets.length - 1; index += 1) {
+    const hours =
+      (buckets[index + 1].bucketAt.getTime() - buckets[index].bucketAt.getTime()) / HOUR_MS;
+    if (hours <= 0) continue;
+    rates.push((buckets[index].units ?? 0) / hours);
+  }
+
+  if (rates.length < MIN_VOLUME_RATES) return null;
+
+  const usual = median(rates);
+  if (usual === 0) return null;
+
+  return unitsPerHour / usual;
+}
+
+/**
+ * The real span of the window in days.
+ *
+ * The distance between the first and the last bucket, not the number of
+ * buckets: a window with a gap covers the gap, so a weekly window says weeks
+ * and a daily window says days. Fewer than two buckets, or a window that does
+ * not move forward, have no span at all.
+ */
+function spanDaysOf(buckets: TradeBucket[]): number {
+  if (buckets.length < 2) return 0;
+
+  const first = buckets[0];
+  const last = buckets[buckets.length - 1];
+  const days = (last.bucketAt.getTime() - first.bucketAt.getTime()) / DAY_MS;
+  return days > 0 ? days : 0;
 }
 
 /**
@@ -188,7 +244,8 @@ export function buildFeatures(input: {
 
   const pctRank = price === null ? null : percentileRank(seriesAvgs, price);
   const rangePosition = price === null ? null : rangePos(seriesAvgs, price);
-  const robustZ = price === null ? null : (price - median(seriesAvgs)) / scaleOf(seriesAvgs);
+  const scale = scaleOf(seriesAvgs);
+  const robustZ = price === null ? null : (price - median(seriesAvgs)) / scale;
 
   const ret = returns.length > 0 ? returns[returns.length - 1] : null;
 
@@ -239,6 +296,9 @@ export function buildFeatures(input: {
     fluctuation,
     multiple,
     unitsPerHour,
+    volumeRatio: volumeRatioOf(buckets, unitsPerHour),
+    scale,
+    spanDays: spanDaysOf(buckets),
     trust: trust(unitsPerHour ?? 0),
     events: { low: extremes.low, high: extremes.high, streak: streakOf(returns) },
     methodVersion: METHOD_VERSION,

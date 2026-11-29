@@ -288,6 +288,22 @@ describe('buildAll', () => {
     expect(events.streak).toBe(13);
   });
 
+  it('stores the volume, the scale and the span of the window', async () => {
+    catalogue = [11];
+    stock(11, '30d', 14);
+    stock(11, '1y', 14);
+
+    await buildAll(NOW);
+
+    const daily = allRows().find((row) => row.period === '30d');
+    const weekly = allRows().find((row) => row.period === '1y');
+
+    expect(typeof daily?.volume_ratio).toBe('number');
+    expect(typeof daily?.scale).toBe('number');
+    expect(daily?.span_days).toBe(13);
+    expect(weekly?.span_days).toBe(91);
+  });
+
   it('walks the catalogue in batches and reads ten windows at a time', async () => {
     catalogue = Array.from({ length: 51 }, (_, index) => index + 1);
     for (const itemId of catalogue) {

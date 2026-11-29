@@ -14,17 +14,10 @@ import { query } from '../db/pool.js';
 import { readBuckets, type Period, type TradeBucket } from '../services/TradeBuckets.js';
 import { readIndex } from '../services/MarketIndex.js';
 import { buildFeatures, type FeatureRow } from '../services/insight/features.js';
+import { MIN_BUCKETS_ANY } from '../services/insight/patterns.js';
 import { createLogger } from '../utils/logger.js';
 
 const logger = createLogger('FEATURE-BUILD');
-
-/**
- * The fewest buckets a window must hold before it may carry a claim.
- *
- * The same floor the patterns use (`MIN_BUCKETS_ANY`): a window below it says
- * nothing about the item's history, so no row is built from it.
- */
-const MIN_BUCKETS = 14;
 
 /** The periods that are built, in the order they are built. */
 const PERIODS: Period[] = ['30d', '1y'];
@@ -51,6 +44,9 @@ const COLUMNS = [
   'fluctuation',
   'multiple',
   'units_per_hour',
+  'volume_ratio',
+  'scale',
+  'span_days',
   'trust',
   'events',
   'method_version',
@@ -110,6 +106,9 @@ function featureValues(row: FeatureRow): unknown[] {
     row.fluctuation,
     row.multiple,
     row.unitsPerHour,
+    row.volumeRatio,
+    row.scale,
+    row.spanDays,
     row.trust,
     JSON.stringify(row.events),
     row.methodVersion,
@@ -138,8 +137,11 @@ function insertSql(rowCount: number): string {
 /**
  * The features of one item and period, or null when the window cannot carry them.
  *
- * A read that fails is reported and the pair is skipped: one item that cannot
- * be read must not stop the other items of the batch.
+ * The window must hold the fewest buckets the patterns use
+ * (`MIN_BUCKETS_ANY`): a window below that floor says nothing about the
+ * item's history, so no row is built from it. A read that fails is reported
+ * and the pair is skipped: one item that cannot be read must not stop the
+ * other items of the batch.
  */
 async function buildWindow(
   unit: ItemWindow,
@@ -164,7 +166,7 @@ async function buildWindow(
     asOf,
     buckets,
     marketRet: marketReturnFor(unit.period, marketRet),
-    minBuckets: MIN_BUCKETS,
+    minBuckets: MIN_BUCKETS_ANY,
   });
 }
 
