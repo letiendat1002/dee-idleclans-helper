@@ -147,7 +147,12 @@ async function newestBuckets(): Promise<Map<string, Date>> {
   return newest;
 }
 
-/** Whether the history we hold is older than the threshold, for either period. */
+/**
+ * Whether the history we hold is older than the threshold, for either period.
+ *
+ * A period with no bucket at all is not stale: the run has not reached it yet,
+ * and calling that stale would page the owner on the first ever backfill.
+ */
 async function historyIsStale(periods: Period[], thresholdMs: number): Promise<boolean> {
   const res = await query<{ period: string; newest: Date | null }>(
     'SELECT period, max(bucket_at) AS newest FROM trade_buckets WHERE period = ANY($1::text[]) GROUP BY period',
@@ -161,7 +166,7 @@ async function historyIsStale(periods: Period[], thresholdMs: number): Promise<b
 
   for (const period of periods) {
     const at = newest.get(period);
-    if (at === undefined || at === null) return true;
+    if (at === undefined || at === null) continue;
     if (now - at.getTime() > thresholdMs) return true;
   }
   return false;
@@ -322,7 +327,7 @@ async function main(): Promise<number> {
   }
 
   const hour = new Date().getUTCHours();
-  if (!options.force && hour >= BUSY_FROM_HOUR && hour <= BUSY_TO_HOUR) {
+  if (!options.force && hour >= BUSY_FROM_HOUR && hour < BUSY_TO_HOUR) {
     console.error(
       `refusing to run at ${hour}:00 UTC: the vendor's budget is shared with /graph ` +
         `(busy ${BUSY_FROM_HOUR}:00-${BUSY_TO_HOUR}:00 UTC). Run off-peak or pass --force.`,
