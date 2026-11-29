@@ -95,6 +95,20 @@ export const builder = new SlashCommandBuilder()
       ),
   );
 
+/**
+ * Whether the bot can no longer post in a channel: the channel is gone, or the
+ * bot may not post in it.
+ *
+ * A row in that state is kept, not deleted: the job logs it and `/insight list`
+ * shows it, so the owner sees why the channel went quiet.
+ */
+function cannotPost(channelId: string, guild: Guild): boolean {
+  const me = guild.members.me;
+  const channel = guild.channels.cache.get(channelId);
+  if (!channel || !me) return true;
+  return !canPost(channel, me);
+}
+
 /** Subscribe a channel to the insights. */
 async function handleAdd(interaction: ChatInputCommandInteraction, guild: Guild): Promise<void> {
   const option = interaction.options.getChannel('channel', true);
@@ -119,6 +133,12 @@ async function handleAdd(interaction: ChatInputCommandInteraction, guild: Guild)
     });
     return;
   }
+
+  // A row the bot can no longer post to is replaced: it is kept so the failure
+  // stays visible, and a new channel is how the owner answers it.
+  const existing = await InsightSettings.listChannels(guild.id);
+  const off = existing.find((row) => cannotPost(row.channelId, guild));
+  if (off) await InsightSettings.removeChannel(guild.id, off.channelId);
 
   const channel = await InsightSettings.addChannel(guild.id, option.id, interaction.user.id);
 
@@ -168,6 +188,9 @@ async function handleList(interaction: ChatInputCommandInteraction, guild: Guild
   const lines = await Promise.all(
     channels.map(async (channel) => {
       const name = guild.channels.cache.get(channel.channelId)?.name ?? channel.channelId;
+      if (cannotPost(channel.channelId, guild)) {
+        return `#${name} — off — I can no longer post there`;
+      }
       const last =
         channel.lastSentAt === null
           ? 'no insight sent yet'
@@ -256,7 +279,7 @@ export async function handle(interaction: ChatInputCommandInteraction): Promise<
   }
 }
 
-/** Offer the subscribed channels of the guild as choices. */
+/** Offer the choices of the subcommand that asked for them. */
 export async function autocomplete(interaction: AutocompleteInteraction): Promise<void> {
   const guild = interaction.guild;
   if (!guild) {

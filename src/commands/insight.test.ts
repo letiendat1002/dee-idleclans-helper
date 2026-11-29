@@ -7,6 +7,7 @@ const {
   removeChannelMock,
   listChannelsMock,
   setIntervalMinutesMock,
+  markSentMock,
   canPostMock,
   pendingCountMock,
 } = vi.hoisted(() => ({
@@ -15,6 +16,7 @@ const {
   removeChannelMock: vi.fn(),
   listChannelsMock: vi.fn(),
   setIntervalMinutesMock: vi.fn(),
+  markSentMock: vi.fn(),
   canPostMock: vi.fn(),
   pendingCountMock: vi.fn(),
 }));
@@ -22,7 +24,9 @@ const {
 vi.mock('../utils/RateLimiter.js', () => ({ rateLimiter: { check: checkMock } }));
 vi.mock('../ui/channel.js', () => ({ canPost: canPostMock }));
 vi.mock('../services/InsightStore.js', () => ({
-  InsightStore: { pendingCount: pendingCountMock },
+  InsightStore: {
+    pendingCount: pendingCountMock,
+  },
 }));
 vi.mock('../services/InsightSettings.js', () => ({
   MAX_CHANNELS_PER_GUILD: 1,
@@ -31,6 +35,7 @@ vi.mock('../services/InsightSettings.js', () => ({
     removeChannel: removeChannelMock,
     listChannels: listChannelsMock,
     setIntervalMinutes: setIntervalMinutesMock,
+    markSent: markSentMock,
   },
 }));
 
@@ -44,6 +49,7 @@ const SUBSCRIBED = {
   channelId: CHANNEL_ID,
   createdBy: '30',
   intervalMin: 240,
+  maxCardsPerDay: 2,
   createdAt: null,
   lastSentAt: null,
 };
@@ -56,10 +62,23 @@ const TEXT_CHANNEL = {
   permissionsFor: () => ({ has: () => true }),
 };
 
-/** A guild whose cache holds one channel. */
+/** A second text channel, the one a new subscription picks. */
+const NEW_CHANNEL = {
+  id: '21',
+  name: 'market',
+  type: ChannelType.GuildText,
+  permissionsFor: () => ({ has: () => true }),
+};
+
+/** A guild whose cache holds both channels. */
 const GUILD = {
   id: '10',
-  channels: { cache: new Map([[CHANNEL_ID, TEXT_CHANNEL]]) },
+  channels: {
+    cache: new Map([
+      [CHANNEL_ID, TEXT_CHANNEL],
+      ['21', NEW_CHANNEL],
+    ]),
+  },
   members: { me: { id: 'bot' } },
 };
 
@@ -72,7 +91,7 @@ function interaction(
     options: {
       getSubcommand: () => subcommand,
       getChannel: () => options.channel,
-      getString: () => options.channelId,
+      getString: (name: string) => options[name] ?? null,
       getInteger: () => options.hours,
       getFocused: () => '',
     },
@@ -106,6 +125,7 @@ beforeEach(() => {
   addChannelMock.mockResolvedValue({ ...SUBSCRIBED, channelId: '21' });
   removeChannelMock.mockResolvedValue(1);
   setIntervalMinutesMock.mockResolvedValue(360);
+  markSentMock.mockResolvedValue(undefined);
   pendingCountMock.mockResolvedValue(0);
 });
 
@@ -155,11 +175,31 @@ describe('/insight add', () => {
     expect(addChannelMock).not.toHaveBeenCalled();
     expect(await repliedText(call)).toContain('cannot post in that channel');
   });
+
+  it('replaces a channel the bot can no longer post to', async () => {
+    listChannelsMock.mockResolvedValue([SUBSCRIBED]);
+    canPostMock.mockImplementation((channel: { id: string }) => channel.id !== CHANNEL_ID);
+    const call = interaction('add', { channel: NEW_CHANNEL });
+
+    await handle(call);
+
+    expect(removeChannelMock).toHaveBeenCalledWith('10', CHANNEL_ID);
+    expect(addChannelMock).toHaveBeenCalledWith('10', '21', '30');
+  });
+
+  it('keeps a channel the bot may post to', async () => {
+    listChannelsMock.mockResolvedValue([SUBSCRIBED]);
+    const call = interaction('add', { channel: NEW_CHANNEL });
+
+    await handle(call);
+
+    expect(removeChannelMock).not.toHaveBeenCalled();
+  });
 });
 
 describe('/insight remove', () => {
   it('unsubscribes a channel', async () => {
-    const call = interaction('remove', { channelId: CHANNEL_ID });
+    const call = interaction('remove', { channel: CHANNEL_ID });
 
     await handle(call);
 
@@ -169,7 +209,7 @@ describe('/insight remove', () => {
 
   it('says so when the channel was not subscribed', async () => {
     removeChannelMock.mockResolvedValue(0);
-    const call = interaction('remove', { channelId: CHANNEL_ID });
+    const call = interaction('remove', { channel: CHANNEL_ID });
 
     await handle(call);
 
@@ -219,6 +259,18 @@ describe('/insight list', () => {
     await handle(call);
 
     expect(await repliedText(call)).toContain('no insight sent yet');
+  });
+
+  it('reports a channel the bot can no longer post to', async () => {
+    listChannelsMock.mockResolvedValue([SUBSCRIBED]);
+    canPostMock.mockReturnValue(false);
+    const call = interaction('list');
+
+    await handle(call);
+
+    const text = await repliedText(call);
+    expect(text).toContain('#insights — off — I can no longer post there');
+    expect(text).not.toContain('every 4 hours');
   });
 });
 
@@ -277,7 +329,7 @@ describe('/insight autocomplete', () => {
 
     await autocomplete({
       guild: GUILD,
-      options: { getFocused: () => '' },
+      options: { getFocused: () => '', getSubcommand: () => 'remove' },
       respond,
     } as never);
 
