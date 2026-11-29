@@ -9,6 +9,7 @@
  */
 import { query } from '../db/pool.js';
 import { readBuckets, type TradeBucket } from './TradeBuckets.js';
+import { trust } from './insight/stats.js';
 
 /** The fewest items an index needs before it means anything. */
 const MIN_CONTRIBUTORS = 10;
@@ -25,29 +26,9 @@ const READ_BATCH = 10;
 /** The method that produced the stored number, so two methods never mix in one series. */
 const METHOD_VERSION = 'v2';
 
-/** The units per hour below which an item is not trusted at all. */
-const TRUST_FLOOR = 2;
-
-/** The units per hour between "not trusted" and "fully trusted". */
-const TRUST_SPAN = 18;
-
 /** The UTC calendar day of a date, as `YYYY-MM-DD` -- the key of one index row. */
 function utcDay(day: Date): string {
   return day.toISOString().slice(0, 10);
-}
-
-/** Keep a value inside its range. */
-function clamp(value: number, min: number, max: number): number {
-  return Math.min(Math.max(value, min), max);
-}
-
-/**
- * How much an item's volume makes its return worth reading.
- *
- * Task 4 exports this formula from `insight/stats.ts`; this copy goes away then.
- */
-function trustOf(unitsPerHour: number): number {
-  return clamp((unitsPerHour - TRUST_FLOOR) / TRUST_SPAN, 0, 1);
 }
 
 /** The rows that may move the index: a return, and enough volume behind it. */
@@ -101,7 +82,7 @@ function contribution(
   const hours = (newer.bucketAt.getTime() - older.bucketAt.getTime()) / HOUR_MS;
   const unitsPerHour = ((older.units ?? 0) + (newer.units ?? 0)) / hours;
 
-  return { itemId, ret: newer.avg / older.avg - 1, trust: trustOf(unitsPerHour) };
+  return { itemId, ret: newer.avg / older.avg - 1, trust: trust(unitsPerHour) };
 }
 
 /**
