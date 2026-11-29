@@ -4,6 +4,8 @@ import type { MarketQuote } from './MarketService.js';
 
 const logger = createLogger('SNAPSHOT');
 
+const DAY_MS = 86_400_000;
+
 /** A stored snapshot row; the bigint columns come back from Postgres as strings. */
 /** The quote a snapshot row carries, with the bigints read as numbers. */
 function toQuote(row: SnapshotRow): MarketQuote {
@@ -324,36 +326,47 @@ export class SnapshotStore {
    * is order-book depth, not trade volume, so it is not summed into the day.
    */
   static async rollupCompleteDays(days: number): Promise<number> {
-    const res = await query(
-      `INSERT INTO price_daily (item_id, day, open, close, low, high, samples,
-                               bid_open, bid_close, bid_low, bid_high, bid_samples)
-       SELECT s.item_id,
-              (s.captured_at AT TIME ZONE 'UTC')::date,
-              (array_agg(s.ask ORDER BY s.captured_at ASC) FILTER (WHERE s.ask > 0))[1],
-              (array_agg(s.ask ORDER BY s.captured_at DESC) FILTER (WHERE s.ask > 0))[1],
-              MIN(s.ask) FILTER (WHERE s.ask > 0),
-              MAX(s.ask) FILTER (WHERE s.ask > 0),
-              COUNT(*) FILTER (WHERE s.ask > 0),
-              (array_agg(s.bid ORDER BY s.captured_at ASC) FILTER (WHERE s.bid > 0))[1],
-              (array_agg(s.bid ORDER BY s.captured_at DESC) FILTER (WHERE s.bid > 0))[1],
-              MIN(s.bid) FILTER (WHERE s.bid > 0),
-              MAX(s.bid) FILTER (WHERE s.bid > 0),
-              COUNT(*) FILTER (WHERE s.bid > 0)
-       FROM price_snapshots s
-       WHERE s.captured_at >= now() - interval '1 day' * $1::int
-         AND s.captured_at < (date_trunc('day', now() AT TIME ZONE 'UTC') AT TIME ZONE 'UTC')
-         AND (s.ask > 0 OR s.bid > 0)
-         AND NOT EXISTS (
-               SELECT 1 FROM price_daily d
-               WHERE d.item_id = s.item_id
-                 AND d.day = (s.captured_at AT TIME ZONE 'UTC')::date
-             )
-       GROUP BY 1, 2
-       ON CONFLICT (item_id, day) DO NOTHING`,
-      [days],
-    );
+    const today = new Date();
+    today.setUTCHours(0, 0, 0, 0);
 
-    const rolled = res.rowCount ?? 0;
+    // One day per statement: a single 30-day window sorted 13.6M rows and the
+    // pool's 15 s statement_timeout cancelled it (28.5 s measured 2026-11-29).
+    // A day takes ~1.3 s, and a rolled-up day is skipped, so a re-run is cheap.
+    let rolled = 0;
+    for (let offset = days; offset >= 1; offset--) {
+      const from = new Date(today.getTime() - offset * DAY_MS);
+      const to = new Date(from.getTime() + DAY_MS);
+      const res = await query(
+        `INSERT INTO price_daily (item_id, day, open, close, low, high, samples,
+                                 bid_open, bid_close, bid_low, bid_high, bid_samples)
+         SELECT s.item_id,
+                (s.captured_at AT TIME ZONE 'UTC')::date,
+                (array_agg(s.ask ORDER BY s.captured_at ASC) FILTER (WHERE s.ask > 0))[1],
+                (array_agg(s.ask ORDER BY s.captured_at DESC) FILTER (WHERE s.ask > 0))[1],
+                MIN(s.ask) FILTER (WHERE s.ask > 0),
+                MAX(s.ask) FILTER (WHERE s.ask > 0),
+                COUNT(*) FILTER (WHERE s.ask > 0),
+                (array_agg(s.bid ORDER BY s.captured_at ASC) FILTER (WHERE s.bid > 0))[1],
+                (array_agg(s.bid ORDER BY s.captured_at DESC) FILTER (WHERE s.bid > 0))[1],
+                MIN(s.bid) FILTER (WHERE s.bid > 0),
+                MAX(s.bid) FILTER (WHERE s.bid > 0),
+                COUNT(*) FILTER (WHERE s.bid > 0)
+         FROM price_snapshots s
+         WHERE s.captured_at >= $1
+           AND s.captured_at < $2
+           AND (s.ask > 0 OR s.bid > 0)
+           AND NOT EXISTS (
+                 SELECT 1 FROM price_daily d
+                 WHERE d.item_id = s.item_id
+                   AND d.day = (s.captured_at AT TIME ZONE 'UTC')::date
+               )
+         GROUP BY 1, 2
+         ON CONFLICT (item_id, day) DO NOTHING`,
+        [from, to],
+      );
+      rolled += res.rowCount ?? 0;
+    }
+
     if (rolled > 0) logger.info('price days rolled up', { rows: rolled, windowDays: days });
 
     return rolled;

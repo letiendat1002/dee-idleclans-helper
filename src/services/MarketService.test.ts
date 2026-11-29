@@ -470,6 +470,20 @@ describe('SnapshotStore.pruneOlderThan', () => {
     expect(sql).toContain('FROM price_daily');
   });
 
+  it('rolls one day up per statement so no window outlives the statement timeout', async () => {
+    stubPool({ deleted: 0 });
+
+    await SnapshotStore.rollupCompleteDays(30);
+
+    const rollups = sqlCalls().filter((call) => call.sql.includes('INSERT INTO price_daily'));
+    expect(rollups).toHaveLength(30);
+    for (const call of rollups) {
+      const span =
+        new Date(call.params[1] as string).getTime() - new Date(call.params[0] as string).getTime();
+      expect(span).toBe(86_400_000);
+    }
+  });
+
   it('archives the buy side of the day beside the sell side', async () => {
     stubPool({ deleted: 0 });
 
