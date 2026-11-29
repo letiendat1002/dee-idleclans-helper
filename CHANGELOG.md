@@ -14,6 +14,13 @@ referenced here; it keeps its own history.
 
 ## [Unreleased]
 
+### Added
+
+- The `/graph` image carries each bucket's **low–high range** as a dim ribbon behind the
+  average line, so a wide bucket reads as wide instead of as one flat average. The price
+  scale now spans those lows and highs too, so the ribbon never falls outside the plot.
+  Still not a candlestick: no open or close (`docs/DEFERRED.md` D8).
+
 ### Fixed
 
 - A daily price rollup no longer dies at the database's 15-second statement limit. The

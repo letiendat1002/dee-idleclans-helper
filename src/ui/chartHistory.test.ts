@@ -13,6 +13,7 @@ const PANEL = [0x0b, 0x16, 0x22];
 const ACCENT = [0xf0, 0xb4, 0x29];
 const AREA = [38, 41, 35];
 const BAR = [68, 81, 92];
+const BAND = [34, 46, 57];
 
 function series(rows: Array<Partial<HistoryPoint>>): HistoryPoint[] {
   const start = Date.parse('2026-11-22T09:00:00Z');
@@ -152,6 +153,21 @@ describe('renderHistoryPng', () => {
     // the top of the frame is above the line, so it stays the bare panel
     const top = decodePng(png).subarray(0, 3);
     expect([top[0], top[1], top[2]]).toEqual(PANEL);
+  });
+
+  it("draws each bucket's low-high range as a dim band behind the average", () => {
+    const png = renderHistoryPng(
+      series([
+        { avg: 100, low: 90, high: 130 },
+        { avg: 100, low: 90, high: 130 },
+      ]),
+    ) as Buffer;
+    const bandRows = rowsOf(png, BAND);
+    const strokeRows = rowsOf(png, ACCENT);
+
+    expect(columnsOf(png, BAND).length).toBeGreaterThan(800);
+    expect(bandRows[0]).toBeLessThan(strokeRows[0]);
+    expect(bandRows[bandRows.length - 1]).toBeGreaterThan(strokeRows[strokeRows.length - 1]);
   });
 
   it('draws a flat series as a horizontal line instead of failing on a zero span', () => {

@@ -68,6 +68,9 @@ const AREA = blend(PANEL, ACCENT, 0.12);
 /** The volume bars at 35%. */
 const BAR = blend(PANEL, SLATE, 0.35);
 
+/** The low-high ribbon at 14%: context behind the line, dimmer than a volume bar. */
+const BAND = blend(PANEL, SLATE, 0.14);
+
 /** CRC-32 table for PNG chunks, built once. */
 const CRC_TABLE = (() => {
   const table = new Uint32Array(256);
@@ -130,9 +133,10 @@ export function renderHistoryPng(points: HistoryPoint[]): Buffer | null {
   const drawn = points.filter((point) => Number.isFinite(point.avg) && point.avg > 0);
   if (drawn.length < 2) return null;
 
-  const values = drawn.map((point) => point.avg);
-  const observedLow = Math.min(...values);
-  const observedHigh = Math.max(...values);
+  // The scale has to hold the band too, or a bucket's low would be drawn outside
+  // the plot and land on the volume bars.
+  const observedLow = Math.min(...drawn.map((p) => Math.min(p.avg, p.low ?? p.avg)));
+  const observedHigh = Math.max(...drawn.map((p) => Math.max(p.avg, p.high ?? p.avg)));
   const span = observedHigh - observedLow;
   const floor = span === 0 ? observedLow * 0.98 : observedLow - span * PAD_RATIO;
   const ceiling = span === 0 ? observedHigh * 1.02 : observedHigh;
@@ -197,6 +201,14 @@ export function renderHistoryPng(points: HistoryPoint[]): Buffer | null {
     const line = Math.round(y * SCALE);
 
     for (let fillY = line; fillY < PRICE_BOTTOM * SCALE; fillY++) paint(x, fillY, AREA);
+
+    const a = drawn[index];
+    const b = drawn[index + 1];
+    const mix = (from: number, to: number): number => from + (to - from) * fraction;
+    const bandTop = Math.round(mix(yAt(a.high ?? a.avg), yAt(b.high ?? b.avg)) * SCALE);
+    const bandBottom = Math.round(mix(yAt(a.low ?? a.avg), yAt(b.low ?? b.avg)) * SCALE);
+    for (let bandY = bandTop; bandY <= bandBottom; bandY++) paint(x, bandY, BAND);
+
     for (let dy = -halfStroke; dy <= halfStroke; dy++) paint(x, line + dy, ACCENT);
   }
 
