@@ -11,7 +11,7 @@
  */
 import type { Finding, PricePattern } from './patterns.js';
 
-/** The moment a finding was found, as milliseconds since the epoch. */
+/** One hour in milliseconds -- the unit a cooldown is written in. */
 const HOUR_MS = 3_600_000;
 
 /**
