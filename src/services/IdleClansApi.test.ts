@@ -26,7 +26,7 @@ const fetchMock = vi.fn();
 /** A fetch response stub. */
 function response(
   body: unknown,
-  init: { ok?: boolean; status?: number; headers?: Record<string, string> } = {}
+  init: { ok?: boolean; status?: number; headers?: Record<string, string> } = {},
 ): {
   ok: boolean;
   status: number;
@@ -70,8 +70,12 @@ describe('IdleClansApi.get', () => {
       response('too many', {
         ok: false,
         status: 429,
-        headers: { 'X-RateLimit-Limit': '50', 'X-RateLimit-Remaining': '0', 'X-RateLimit-Reset': '60' },
-      })
+        headers: {
+          'X-RateLimit-Limit': '50',
+          'X-RateLimit-Remaining': '0',
+          'X-RateLimit-Reset': '60',
+        },
+      }),
     );
 
     const error = (await get('/X').catch((err: unknown) => err)) as IdleClansApiError;
@@ -97,7 +101,7 @@ describe('IdleClansApi endpoints', () => {
       response([
         { itemId: 46, lowestSellPrice: 3_389, highestBuyPrice: 3_340 },
         { itemId: 0, lowestSellPrice: 15, highestBuyPrice: 11 },
-      ])
+      ]),
     );
 
     const prices = await getPricesLatest();
@@ -155,7 +159,7 @@ describe('IdleClansApi.getPriceAveragesCached', () => {
     expect(cacheSet).toHaveBeenCalledWith(
       'dee:averages:46',
       { avg1d: 100, avg7d: 110, avg30d: 120, tradeVolume1d: 5 },
-      300
+      300,
     );
   });
 

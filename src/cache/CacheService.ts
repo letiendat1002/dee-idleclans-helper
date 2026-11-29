@@ -109,7 +109,7 @@ export class CacheService {
     userId: string,
     command: string,
     maxRequests = 10,
-    windowMs = 60_000
+    windowMs = 60_000,
   ): Promise<{ allowed: boolean; remaining: number; retryAfterMs?: number }> {
     const key = `dee:ratelimit:${command}:${userId}`;
     const now = Date.now();
@@ -123,7 +123,7 @@ export class CacheService {
         windowMs,
         maxRequests,
         // A unique member per call: String(now) collides within one millisecond.
-        `${now}:${Math.random().toString(36).slice(2)}`
+        `${now}:${Math.random().toString(36).slice(2)}`,
       )) as [number, number, number];
 
       const [allowed, remaining, retryAfterMs] = result;

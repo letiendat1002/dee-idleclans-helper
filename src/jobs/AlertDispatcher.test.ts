@@ -85,7 +85,11 @@ function install(scenario: {
       return { rowCount: 1 };
     }
     if (/MAX\(captured_at\)/.test(sql)) {
-      return { rows: [{ captured_at: scenario.snapshotAt === undefined ? new Date() : scenario.snapshotAt }] };
+      return {
+        rows: [
+          { captured_at: scenario.snapshotAt === undefined ? new Date() : scenario.snapshotAt },
+        ],
+      };
     }
     if (/FROM watchlists ORDER BY id/.test(sql)) return { rows: scenario.rows };
     if (/unnest\(\$1::int\[\]\)/.test(sql)) {
@@ -99,7 +103,8 @@ function install(scenario: {
         })),
       };
     }
-    if (/SELECT item_id, ask FROM price_snapshots/.test(sql)) return { rows: scenario.history ?? [] };
+    if (/SELECT item_id, ask FROM price_snapshots/.test(sql))
+      return { rows: scenario.history ?? [] };
     throw new Error(`unexpected SQL: ${sql}`);
   });
 }
@@ -160,7 +165,10 @@ describe('AlertDispatcher.run', () => {
         watch({ itemId: 46, direction: 'above', threshold: 4_000, armed: true }),
         watch({ itemId: 12, direction: 'below', threshold: 90, armed: true }),
       ],
-      quotes: [{ itemId: 46, ask: 3_300 }, { itemId: 12, ask: 95 }],
+      quotes: [
+        { itemId: 46, ask: 3_300 },
+        { itemId: 12, ask: 95 },
+      ],
     });
     const { client } = fakeClient();
 
@@ -273,7 +281,10 @@ describe('AlertDispatcher.run', () => {
       rows: [watch({ itemId: 46, direction: 'below', threshold: 3_200, armed: true })],
       quotes: [{ itemId: 46, ask: 3_199 }],
     });
-    const createDM = vi.fn<(userId: string) => Promise<{ send: (payload: MessageCreateOptions) => Promise<unknown> }>>();
+    const createDM =
+      vi.fn<
+        (userId: string) => Promise<{ send: (payload: MessageCreateOptions) => Promise<unknown> }>
+      >();
     createDM.mockRejectedValue(new Error('50007 Cannot send messages to this user'));
     const client: AlertClient = { users: { createDM } };
 
@@ -286,7 +297,9 @@ describe('AlertDispatcher.run', () => {
 
     // The price returns, but the row never delivered: it must wait for /watch.
     install({
-      rows: [watch({ itemId: 46, direction: 'below', threshold: 3_200, armed: false, delivered: false })],
+      rows: [
+        watch({ itemId: 46, direction: 'below', threshold: 3_200, armed: false, delivered: false }),
+      ],
       quotes: [{ itemId: 46, ask: 3_300 }],
     });
     const retry = fakeClient();
@@ -376,14 +389,17 @@ describe('AlertDispatcher.run', () => {
         watch({ id: 1, itemId: 46, direction: 'below', threshold: 3_200, armed: false }),
         watch({ id: 2, itemId: 135, direction: 'below', threshold: 100, armed: false }),
       ],
-      quotes: [{ itemId: 46, ask: 3_300 }, { itemId: 135, ask: 200 }],
+      quotes: [
+        { itemId: 46, ask: 3_300 },
+        { itemId: 135, ask: 200 },
+      ],
     });
     const { client } = fakeClient();
 
     await AlertDispatcher.run(client, { pacingMs: 0 });
 
     const historyCalls = queryMock.mock.calls.filter(([sql]) =>
-      /SELECT item_id, ask FROM price_snapshots/.test(String(sql))
+      /SELECT item_id, ask FROM price_snapshots/.test(String(sql)),
     );
     expect(historyCalls).toHaveLength(1);
   });

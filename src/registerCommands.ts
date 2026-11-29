@@ -53,8 +53,11 @@ export async function registerCommands(guildIds: string[] = []): Promise<void> {
     await rest.put(Routes.applicationGuildCommands(CLIENT_ID, guildId), { body: [] });
   }
   if (guildIds.length > 0) {
-    logger.info(`Cleared the guild-scoped commands of ${guildIds.length} guild${guildIds.length === 1 ? '' : 's'}`, {
-      guildIds,
-    });
+    logger.info(
+      `Cleared the guild-scoped commands of ${guildIds.length} guild${guildIds.length === 1 ? '' : 's'}`,
+      {
+        guildIds,
+      },
+    );
   }
 }

@@ -27,7 +27,10 @@ function hour(value: number, overrides: Partial<BookHour> = {}): BookHour {
  * `shape` receives the distance from the end in hours: 0 is the newest hour,
  * 23 is the first hour of today, 24 is the last hour of yesterday.
  */
-function series(count: number, shape: (hoursFromEnd: number) => Partial<BookHour> = () => ({})): BookHour[] {
+function series(
+  count: number,
+  shape: (hoursFromEnd: number) => Partial<BookHour> = () => ({}),
+): BookHour[] {
   const out: BookHour[] = [];
   for (let i = count - 1; i >= 0; i -= 1) out.push(hour(END.getTime() - i * HOUR_MS, shape(i)));
   return out;
@@ -56,7 +59,7 @@ describe('detectDrySellSide', () => {
 
   it('never reads a collector gap as an empty book', () => {
     const gapped = series(48, (i) => ({ askVolume: i < 40 ? 0 : 500 })).filter(
-      (row) => row.hour.getTime() !== END.getTime() - 10 * HOUR_MS
+      (row) => row.hour.getTime() !== END.getTime() - 10 * HOUR_MS,
     );
 
     expect(detectDrySellSide(gapped)).toBeNull();
@@ -64,7 +67,7 @@ describe('detectDrySellSide', () => {
 
   it('still fires when the feed had no sell price to remember', () => {
     const match = detectDrySellSide(
-      series(48, (i) => ({ askVolume: i < 25 ? 0 : 500, ask: null, askLow: null, askHigh: null }))
+      series(48, (i) => ({ askVolume: i < 25 ? 0 : 500, ask: null, askLow: null, askHigh: null })),
     );
 
     expect(match?.body.ask).toBeNull();
@@ -72,7 +75,9 @@ describe('detectDrySellSide', () => {
   });
 
   it('never counts an hour with no snapshot', () => {
-    const match = detectDrySellSide(series(48, (i) => ({ askVolume: i < 5 ? 0 : 500, samples: i < 5 ? 0 : 30 })));
+    const match = detectDrySellSide(
+      series(48, (i) => ({ askVolume: i < 5 ? 0 : 500, samples: i < 5 ? 0 : 30 })),
+    );
 
     expect(match).toBeNull();
   });
@@ -113,7 +118,9 @@ describe('pickDiverse', () => {
   });
 
   it('never prints the same item twice', () => {
-    expect(pickDiverse([row(1), row(1), row(2), row(3)], 3).map((entry) => entry.itemId)).toEqual([1, 2, 3]);
+    expect(pickDiverse([row(1), row(1), row(2), row(3)], 3).map((entry) => entry.itemId)).toEqual([
+      1, 2, 3,
+    ]);
   });
 
   it('returns what exists when the queue is shorter than the limit', () => {

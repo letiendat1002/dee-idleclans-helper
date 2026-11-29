@@ -4,11 +4,7 @@
  * One ephemeral embed: every command with a one-line description and its
  * response mode, plus the invite URL so a user can share the bot.
  */
-import {
-  SlashCommandBuilder,
-  ChatInputCommandInteraction,
-  EmbedBuilder,
-} from 'discord.js';
+import { SlashCommandBuilder, ChatInputCommandInteraction, EmbedBuilder } from 'discord.js';
 import { formatUnexpectedError } from '../utils/errors.js';
 import { createLogger } from '../utils/logger.js';
 import { safeReply } from '../ui/reply.js';
@@ -110,7 +106,7 @@ export async function handle(interaction: ChatInputCommandInteraction): Promise<
             '',
             `[Privacy](${POLICY_URL}/privacy.html) · [Terms](${POLICY_URL}/terms.html)`,
           ].join('\n'),
-        }
+        },
       )
       // Discord does not render markdown in a footer, so a policy link there
       // showed as literal brackets. The links live in the field; the footer is

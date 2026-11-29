@@ -60,7 +60,8 @@ export function stanza(insight: Insight): string {
     : `**No sell orders** · ${body.name}`;
 
   const parts: string[] = [];
-  if (body.ask !== null && body.ask !== undefined) parts.push(`last sell order ${formatMoney(body.ask)}`);
+  if (body.ask !== null && body.ask !== undefined)
+    parts.push(`last sell order ${formatMoney(body.ask)}`);
   if (body.lastOfferVolume) parts.push(`${formatNumber(body.lastOfferVolume)} units`);
   if (body.lastOfferAt) parts.push(formatUtcDateTime(body.lastOfferAt));
 
@@ -72,7 +73,7 @@ export function buildEmbed(
   insights: Insight[],
   intervalMin: number,
   snapshotAt: Date,
-  avatarUrl: string | null
+  avatarUrl: string | null,
 ): EmbedBuilder {
   const scope = [
     'Items with no sell orders for 24 hours or more',
@@ -151,7 +152,8 @@ export class MarketInsights {
     const avatarUrl = client.user?.displayAvatarURL({ size: 128 }) ?? null;
 
     for (const subscription of subscriptions) {
-      const due = subscription.lastSentAt === null ||
+      const due =
+        subscription.lastSentAt === null ||
         now.getTime() - subscription.lastSentAt.getTime() >= subscription.intervalMin * 60_000;
       if (!due) continue;
 
@@ -174,7 +176,10 @@ export class MarketInsights {
         continue;
       }
 
-      await InsightStore.markDelivered(subscription.channelId, insights.map((row) => row.id));
+      await InsightStore.markDelivered(
+        subscription.channelId,
+        insights.map((row) => row.id),
+      );
       await InsightSettings.markSent(subscription.guildId, subscription.channelId);
       logger.info('insight posted', {
         channelId: subscription.channelId,
@@ -190,7 +195,7 @@ export class MarketInsights {
    */
   private static async postableChannel(
     client: Client,
-    subscription: InsightChannel
+    subscription: InsightChannel,
   ): Promise<SendableChannels | null> {
     const guild = client.guilds.cache.get(subscription.guildId);
     if (!guild) return null;

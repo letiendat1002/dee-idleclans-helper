@@ -32,7 +32,7 @@ export async function safeReply(
     | ModalSubmitInteraction
     | StringSelectMenuInteraction
     | ButtonInteraction,
-  options: ReplyPayload
+  options: ReplyPayload,
 ): Promise<void> {
   try {
     if (interaction.replied || interaction.deferred) {

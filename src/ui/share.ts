@@ -57,7 +57,7 @@ export function shareButton(customId: string): ActionRowBuilder<ButtonBuilder> {
     new ButtonBuilder()
       .setCustomId(customId)
       .setLabel('Post to channel')
-      .setStyle(ButtonStyle.Secondary)
+      .setStyle(ButtonStyle.Secondary),
   );
 }
 
@@ -70,7 +70,7 @@ export async function postToChannel(
   interaction: ButtonInteraction,
   surface: { command: string; bucket: LimitName },
   key: string,
-  render: () => Promise<ChannelCard>
+  render: () => Promise<ChannelCard>,
 ): Promise<void> {
   const { command, bucket } = surface;
   const userId = interaction.user.id;
@@ -91,7 +91,10 @@ export async function postToChannel(
 
     const self = interaction.client.user;
     if (!canPost(channel, self)) {
-      throw userError('I need Send Messages in this channel to post there.', ErrCodes.PERMISSION_DENIED);
+      throw userError(
+        'I need Send Messages in this channel to post there.',
+        ErrCodes.PERMISSION_DENIED,
+      );
     }
 
     const send = (channel as { send?: (options: MessageCreateOptions) => Promise<unknown> }).send;

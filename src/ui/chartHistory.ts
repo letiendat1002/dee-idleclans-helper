@@ -236,7 +236,11 @@ export function tradedRange(points: HistoryPoint[]): { low: number; high: number
   const priced = points.filter((point) => Number.isFinite(point.avg) && point.avg > 0);
   if (priced.length === 0) return null;
 
-  const low = Math.min(...priced.map((point) => (point.low !== null && point.low > 0 ? point.low : point.avg)));
-  const high = Math.max(...priced.map((point) => (point.high !== null && point.high > 0 ? point.high : point.avg)));
+  const low = Math.min(
+    ...priced.map((point) => (point.low !== null && point.low > 0 ? point.low : point.avg)),
+  );
+  const high = Math.max(
+    ...priced.map((point) => (point.high !== null && point.high > 0 ? point.high : point.avg)),
+  );
   return { low, high };
 }

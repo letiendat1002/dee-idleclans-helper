@@ -24,7 +24,13 @@ import { ErrCodes, DeeError, formatUnexpectedError, userError } from '../utils/e
 import { createLogger } from '../utils/logger.js';
 import { safeReply } from '../ui/reply.js';
 import { COLORS, brandAuthor, formatMoney, priceFooter, tradeAverageText } from '../ui/theme.js';
-import { postToChannel, selfAvatar, shareButton, watchButtons, type ChannelCard } from '../ui/share.js';
+import {
+  postToChannel,
+  selfAvatar,
+  shareButton,
+  watchButtons,
+  type ChannelCard,
+} from '../ui/share.js';
 import { buildModal, isDirection } from './watch.js';
 
 const logger = createLogger('PRICE');
@@ -33,7 +39,7 @@ export const builder = new SlashCommandBuilder()
   .setName('price')
   .setDescription('An item’s sell price and buy order right now')
   .addStringOption((opt) =>
-    opt.setName('item').setDescription('Item name').setRequired(true).setAutocomplete(true)
+    opt.setName('item').setDescription('Item name').setRequired(true).setAutocomplete(true),
   );
 
 /** A side of the market: a price, and how many units sit at it when known. */
@@ -145,7 +151,7 @@ export async function handle(interaction: ChatInputCommandInteraction): Promise<
         ? [
             new ActionRowBuilder<ButtonBuilder>().addComponents(
               ...watchButtons(item.itemId),
-              ...shareButton(`price:share:${item.itemId}`).components
+              ...shareButton(`price:share:${item.itemId}`).components,
             ),
           ]
         : [],
@@ -205,17 +211,22 @@ export async function handleWatchButton(interaction: ButtonInteraction): Promise
 export async function handleShareButton(interaction: ButtonInteraction): Promise<void> {
   const itemId = Number(interaction.customId.split(':')[2]);
 
-  await postToChannel(interaction, { command: '/price', bucket: 'price' }, `price:${itemId}`, async () => {
-    const item = Number.isInteger(itemId) ? await ItemCatalogue.getById(itemId) : null;
-    if (!item) throw userError('That item is gone from the catalogue.', ErrCodes.INVALID_INPUT);
+  await postToChannel(
+    interaction,
+    { command: '/price', bucket: 'price' },
+    `price:${itemId}`,
+    async () => {
+      const item = Number.isInteger(itemId) ? await ItemCatalogue.getById(itemId) : null;
+      if (!item) throw userError('That item is gone from the catalogue.', ErrCodes.INVALID_INPUT);
 
-    const { card, onMarket } = await renderPriceCard(item, selfAvatar(interaction));
-    if (!onMarket) {
-      throw userError('That item is not on the market right now.', ErrCodes.INVALID_INPUT);
-    }
+      const { card, onMarket } = await renderPriceCard(item, selfAvatar(interaction));
+      if (!onMarket) {
+        throw userError('That item is not on the market right now.', ErrCodes.INVALID_INPUT);
+      }
 
-    return card;
-  });
+      return card;
+    },
+  );
 }
 
 export async function autocomplete(interaction: AutocompleteInteraction): Promise<void> {

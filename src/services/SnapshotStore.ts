@@ -86,7 +86,7 @@ export class SnapshotStore {
         quotes.map((q) => q.bid),
         quotes.map((q) => q.askVolume),
         quotes.map((q) => q.bidVolume),
-      ]
+      ],
     );
   }
 
@@ -101,20 +101,28 @@ export class SnapshotStore {
    */
   static async askHistory(
     itemId: number,
-    since: Date
+    since: Date,
   ): Promise<Array<{ at: number; price: number; bid?: number; volume?: number }>> {
-    const res = await query<{ ask: string | number; bid: string | number | null; ask_volume: string | number | null; captured_at: Date }>(
+    const res = await query<{
+      ask: string | number;
+      bid: string | number | null;
+      ask_volume: string | number | null;
+      captured_at: Date;
+    }>(
       `SELECT ask, bid, ask_volume, captured_at FROM price_snapshots
        WHERE item_id = $1 AND captured_at >= $2 AND ask IS NOT NULL
        ORDER BY captured_at ASC`,
-      [itemId, since]
+      [itemId, since],
     );
 
     return (res.rows ?? []).map((row) => ({
       at: new Date(row.captured_at).getTime(),
       price: Number(row.ask),
       bid: row.bid === null || row.bid === undefined ? undefined : Number(row.bid),
-      volume: row.ask_volume === null || row.ask_volume === undefined ? undefined : Number(row.ask_volume),
+      volume:
+        row.ask_volume === null || row.ask_volume === undefined
+          ? undefined
+          : Number(row.ask_volume),
     }));
   }
 
@@ -134,7 +142,7 @@ export class SnapshotStore {
       `SELECT item_id, ask FROM price_snapshots
        WHERE item_id = ANY($1) AND captured_at >= $2 AND ask IS NOT NULL
        ORDER BY item_id, captured_at ASC`,
-      [itemIds, since]
+      [itemIds, since],
     );
 
     for (const row of res.rows) {
@@ -160,7 +168,7 @@ export class SnapshotStore {
          SELECT DISTINCT captured_at FROM price_snapshots ORDER BY captured_at DESC LIMIT 2
        )
        SELECT DISTINCT item_id FROM price_snapshots
-       WHERE captured_at >= (SELECT MIN(captured_at) FROM recent_polls)`
+       WHERE captured_at >= (SELECT MIN(captured_at) FROM recent_polls)`,
     );
 
     return new Set(res.rows.map((row) => row.item_id));
@@ -173,7 +181,7 @@ export class SnapshotStore {
     const res = await query<SnapshotRow>(
       `SELECT DISTINCT ON (item_id) item_id, ask, bid, ask_volume, bid_volume
        FROM price_snapshots
-       ORDER BY item_id, captured_at DESC`
+       ORDER BY item_id, captured_at DESC`,
     );
 
     const quotes = new Map<number, MarketQuote>();
@@ -206,7 +214,7 @@ export class SnapshotStore {
          ORDER BY captured_at DESC
          LIMIT 1
        ) AS quote`,
-      [itemIds]
+      [itemIds],
     );
 
     for (const row of res.rows) {
@@ -229,7 +237,7 @@ export class SnapshotStore {
        WHERE item_id = $1
        ORDER BY captured_at DESC
        LIMIT 1`,
-      [itemId]
+      [itemId],
     );
 
     const row = res.rows[0];
@@ -248,7 +256,7 @@ export class SnapshotStore {
   static async latestQuoteAt(itemId: number): Promise<Date | null> {
     const res = await query<{ captured_at: Date | null }>(
       `SELECT MAX(captured_at) AS captured_at FROM price_snapshots WHERE item_id = $1`,
-      [itemId]
+      [itemId],
     );
 
     const at = res.rows[0]?.captured_at ?? null;
@@ -264,7 +272,7 @@ export class SnapshotStore {
   static async latestPollSize(): Promise<number> {
     const res = await query<{ size: number }>(
       `SELECT count(*)::int AS size FROM price_snapshots
-       WHERE captured_at = (SELECT MAX(captured_at) FROM price_snapshots)`
+       WHERE captured_at = (SELECT MAX(captured_at) FROM price_snapshots)`,
     );
 
     return res.rows[0]?.size ?? 0;
@@ -282,7 +290,7 @@ export class SnapshotStore {
       `SELECT MAX(captured_at) AS captured_at
        FROM price_snapshots
        WHERE item_id = $1 AND ask IS NOT NULL AND ask > 0`,
-      [itemId]
+      [itemId],
     );
 
     const at = res.rows[0]?.captured_at ?? null;
@@ -297,7 +305,7 @@ export class SnapshotStore {
    */
   static async latestSnapshotAt(): Promise<Date | null> {
     const res = await query<{ captured_at: Date | null }>(
-      'SELECT MAX(captured_at) AS captured_at FROM price_snapshots'
+      'SELECT MAX(captured_at) AS captured_at FROM price_snapshots',
     );
 
     const at = res.rows[0]?.captured_at ?? null;
@@ -342,7 +350,7 @@ export class SnapshotStore {
              )
        GROUP BY 1, 2
        ON CONFLICT (item_id, day) DO NOTHING`,
-      [days]
+      [days],
     );
 
     const rolled = res.rowCount ?? 0;
@@ -375,7 +383,7 @@ export class SnapshotStore {
          AND day >= (now() AT TIME ZONE 'UTC')::date - $2::int
          AND day < (now() AT TIME ZONE 'UTC')::date
        ORDER BY day ASC`,
-      [itemId, days]
+      [itemId, days],
     );
 
     return res.rows.map((row) => ({
@@ -401,7 +409,7 @@ export class SnapshotStore {
                SELECT 1 FROM price_daily d
                WHERE d.day = (s.captured_at AT TIME ZONE 'UTC')::date
              )`,
-      [cutoff]
+      [cutoff],
     );
 
     const deleted = res.rowCount ?? 0;

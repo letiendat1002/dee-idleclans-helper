@@ -39,7 +39,7 @@ function stubPool(): void {
     if (sql.includes('INSERT INTO digest_channels')) {
       const [guildId, channelId, userId] = params as string[];
       const known = channelRows.some(
-        (row) => row.guild_id === guildId && row.channel_id === channelId
+        (row) => row.guild_id === guildId && row.channel_id === channelId,
       );
       if (!known) {
         channelRows.push({
@@ -59,7 +59,7 @@ function stubPool(): void {
       const [guildId, channelId] = params as string[];
       const before = channelRows.length;
       channelRows = channelRows.filter(
-        (row) => !(row.guild_id === guildId && row.channel_id === channelId)
+        (row) => !(row.guild_id === guildId && row.channel_id === channelId),
       );
       return { rows: [], rowCount: before - channelRows.length };
     }
@@ -74,7 +74,7 @@ function stubPool(): void {
     if (sql.includes('UPDATE digest_channels')) {
       const [guildId, channelId] = params as string[];
       const row = channelRows.find(
-        (candidate) => candidate.guild_id === guildId && candidate.channel_id === channelId
+        (candidate) => candidate.guild_id === guildId && candidate.channel_id === channelId,
       );
       if (row) row.last_sent_at = SENT_AT;
       return { rows: [], rowCount: row ? 1 : 0 };
@@ -91,7 +91,7 @@ function stubPool(): void {
     if (sql.includes('FROM digest_channels') && sql.includes('AND channel_id = $2')) {
       const [guildId, channelId] = params as string[];
       const rows = channelRows.filter(
-        (row) => row.guild_id === guildId && row.channel_id === channelId
+        (row) => row.guild_id === guildId && row.channel_id === channelId,
       );
       return { rows, rowCount: rows.length };
     }
@@ -166,7 +166,7 @@ describe('DigestSettings.addChannel', () => {
 
     expect(failure).toBeInstanceOf(DeeError);
     expect(failure instanceof DeeError ? failure.message : '').toContain(
-      String(MAX_CHANNELS_PER_GUILD)
+      String(MAX_CHANNELS_PER_GUILD),
     );
     expect(channelRows).toHaveLength(MAX_CHANNELS_PER_GUILD);
   });
@@ -198,8 +198,20 @@ describe('DigestSettings.removeChannel', () => {
     // Seeded, not added: the cap is one channel per guild, and this test is
     // about the scope of the DELETE, not about the cap.
     channelRows.push(
-      { guild_id: 'guild-1', channel_id: 'channel-a', created_by: 'user-1', created_at: CREATED_AT, last_sent_at: null },
-      { guild_id: 'guild-1', channel_id: 'channel-b', created_by: 'user-1', created_at: CREATED_AT, last_sent_at: null }
+      {
+        guild_id: 'guild-1',
+        channel_id: 'channel-a',
+        created_by: 'user-1',
+        created_at: CREATED_AT,
+        last_sent_at: null,
+      },
+      {
+        guild_id: 'guild-1',
+        channel_id: 'channel-b',
+        created_by: 'user-1',
+        created_at: CREATED_AT,
+        last_sent_at: null,
+      },
     );
 
     const removed = await DigestSettings.removeChannel('guild-1', 'channel-a');
@@ -294,9 +306,8 @@ describe('DigestSettings.listChannels', () => {
 
     const subscriptions = await DigestSettings.listSubscriptions();
 
-    expect(subscriptions.map((row) => `${row.guildId}/${row.channelId}/${row.intervalMin}`)).toEqual([
-      'guild-1/channel-a/30',
-      'guild-2/channel-b/60',
-    ]);
+    expect(
+      subscriptions.map((row) => `${row.guildId}/${row.channelId}/${row.intervalMin}`),
+    ).toEqual(['guild-1/channel-a/30', 'guild-2/channel-b/60']);
   });
 });

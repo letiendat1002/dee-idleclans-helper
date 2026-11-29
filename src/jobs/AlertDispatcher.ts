@@ -84,7 +84,7 @@ function buildEmbed(
   history: number[],
   snapshotAt: Date | null,
   avatarUrl: string | null,
-  averages: PriceAverages | null
+  averages: PriceAverages | null,
 ): EmbedBuilder {
   const prices = history.filter((price) => price > 0);
   const crossed = row.direction === 'below' ? 'fell below' : 'rose above';
@@ -99,11 +99,13 @@ function buildEmbed(
     const high = Math.max(...prices);
     const volume = askVolume === null ? 'volume unknown' : `volume ${formatNumber(askVolume)}`;
     lines.push(
-      `avg sell price (${prices.length} snapshots) ${formatMoney(average)} · range ${formatMoney(low)}–${formatMoney(high)} · ${volume}`
+      `avg sell price (${prices.length} snapshots) ${formatMoney(average)} · range ${formatMoney(low)}–${formatMoney(high)} · ${volume}`,
     );
   } else {
     lines.push(
-      askVolume === null ? 'no sell price history yet' : `volume ${formatNumber(askVolume)} · no sell price history yet`
+      askVolume === null
+        ? 'no sell price history yet'
+        : `volume ${formatNumber(askVolume)} · no sell price history yet`,
     );
   }
 
@@ -117,7 +119,7 @@ function buildEmbed(
   lines.push(
     row.direction === 'below'
       ? `*Fired once. It re-arms when the price goes back above ${formatMoney(row.threshold)}; \`/unwatch\` removes it.*`
-      : `*Fired once. It re-arms when the price goes back below ${formatMoney(row.threshold)}; \`/unwatch\` removes it.*`
+      : `*Fired once. It re-arms when the price goes back below ${formatMoney(row.threshold)}; \`/unwatch\` removes it.*`,
   );
 
   return new EmbedBuilder()
@@ -162,7 +164,10 @@ export class AlertDispatcher {
 
     const itemIds = [...new Set(rows.map((row) => row.itemId))];
     const quotes = await SnapshotStore.latestQuotesFor(itemIds);
-    const histories = await SnapshotStore.askHistories(itemIds, new Date(now.getTime() - WINDOW_MS));
+    const histories = await SnapshotStore.askHistories(
+      itemIds,
+      new Date(now.getTime() - WINDOW_MS),
+    );
 
     let names: Map<number, string> | null = null;
     let attempted = 0;
@@ -198,7 +203,7 @@ export class AlertDispatcher {
           histories.get(row.itemId) ?? [],
           latest,
           client.user?.displayAvatarURL?.({ size: 128 }) ?? null,
-          await getPriceAverages(row.itemId).catch(() => null)
+          await getPriceAverages(row.itemId).catch(() => null),
         );
 
         try {
@@ -260,7 +265,9 @@ export class AlertDispatcher {
     try {
       await AlertDispatcher.run(client);
     } catch (err) {
-      logger.error('alert dispatch tick failed', { error: err instanceof Error ? err.message : String(err) });
+      logger.error('alert dispatch tick failed', {
+        error: err instanceof Error ? err.message : String(err),
+      });
     } finally {
       AlertDispatcher.ticking = false;
     }
@@ -277,11 +284,10 @@ export class AlertDispatcher {
 
   /** Record a fire: disarm, stamp the time, and whether the DM arrived. */
   private static async markFired(id: number, at: Date, delivered: boolean): Promise<void> {
-    await query('UPDATE watchlists SET armed = FALSE, last_fired_at = $2, delivered = $3 WHERE id = $1', [
-      id,
-      at,
-      delivered,
-    ]);
+    await query(
+      'UPDATE watchlists SET armed = FALSE, last_fired_at = $2, delivered = $3 WHERE id = $1',
+      [id, at, delivered],
+    );
   }
 
   /** Arm a row again after the price returned to the other side. */

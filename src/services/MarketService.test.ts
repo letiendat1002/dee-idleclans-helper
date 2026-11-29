@@ -64,7 +64,9 @@ const RAW_ARRAY = [
 const RAW_PAYLOAD = RAW_ARRAY as unknown as PricesPayload;
 
 /** A payload whose price field is not a number: a schema break. */
-const INVALID_PAYLOAD = { '46': { itemId: 46, lowestSellPrice: 'cheap' } } as unknown as PricesPayload;
+const INVALID_PAYLOAD = {
+  '46': { itemId: 46, lowestSellPrice: 'cheap' },
+} as unknown as PricesPayload;
 
 /** A stored snapshot row: the bigint columns come back as strings. */
 const PREVIOUS_ROW = {
@@ -97,7 +99,7 @@ function stubPool(
     deleted?: number;
     rolledUp?: number;
     pollSize?: number;
-  } = {}
+  } = {},
 ): void {
   queryMock.mockImplementation(async (sql: string) => {
     if (sql.includes('count(*)::int AS size')) {
@@ -163,7 +165,9 @@ describe('normalizePricesLatest', () => {
   });
 
   it('maps an absent highestPriceVolume to a null bid volume', () => {
-    const quotes = normalizePricesLatest([{ itemId: 46, lowestSellPrice: 100, highestBuyPrice: 90 }]);
+    const quotes = normalizePricesLatest([
+      { itemId: 46, lowestSellPrice: 100, highestBuyPrice: 90 },
+    ]);
 
     expect(quotes[0].bidVolume).toBeNull();
   });
@@ -198,7 +202,7 @@ describe('normalizePricesLatest', () => {
 
   it('rejects an entry with a price that is not a number', () => {
     expect(() => normalizePricesLatest([{ itemId: 46, lowestSellPrice: 'cheap' }])).toThrow(
-      /non-numeric lowestSellPrice/
+      /non-numeric lowestSellPrice/,
     );
   });
 
@@ -214,7 +218,9 @@ describe('normalizePricesLatest', () => {
   });
 
   it('rejects a negative item id', () => {
-    expect(() => normalizePricesLatest([{ itemId: -1, lowestSellPrice: 100 }])).toThrow(/invalid item id/);
+    expect(() => normalizePricesLatest([{ itemId: -1, lowestSellPrice: 100 }])).toThrow(
+      /invalid item id/,
+    );
   });
 });
 
@@ -279,7 +285,7 @@ describe('MarketService.pollOnce', () => {
 
     expect(logger.error).toHaveBeenCalledWith(
       expect.stringContaining('API request failed'),
-      expect.anything()
+      expect.anything(),
     );
   });
 
@@ -293,7 +299,7 @@ describe('MarketService.pollOnce', () => {
     expect(result.quotes).toEqual([PREVIOUS_QUOTE]);
     expect(logger.error).toHaveBeenCalledWith(
       expect.stringContaining('lost items'),
-      expect.anything()
+      expect.anything(),
     );
   });
 
@@ -314,7 +320,7 @@ describe('MarketService.pollOnce', () => {
 
     expect(logger.error).toHaveBeenCalledWith(
       expect.stringContaining('failed validation'),
-      expect.anything()
+      expect.anything(),
     );
   });
 });
@@ -509,7 +515,10 @@ describe('MarketService.start', () => {
   it('does not stack a slow poll on top of a running one', async () => {
     const resolvers: Array<(payload: PricesPayload) => void> = [];
     vi.mocked(getPricesLatest).mockImplementation(
-      () => new Promise<PricesPayload>((resolve) => { resolvers.push(resolve); })
+      () =>
+        new Promise<PricesPayload>((resolve) => {
+          resolvers.push(resolve);
+        }),
     );
 
     await MarketService.start(1000);
@@ -578,7 +587,7 @@ describe('MarketService.start', () => {
 
     expect(logger.warn).toHaveBeenCalledWith(
       'snapshot prune failed',
-      expect.objectContaining({ error: 'prune blew up' })
+      expect.objectContaining({ error: 'prune blew up' }),
     );
     expect(vi.mocked(getPricesLatest).mock.calls.length).toBeGreaterThan(1);
   });
@@ -610,7 +619,7 @@ describe('MarketService.start', () => {
 
     expect(logger.warn).toHaveBeenCalledWith(
       'price rollup failed',
-      expect.objectContaining({ error: 'rollup blew up' })
+      expect.objectContaining({ error: 'rollup blew up' }),
     );
     const deletes = sqlCalls().filter((call) => call.sql.includes('DELETE FROM price_snapshots'));
     expect(deletes).toHaveLength(1);
@@ -624,7 +633,7 @@ describe('MarketService.start', () => {
 
     expect(logger.info).toHaveBeenCalledWith(
       'market snapshot stored',
-      expect.objectContaining({ quotes: 3 })
+      expect.objectContaining({ quotes: 3 }),
     );
   });
 

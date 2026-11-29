@@ -26,7 +26,14 @@ import { rateLimiter } from '../utils/RateLimiter.js';
 import { DeeError, formatUnexpectedError } from '../utils/errors.js';
 import { createLogger } from '../utils/logger.js';
 import { canPost } from '../ui/channel.js';
-import { COLORS, ICONS, brandAuthor, countLabel, formatInterval, formatUtcDateTime } from '../ui/theme.js';
+import {
+  COLORS,
+  ICONS,
+  brandAuthor,
+  countLabel,
+  formatInterval,
+  formatUtcDateTime,
+} from '../ui/theme.js';
 import { InsightSettings, MAX_CHANNELS_PER_GUILD } from '../services/InsightSettings.js';
 import { InsightStore } from '../services/InsightStore.js';
 
@@ -52,8 +59,8 @@ export const builder = new SlashCommandBuilder()
           .setName('channel')
           .setDescription('Channel for the market insights')
           .addChannelTypes(ChannelType.GuildText, ChannelType.GuildAnnouncement)
-          .setRequired(true)
-      )
+          .setRequired(true),
+      ),
   )
   .addSubcommand((sub) =>
     sub
@@ -64,11 +71,11 @@ export const builder = new SlashCommandBuilder()
           .setName('channel')
           .setDescription('Channel to unsubscribe')
           .setRequired(true)
-          .setAutocomplete(true)
-      )
+          .setAutocomplete(true),
+      ),
   )
   .addSubcommand((sub) =>
-    sub.setName('list').setDescription('Show the insight channel of this server')
+    sub.setName('list').setDescription('Show the insight channel of this server'),
   )
   .addSubcommand((sub) =>
     sub
@@ -79,8 +86,13 @@ export const builder = new SlashCommandBuilder()
           .setName('hours')
           .setDescription('Hours between posts')
           .setRequired(true)
-          .addChoices(...HOUR_CHOICES.map((hours) => ({ name: `${hours} ${hours === 1 ? 'hour' : 'hours'}`, value: hours })))
-      )
+          .addChoices(
+            ...HOUR_CHOICES.map((hours) => ({
+              name: `${hours} ${hours === 1 ? 'hour' : 'hours'}`,
+              value: hours,
+            })),
+          ),
+      ),
   );
 
 /** Subscribe a channel to the insights. */
@@ -121,7 +133,7 @@ async function handleAdd(interaction: ChatInputCommandInteraction, guild: Guild)
         'Silence means nothing crossed its threshold.',
         '',
         `A server can subscribe at most ${countLabel(MAX_CHANNELS)}.`,
-      ].join('\n')
+      ].join('\n'),
     );
 
   await interaction.editReply({ embeds: [embed] });
@@ -164,7 +176,7 @@ async function handleList(interaction: ChatInputCommandInteraction, guild: Guild
       const pending =
         waiting === 0 ? '' : ` · ${waiting} ${waiting === 1 ? 'finding' : 'findings'} waiting`;
       return `#${name} — every ${formatInterval(channel.intervalMin)} · ${last}${pending}`;
-    })
+    }),
   );
 
   const embed = new EmbedBuilder()
@@ -174,14 +186,17 @@ async function handleList(interaction: ChatInputCommandInteraction, guild: Guild
     .setDescription(
       channels.length === 0
         ? 'No channel receives insights yet. Run `/insight add #channel` to pick one.'
-        : [`${countLabel(channels.length)} subscribed.`, '', ...lines].join('\n')
+        : [`${countLabel(channels.length)} subscribed.`, '', ...lines].join('\n'),
     );
 
   await interaction.editReply({ embeds: [embed] });
 }
 
 /** Set the rate cap of the guild's insight channel. */
-async function handleInterval(interaction: ChatInputCommandInteraction, guild: Guild): Promise<void> {
+async function handleInterval(
+  interaction: ChatInputCommandInteraction,
+  guild: Guild,
+): Promise<void> {
   const hours = interaction.options.getInteger('hours', true);
   const channels = await InsightSettings.listChannels(guild.id);
   const channel = channels[0];

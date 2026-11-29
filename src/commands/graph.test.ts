@@ -40,7 +40,11 @@ interface Payload {
 }
 
 /** Buckets at 30-minute spacing from 09:00 UTC, the shape a 24h answer has. */
-function buckets(rows: Array<Partial<{ avg: number | null; low: number | null; high: number | null; volume: number | null }>>) {
+function buckets(
+  rows: Array<
+    Partial<{ avg: number | null; low: number | null; high: number | null; volume: number | null }>
+  >,
+) {
   const start = Date.parse('2026-11-22T09:00:00Z');
   return rows.map((row, index) => ({
     at: start + index * 30 * 60_000,
@@ -68,14 +72,17 @@ function fakeHandle(range?: string): {
     interaction: {
       user: { id: 'user-1' },
       client: { user: { displayAvatarURL: () => 'https://cdn.example/avatar.png' } },
-      options: { getString: (name: string) => (name === 'range' ? range ?? null : '46') },
+      options: { getString: (name: string) => (name === 'range' ? (range ?? null) : '46') },
       deferReply,
       editReply,
     } as unknown as ChatInputCommandInteraction,
   };
 }
 
-function fakeMenu(range: string, customId = 'graph:range:46'): {
+function fakeMenu(
+  range: string,
+  customId = 'graph:range:46',
+): {
   interaction: StringSelectMenuInteraction;
   deferUpdate: ReturnType<typeof vi.fn>;
   editReply: ReturnType<typeof vi.fn<(payload: Payload) => Promise<void>>>;
@@ -99,7 +106,7 @@ function fakeMenu(range: string, customId = 'graph:range:46'): {
 
 function fakeShare(
   customId: string,
-  canSend = true
+  canSend = true,
 ): {
   interaction: ButtonInteraction;
   deferReply: ReturnType<typeof vi.fn>;
@@ -146,7 +153,11 @@ beforeEach(() => {
   check.mockResolvedValue(undefined);
   getById.mockResolvedValue({ itemId: 46, name: 'Teak log' });
   getHistory.mockResolvedValue(
-    buckets([{ avg: 100, low: 95, high: 110 }, { avg: 120, low: 110, high: 130 }, { avg: 150, low: 140, high: 160 }])
+    buckets([
+      { avg: 100, low: 95, high: 110 },
+      { avg: 120, low: 110, high: 130 },
+      { avg: 150, low: 140, high: 160 },
+    ]),
   );
 });
 
@@ -194,11 +205,18 @@ describe('/graph item', () => {
     await handle(interaction);
 
     // 100 -> 150 is +50.0%, and the range is 95..160
-    expect(lastEmbed(editReply).description).toContain('**+50.0%** over 24 hours · traded 95g to 160g');
+    expect(lastEmbed(editReply).description).toContain(
+      '**+50.0%** over 24 hours · traded 95g to 160g',
+    );
   });
 
   it('falls back to the average when a bucket carries no low or high', async () => {
-    getHistory.mockResolvedValue(buckets([{ avg: 100, low: null, high: null }, { avg: 200, low: null, high: null }]));
+    getHistory.mockResolvedValue(
+      buckets([
+        { avg: 100, low: null, high: null },
+        { avg: 200, low: null, high: null },
+      ]),
+    );
     const { interaction, editReply } = fakeHandle();
 
     await handle(interaction);
@@ -223,7 +241,9 @@ describe('/graph item', () => {
 
     await handle(interaction);
 
-    expect(lastEmbed(editReply).description).toContain('3 buckets of 30 minutes · 2026-11-22 09:00 → 2026-11-22 10:00 UTC');
+    expect(lastEmbed(editReply).description).toContain(
+      '3 buckets of 30 minutes · 2026-11-22 09:00 → 2026-11-22 10:00 UTC',
+    );
   });
 
   it('drops a bucket with no average instead of drawing a zero', async () => {
@@ -263,7 +283,9 @@ describe('/graph item', () => {
     await handle(interaction);
 
     const embed = lastEmbed(editReply);
-    expect(embed.description).toBe('The game did not answer the history request. Try again in a minute.');
+    expect(embed.description).toBe(
+      'The game did not answer the history request. Try again in a minute.',
+    );
     expect(embed.footer?.text).toBe('Traded prices · no history');
   });
 
@@ -305,7 +327,7 @@ describe('/graph item', () => {
       buckets([{ avg: 100 }, { avg: 120 }]).map((row, index) => ({
         ...row,
         at: Date.parse('2025-11-20T00:00:00Z') + index * 7 * 24 * 60 * 60 * 1000,
-      }))
+      })),
     );
     const { interaction, editReply } = fakeHandle('1y');
 
@@ -363,7 +385,10 @@ describe('/graph item controls', () => {
       '30d',
       '1y',
     ]);
-    expect((menu.options as Array<{ value: string; default?: boolean }>).find((option) => option.default)?.value).toBe('24h');
+    expect(
+      (menu.options as Array<{ value: string; default?: boolean }>).find((option) => option.default)
+        ?.value,
+    ).toBe('24h');
     expect(rows[1].toJSON().components[0].custom_id).toBe('graph:share:46:24h');
   });
 
@@ -373,7 +398,10 @@ describe('/graph item controls', () => {
     await handle(interaction);
 
     const menu = editReply.mock.calls[0][0].components?.[0].toJSON().components[0];
-    expect((menu.options as Array<{ value: string; default?: boolean }>).find((option) => option.default)?.value).toBe('1y');
+    expect(
+      (menu.options as Array<{ value: string; default?: boolean }>).find((option) => option.default)
+        ?.value,
+    ).toBe('1y');
   });
 
   it('re-renders the same item at the chosen range in place', async () => {

@@ -89,7 +89,7 @@ export async function handle(interaction: ChatInputCommandInteraction): Promise<
  */
 async function listPayload(
   userId: string,
-  avatarUrl: string | null
+  avatarUrl: string | null,
 ): Promise<{
   embeds: EmbedBuilder[];
   components: ActionRowBuilder<StringSelectMenuBuilder>[];
@@ -102,7 +102,7 @@ async function listPayload(
       .setAuthor(brandAuthor(avatarUrl))
       .setTitle('Your watchlist is empty')
       .setDescription(
-        'Use `/watch` to arm a price alert. It arrives in a DM when the sell price crosses your threshold.'
+        'Use `/watch` to arm a price alert. It arrives in a DM when the sell price crosses your threshold.',
       )
       .setThumbnail(avatarUrl);
 
@@ -153,7 +153,7 @@ async function listPayload(
           value: String(row.id),
           description: `${row.direction} ${formatMoney(row.threshold)}`.slice(0, 100),
         };
-      })
+      }),
     );
 
   return {

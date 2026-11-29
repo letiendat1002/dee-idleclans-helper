@@ -44,7 +44,7 @@ pool.on('error', (err) => {
  */
 export async function query<Row extends QueryResultRow = QueryResultRow>(
   text: string,
-  params?: unknown[]
+  params?: unknown[],
 ): Promise<QueryResult<Row>> {
   const client = await pool.connect();
   try {

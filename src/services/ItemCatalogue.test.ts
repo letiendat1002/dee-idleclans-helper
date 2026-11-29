@@ -1,5 +1,10 @@
 import { describe, it, expect, vi, beforeEach, type Mock } from 'vitest';
-import { parseGameData, extractRecipes, deriveCategory, humanizeItemName } from './ItemCatalogue.js';
+import {
+  parseGameData,
+  extractRecipes,
+  deriveCategory,
+  humanizeItemName,
+} from './ItemCatalogue.js';
 
 /**
  * The live `/Configuration/game-data` payload is a JSON-encoded string whose text
@@ -53,9 +58,12 @@ describe('parseGameData', () => {
   it('also accepts a payload that is already a single-encoded object', () => {
     const gd = parseGameData(
       JSON.stringify({
-        Items: { _id: null, Items: [{ ItemId: 46, Name: 'titanium_bar', BaseValue: 650, AssociatedSkill: 13 }] },
+        Items: {
+          _id: null,
+          Items: [{ ItemId: 46, Name: 'titanium_bar', BaseValue: 650, AssociatedSkill: 13 }],
+        },
         Tasks: {},
-      })
+      }),
     );
 
     expect(gd.Items.Items).toHaveLength(1);
@@ -125,7 +133,6 @@ describe('extractRecipes', () => {
   });
 });
 
-
 vi.mock('../services/IdleClansApi.js', () => ({
   getBuildVersions: vi.fn(),
   getGameData: vi.fn(),
@@ -164,8 +171,26 @@ const logger = createLogger('test');
  * tradeable, item 42 is not.
  */
 const META = [
-  { id: 46, name: 'Titanium bar', nameLocKey: 'titanium_bar', baseValue: 650, tradeable: true, discontinued: false, associatedSkill: 'smithing', equipmentSlot: 'none' },
-  { id: 42, name: 'Titanium ore', nameLocKey: 'titanium_ore', baseValue: 155, tradeable: false, discontinued: false, associatedSkill: 'mining', equipmentSlot: 'none' },
+  {
+    id: 46,
+    name: 'Titanium bar',
+    nameLocKey: 'titanium_bar',
+    baseValue: 650,
+    tradeable: true,
+    discontinued: false,
+    associatedSkill: 'smithing',
+    equipmentSlot: 'none',
+  },
+  {
+    id: 42,
+    name: 'Titanium ore',
+    nameLocKey: 'titanium_ore',
+    baseValue: 155,
+    tradeable: false,
+    discontinued: false,
+    associatedSkill: 'mining',
+    equipmentSlot: 'none',
+  },
 ];
 
 const GAME_DATA = {
@@ -188,7 +213,10 @@ const GAME_DATA = {
             BaseTime: 30000,
             ItemReward: 46,
             ItemAmount: 1,
-            Costs: [{ Item: 42, Amount: 3 }, { Item: 31, Amount: 9 }],
+            Costs: [
+              { Item: 42, Amount: 3 },
+              { Item: 31, Amount: 9 },
+            ],
           },
         ],
       },
@@ -214,9 +242,7 @@ const SQL_ROW = {
  */
 function stubSql(rows: Array<Record<string, unknown>> = []): void {
   vi.mocked(query).mockImplementation(async (sql: string) =>
-    sql.includes('WHERE')
-      ? { rows, rowCount: rows.length }
-      : { rows: [], rowCount: 0 }
+    sql.includes('WHERE') ? { rows, rowCount: rows.length } : { rows: [], rowCount: 0 },
   );
 }
 
@@ -255,7 +281,7 @@ describe('ItemCatalogue.sync', () => {
     vi.mocked(query).mockImplementation(async (sql: string) =>
       sql.includes('catalogue_meta')
         ? { rows: [{ value: '1.6800' }], rowCount: 1 }
-        : { rows: [], rowCount: 0 }
+        : { rows: [], rowCount: 0 },
     );
     ItemCatalogue.lastSyncedAt = null;
 
@@ -269,7 +295,7 @@ describe('ItemCatalogue.sync', () => {
     vi.mocked(query).mockImplementation(async (sql: string) =>
       sql.includes('catalogue_meta')
         ? { rows: [{ value: '1.6800' }], rowCount: 1 }
-        : { rows: [], rowCount: 0 }
+        : { rows: [], rowCount: 0 },
     );
 
     const result = await ItemCatalogue.sync();
@@ -283,7 +309,7 @@ describe('ItemCatalogue.sync', () => {
     vi.mocked(query).mockImplementation(async (sql: string) =>
       sql.includes('catalogue_meta')
         ? { rows: [{ value: '1.6800' }], rowCount: 1 }
-        : { rows: [], rowCount: 0 }
+        : { rows: [], rowCount: 0 },
     );
     vi.mocked(getGameData).mockResolvedValue(JSON.stringify(GAME_DATA));
     vi.mocked(getItemsMetadata).mockResolvedValue(META);
@@ -428,7 +454,17 @@ describe('ItemCatalogue.search', () => {
 
   it('search returns rows from the cache when present', async () => {
     vi.mocked(cacheService.get).mockResolvedValue([
-      { itemId: 46, name: 'Titanium bar', locKey: 'titanium_bar', tradeable: true, baseValue: 650, skillId: 13, category: 'Smithing & Crafting', hasRecipe: true, recipes: [] },
+      {
+        itemId: 46,
+        name: 'Titanium bar',
+        locKey: 'titanium_bar',
+        tradeable: true,
+        baseValue: 650,
+        skillId: 13,
+        category: 'Smithing & Crafting',
+        hasRecipe: true,
+        recipes: [],
+      },
     ]);
 
     const rows = await ItemCatalogue.search('titan', { recipeOnly: true });
@@ -541,7 +577,9 @@ describe('ItemCatalogue.search', () => {
 describe('ItemCatalogue scheduler', () => {
   it('syncs once immediately and again on the interval', async () => {
     vi.useFakeTimers();
-    const sync = vi.spyOn(ItemCatalogue, 'sync').mockResolvedValue({ changed: false, version: 'v', items: 0 });
+    const sync = vi
+      .spyOn(ItemCatalogue, 'sync')
+      .mockResolvedValue({ changed: false, version: 'v', items: 0 });
     try {
       await ItemCatalogue.start(30_000);
       await vi.advanceTimersByTimeAsync(0);
@@ -558,7 +596,9 @@ describe('ItemCatalogue scheduler', () => {
 
   it('stops the loop', async () => {
     vi.useFakeTimers();
-    const sync = vi.spyOn(ItemCatalogue, 'sync').mockResolvedValue({ changed: false, version: 'v', items: 0 });
+    const sync = vi
+      .spyOn(ItemCatalogue, 'sync')
+      .mockResolvedValue({ changed: false, version: 'v', items: 0 });
     try {
       await ItemCatalogue.start(30_000);
       await vi.advanceTimersByTimeAsync(0);
@@ -582,7 +622,7 @@ describe('ItemCatalogue scheduler', () => {
         () =>
           new Promise((resolve) => {
             finish = () => resolve({ changed: false, version: 'v', items: 0 });
-          })
+          }),
       )
       .mockResolvedValue({ changed: false, version: 'v', items: 0 });
     try {
@@ -613,7 +653,7 @@ describe('ItemCatalogue scheduler', () => {
         () =>
           new Promise((_resolve, reject) => {
             fail = reject;
-          })
+          }),
       )
       .mockResolvedValue({ changed: false, version: 'v', items: 0 });
     try {

@@ -22,7 +22,12 @@ describe('formatMoney', () => {
 
 describe('tradeAverageText', () => {
   it('labels each window the game published', () => {
-    const text = tradeAverageText({ avg1d: 3378, avg7d: 3391, avg30d: 3388, tradeVolume1d: 1309792 });
+    const text = tradeAverageText({
+      avg1d: 3378,
+      avg7d: 3391,
+      avg30d: 3388,
+      tradeVolume1d: 1309792,
+    });
     expect(text).toBe('1d **3,378g** · 7d **3,391g** · 30d **3,388g** · 1,309,792 traded (1d)');
   });
 
@@ -36,13 +41,15 @@ describe('tradeAverageText', () => {
   it('drops a window the game reported as zero, because nothing traded there', () => {
     expect(tradeAverageText({ avg1d: 0, avg7d: 0, avg30d: 0, tradeVolume1d: 0 })).toBeNull();
     expect(tradeAverageText({ avg1d: 0, avg7d: 250, avg30d: 0, tradeVolume1d: 12 })).toBe(
-      '7d **250g** · 12 traded (1d)'
+      '7d **250g** · 12 traded (1d)',
     );
   });
 
   it('returns nothing when there is nothing to show', () => {
     expect(tradeAverageText(null)).toBeNull();
-    expect(tradeAverageText({ avg1d: null, avg7d: null, avg30d: null, tradeVolume1d: 5 })).toBeNull();
+    expect(
+      tradeAverageText({ avg1d: null, avg7d: null, avg30d: null, tradeVolume1d: 5 }),
+    ).toBeNull();
   });
 });
 
@@ -79,7 +86,9 @@ describe('theme', () => {
 
 describe('iconToken', () => {
   it('renders the id this application uploaded when the deployment names one', () => {
-    expect(iconToken('digest', '111', { digest: '1575806155525984343' })).toBe('<:digest:1575806155525984343>');
+    expect(iconToken('digest', '111', { digest: '1575806155525984343' })).toBe(
+      '<:digest:1575806155525984343>',
+    );
   });
 
   it('falls back to the production id when the deployment names none', () => {
@@ -106,7 +115,9 @@ describe('appIconIds', () => {
   it('warns once and ignores a broken value, so a typo cannot break a card', () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
     expect(appIconIds('{not json')).toEqual({});
-    expect(warn).toHaveBeenCalledWith('[ICONS] ICONS_JSON is not valid JSON; using the production ids');
+    expect(warn).toHaveBeenCalledWith(
+      '[ICONS] ICONS_JSON is not valid JSON; using the production ids',
+    );
     warn.mockRestore();
   });
 });

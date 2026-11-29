@@ -40,7 +40,7 @@ export class DeeError extends Error {
     message: string,
     public tier: 'E1' | 'E2' | 'E3',
     public code: string,
-    public ephemeral = true
+    public ephemeral = true,
   ) {
     super(message);
     this.name = 'DeeError';
@@ -50,20 +50,20 @@ export class DeeError extends Error {
 // Common error codes
 export const ErrCodes = {
   // E1 — User errors
-  USER_NOT_FOUND:   'E1_001',
-  INVALID_INPUT:    'E1_002',
-  PERMISSION_DENIED:'E1_003',
-  RATE_LIMIT:       'E1_004',
+  USER_NOT_FOUND: 'E1_001',
+  INVALID_INPUT: 'E1_002',
+  PERMISSION_DENIED: 'E1_003',
+  RATE_LIMIT: 'E1_004',
 
   // E2 — System errors
-  DB_CONNECTION_FAILED:   'E2_001',
-  REDIS_CONNECTION_FAILED:'E2_002',
-  CACHE_WRITE_FAILED:     'E2_003',
-  API_REQUEST_FAILED:     'E2_004',
+  DB_CONNECTION_FAILED: 'E2_001',
+  REDIS_CONNECTION_FAILED: 'E2_002',
+  CACHE_WRITE_FAILED: 'E2_003',
+  API_REQUEST_FAILED: 'E2_004',
 
   // E3 — Fatal errors
-  UNHANDLED_EXCEPTION:    'E3_001',
-  CONFIG_MISSING:         'E3_002',
+  UNHANDLED_EXCEPTION: 'E3_001',
+  CONFIG_MISSING: 'E3_002',
 } as const;
 
 // Helper constructors

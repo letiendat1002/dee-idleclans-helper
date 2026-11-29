@@ -69,7 +69,15 @@ describe('SnapshotStore.dailyHistory', () => {
     // 31 of the quoted items had a buy order and no sell order on 2026-11-16.
     // Number(null) is 0, which would draw a sell price of zero.
     stubPool([
-      { day: '2026-11-16', open: null, close: null, low: null, high: null, bid_close: '31', samples: 0 },
+      {
+        day: '2026-11-16',
+        open: null,
+        close: null,
+        low: null,
+        high: null,
+        bid_close: '31',
+        samples: 0,
+      },
     ]);
 
     const history = await SnapshotStore.dailyHistory(46, 7);

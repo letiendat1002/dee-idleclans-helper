@@ -38,7 +38,9 @@ function quotedOffenders(pattern: RegExp, exempt: string[] = []): string[] {
     return readFileSync(path, 'utf8')
       .split('\n')
       .flatMap((line, index) =>
-        [...line.matchAll(QUOTED)].some((span) => pattern.test(span[2])) ? [`${path}:${index + 1}`] : []
+        [...line.matchAll(QUOTED)].some((span) => pattern.test(span[2]))
+          ? [`${path}:${index + 1}`]
+          : [],
       );
   });
 }
@@ -53,8 +55,10 @@ describe('Copy conventions', () => {
       readFileSync(path, 'utf8')
         .split('\n')
         .flatMap((line, index) =>
-          line.includes('setAuthor(') && !line.includes('brandAuthor') ? [`${path}:${index + 1}`] : []
-        )
+          line.includes('setAuthor(') && !line.includes('brandAuthor')
+            ? [`${path}:${index + 1}`]
+            : [],
+        ),
     );
 
     expect(ownAuthor).toEqual([]);
@@ -83,13 +87,15 @@ describe('UI conventions', () => {
   it('ships no icon token that no surface draws', () => {
     const theme = readFileSync('src/ui/theme.ts', 'utf8');
     const start = theme.indexOf('export const ICONS');
-    const tokens = [...theme.slice(start, theme.indexOf('as const', start)).matchAll(/^ {2}([a-z]+):/gm)].map(
-      ([, token]) => token
-    );
+    const tokens = [
+      ...theme.slice(start, theme.indexOf('as const', start)).matchAll(/^ {2}([a-z]+):/gm),
+    ].map(([, token]) => token);
     const drawn = new Set(
       sources()
         .filter((path) => path !== 'src/ui/theme.ts')
-        .flatMap((path) => [...readFileSync(path, 'utf8').matchAll(/ICONS\.([a-z]+)/g)].map(([, token]) => token))
+        .flatMap((path) =>
+          [...readFileSync(path, 'utf8').matchAll(/ICONS\.([a-z]+)/g)].map(([, token]) => token),
+        ),
     );
 
     expect(tokens.filter((token) => !drawn.has(token))).toEqual([]);

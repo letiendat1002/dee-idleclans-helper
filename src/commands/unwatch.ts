@@ -25,7 +25,7 @@ export const builder = new SlashCommandBuilder()
   .setName('unwatch')
   .setDescription('Remove a price alert of an item')
   .addStringOption((opt) =>
-    opt.setName('item').setDescription('Item name').setAutocomplete(true).setRequired(true)
+    opt.setName('item').setDescription('Item name').setAutocomplete(true).setRequired(true),
   );
 
 export async function handle(interaction: ChatInputCommandInteraction): Promise<void> {
@@ -74,7 +74,7 @@ export async function handle(interaction: ChatInputCommandInteraction): Promise<
       .setDescription(
         removed === 1
           ? 'No DM will fire for this item.'
-          : `${removed} alerts removed; no DM will fire for this item.`
+          : `${removed} alerts removed; no DM will fire for this item.`,
       );
 
     await interaction.editReply({ embeds: [done] });

@@ -36,7 +36,7 @@ export const builder = new SlashCommandBuilder()
   .setName('watch')
   .setDescription('Get a DM when the price of an item crosses your threshold')
   .addStringOption((opt) =>
-    opt.setName('item').setDescription('Item name').setAutocomplete(true).setRequired(true)
+    opt.setName('item').setDescription('Item name').setAutocomplete(true).setRequired(true),
   )
   .addStringOption((opt) =>
     opt
@@ -45,8 +45,8 @@ export const builder = new SlashCommandBuilder()
       .setRequired(true)
       .addChoices(
         { name: 'falls below the threshold', value: 'below' },
-        { name: 'rises above the threshold', value: 'above' }
-      )
+        { name: 'rises above the threshold', value: 'above' },
+      ),
   );
 
 /** The directions an alert may take. */
@@ -69,7 +69,7 @@ export function buildModal(
   itemId: number,
   itemName: string,
   currentAsk: number | null,
-  direction?: AlertDirection
+  direction?: AlertDirection,
 ): ModalBuilder {
   const prefill = currentAsk === null || currentAsk <= 0 ? '' : String(Math.round(currentAsk));
   const mode = direction === undefined ? '' : `:${direction}`;
@@ -85,8 +85,8 @@ export function buildModal(
           .setLabel('Direction: below or above')
           .setStyle(TextInputStyle.Short)
           .setPlaceholder('below')
-          .setRequired(true)
-      )
+          .setRequired(true),
+      ),
     );
   }
 
@@ -94,12 +94,16 @@ export function buildModal(
     new ActionRowBuilder<TextInputBuilder>().addComponents(
       new TextInputBuilder()
         .setCustomId('threshold')
-        .setLabel(direction === 'above' ? 'Alert when the sell price rises above' : 'Alert when the sell price falls below')
+        .setLabel(
+          direction === 'above'
+            ? 'Alert when the sell price rises above'
+            : 'Alert when the sell price falls below',
+        )
         .setStyle(TextInputStyle.Short)
         .setPlaceholder('3200')
         .setRequired(true)
-        .setValue(prefill)
-    )
+        .setValue(prefill),
+    ),
   );
 }
 
@@ -124,7 +128,10 @@ export async function handle(interaction: ChatInputCommandInteraction): Promise<
     const item = Number.isInteger(itemId) ? await ItemCatalogue.getById(itemId) : null;
 
     if (!item) {
-      await safeReply(interaction, { content: 'I do not know this item. Pick one from the list.', flags: 64 });
+      await safeReply(interaction, {
+        content: 'I do not know this item. Pick one from the list.',
+        flags: 64,
+      });
       return;
     }
 
@@ -170,7 +177,8 @@ export async function handleWatchModal(interaction: ModalSubmitInteraction): Pro
     const threshold = Number(thresholdRaw);
     if (!/^\d+$/.test(thresholdRaw) || !Number.isSafeInteger(threshold) || threshold <= 0) {
       await safeReply(interaction, {
-        content: 'The threshold must be a positive whole number of gold. Run `/watch` again to retry.',
+        content:
+          'The threshold must be a positive whole number of gold. Run `/watch` again to retry.',
         flags: 64,
       });
       return;
@@ -187,7 +195,7 @@ export async function handleWatchModal(interaction: ModalSubmitInteraction): Pro
       interaction.guildId,
       itemId,
       direction,
-      threshold
+      threshold,
     );
 
     // one item, not every item: the modal submit must answer inside 3 s and the
@@ -209,14 +217,17 @@ export async function handleWatchModal(interaction: ModalSubmitInteraction): Pro
       .setColor(COLORS.success)
       .setAuthor(brandAuthor(avatarUrl))
       .setTitle(`Alert armed — ${item.name}`)
-      .setDescription(`A DM when the sell price ${motion} **${formatMoney(threshold)}**.${crossedLine}`)
+      .setDescription(
+        `A DM when the sell price ${motion} **${formatMoney(threshold)}**.${crossedLine}`,
+      )
       .addFields(
         { name: 'Sell price now', value: askText, inline: true },
         {
           name: 'What happens next',
-          value: 'It fires once, then re-arms when the price comes back. DMs from this server must be on.',
+          value:
+            'It fires once, then re-arms when the price comes back. DMs from this server must be on.',
           inline: true,
-        }
+        },
       )
       .setFooter({ text: priceFooter(snapshotAt) });
 
