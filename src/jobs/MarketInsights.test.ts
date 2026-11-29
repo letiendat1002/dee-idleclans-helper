@@ -6,22 +6,26 @@ const {
   produceMock,
   expireMock,
   undeliveredMock,
+  deliveryStateMock,
+  hasFeatureDayMock,
   listSubscriptionsMock,
   markSentMock,
   markDeliveredMock,
   removeChannelMock,
-  latestSnapshotAtMock,
+  buildAllMock,
   canPostMock,
 } = vi.hoisted(() => ({
   runMock: vi.fn(),
   produceMock: vi.fn(),
   expireMock: vi.fn(),
   undeliveredMock: vi.fn(),
+  deliveryStateMock: vi.fn(),
+  hasFeatureDayMock: vi.fn(),
   listSubscriptionsMock: vi.fn(),
   markSentMock: vi.fn(),
   markDeliveredMock: vi.fn(),
   removeChannelMock: vi.fn(),
-  latestSnapshotAtMock: vi.fn(),
+  buildAllMock: vi.fn(),
   canPostMock: vi.fn(),
 }));
 
@@ -31,6 +35,8 @@ vi.mock('../services/InsightStore.js', () => ({
     produce: produceMock,
     expire: expireMock,
     undeliveredFor: undeliveredMock,
+    deliveryState: deliveryStateMock,
+    hasFeatureDay: hasFeatureDayMock,
     markDelivered: markDeliveredMock,
   },
 }));
@@ -41,214 +47,242 @@ vi.mock('../services/InsightSettings.js', () => ({
     removeChannel: removeChannelMock,
   },
 }));
-vi.mock('../services/SnapshotStore.js', () => ({
-  SnapshotStore: { latestSnapshotAt: latestSnapshotAtMock },
-}));
+vi.mock('./FeatureBuild.js', () => ({ buildAll: buildAllMock }));
 vi.mock('../ui/channel.js', () => ({ canPost: canPostMock }));
 
-import { buildEmbed, MarketInsights, stanza } from './MarketInsights.js';
-import type { Insight } from '../services/InsightStore.js';
+import { MarketInsights } from './MarketInsights.js';
+import type { QueuedInsight } from '../services/InsightStore.js';
 
-/** A queued finding with the fixture's neutral values. */
-function insight(overrides: Partial<Insight> = {}): Insight {
+const NOW = new Date('2026-11-27T07:42:00Z');
+
+/** The newest day whose numbers are all in: today is still running. */
+const AS_OF = new Date('2026-11-26T00:00:00.000Z');
+
+const SUBSCRIPTION = {
+  guildId: '10',
+  channelId: '20',
+  createdBy: '30',
+  intervalMin: 60,
+  maxCardsPerDay: 2,
+  createdAt: new Date('2026-11-01T00:00:00.000Z'),
+  lastSentAt: null,
+};
+
+/** A queued claim, with the numbers its card prints. */
+function queued(id: string, itemId: number, score = 0.5): QueuedInsight {
   return {
-    id: '1',
-    itemId: 1,
-    pattern: 'dry_sell_side',
-    state: 'off_board',
-    score: 0.5,
-    firedAt: new Date('2026-11-27T04:05:00Z'),
-    windowEnd: new Date('2026-11-27T04:05:00Z'),
-    body: { name: 'Elite hammer', ask: 500_000 },
-    ...overrides,
+    id,
+    itemId,
+    pattern: 'history_position',
+    significance: 0.8,
+    claim: { kind: 'range_low', value: 48, windowBuckets: 30, windowDays: 29 },
+    foundAt: AS_OF,
+    score,
+    subject: {
+      name: `Item ${itemId}`,
+      period: '30d',
+      buckets: 30,
+      windowDays: 29,
+      price: 48,
+      ret: -0.1,
+      multiple: null,
+      unitsPerHour: 130,
+      rangePos: 0.02,
+      pctRank: 0.5,
+    },
   };
 }
 
-describe('stanza', () => {
-  it('leads with how long the sell side has been empty, then the last sell order', () => {
-    const text = stanza(
-      insight({
-        body: {
-          name: 'Elite hammer',
-          ask: 500_000,
-          hours: 38,
-          lastOfferAt: '2026-11-24T13:31:00Z',
-          lastOfferVolume: 64,
-        },
-      }),
-    );
+/** A client whose one guild has one text channel the bot may post in. */
+function clientWith(
+  send: ReturnType<typeof vi.fn>,
+  channels = new Map<string, unknown>(),
+  me: unknown = { id: 'bot' },
+): Client {
+  const guild = {
+    channels: { cache: channels },
+    members: { me },
+  };
+  return {
+    user: { displayAvatarURL: () => 'https://cdn.example/a.png' },
+    guilds: { cache: new Map([[SUBSCRIPTION.guildId, guild]]) },
+  } as unknown as Client;
+}
 
-    expect(text).toContain('No sell orders for 38 hours');
-    expect(text).toContain('Elite hammer');
-    expect(text).toContain('last sell order 500,000g');
-    expect(text).toContain('64 units');
-    expect(text).toContain('24 Nov, 13:31 UTC');
-    expect(text).not.toContain('Off the board');
-  });
+/** The card the job posts, as the payload the channel received. */
+function sentPayload(
+  send: ReturnType<typeof vi.fn>,
+  index = 0,
+): {
+  flags: number;
+  embeds: Array<{ toJSON(): { title?: string; description?: string } }>;
+} {
+  return send.mock.calls[index][0] as {
+    flags: number;
+    embeds: Array<{ toJSON(): { title?: string; description?: string } }>;
+  };
+}
 
-  it('says days once the spell passes two of them', () => {
-    const text = stanza(
-      insight({
-        body: { name: 'Elite hammer', ask: 1_000, hours: 92, lastOfferAt: '2026-11-23T13:00:00Z' },
-      }),
-    );
-
-    expect(text).toContain('No sell orders for 3 days');
-  });
-
-  it('drops the duration rather than print a wrong one', () => {
-    expect(stanza(insight({ body: { name: 'Elite hammer', ask: null } }))).toContain(
-      '**No sell orders** · Elite hammer',
-    );
-  });
-});
-
-describe('buildEmbed', () => {
-  const snapshotAt = new Date('2026-11-27T04:05:00Z');
-
-  it('titles the day, keeps the brand in the author line and discloses the method', () => {
-    const embed = buildEmbed([insight()], 240, snapshotAt, 'https://cdn.example/a.png').toJSON();
-
-    expect(embed.title).toContain('Market Insight');
-    expect(embed.title).toContain('27 Nov');
-    expect(embed.author?.name).toBe('Dee IdleClans Helper');
-    expect(embed.description).toContain('Nothing on sale for a day or more');
-    expect(embed.description).toContain('items that actually trade');
-    expect(embed.footer?.text).toContain('at most every 4 hours');
-    expect(embed.footer?.text).toContain('snapshot 04:05 UTC');
-    expect(embed.footer?.text).toContain('hourly book');
-    expect(embed.thumbnail).toBeUndefined();
-    expect(embed.fields).toBeUndefined();
-  });
-
-  it('joins the findings with a blank line, in the order it was given', () => {
-    const rows = [
-      insight({
-        id: '1',
-        body: { name: 'First', ask: 1_000, hours: 25, lastOfferAt: '2026-11-26T15:00:00Z' },
-      }),
-      insight({
-        id: '2',
-        body: { name: 'Second', ask: 2_000, hours: 30, lastOfferAt: '2026-11-25T00:00:00Z' },
-      }),
-    ];
-    const description = buildEmbed(rows, 60, snapshotAt, null).toJSON().description ?? '';
-
-    expect(description.indexOf('First')).toBeLessThan(description.indexOf('Second'));
-    expect(description).toContain('\n\n');
-  });
-
-  it('keeps the cadence in the footer, scaled to the interval', () => {
-    const footer = buildEmbed([insight()], 1440, snapshotAt, null).toJSON().footer?.text ?? '';
-
-    expect(footer).toContain('at most every 24 hours');
-  });
+beforeEach(() => {
+  vi.clearAllMocks();
+  canPostMock.mockReturnValue(true);
+  runMock.mockResolvedValue({ done: true, hours: 48 });
+  produceMock.mockResolvedValue({ scanned: true, queued: 0 });
+  expireMock.mockResolvedValue(0);
+  hasFeatureDayMock.mockResolvedValue(true);
+  undeliveredMock.mockResolvedValue([]);
+  deliveryStateMock.mockResolvedValue({ lastSentByItem: new Map(), postedToday: 0 });
+  listSubscriptionsMock.mockResolvedValue([]);
+  markSentMock.mockResolvedValue(undefined);
+  markDeliveredMock.mockResolvedValue(undefined);
+  removeChannelMock.mockResolvedValue(1);
+  buildAllMock.mockResolvedValue({ rows: 4, skipped: 0 });
 });
 
 describe('MarketInsights.tick', () => {
-  const NOW = new Date('2026-11-27T07:42:00Z');
-
-  const SUBSCRIPTION = {
-    guildId: '10',
-    channelId: '20',
-    createdBy: '30',
-    intervalMin: 240,
-    createdAt: null,
-    lastSentAt: null,
-  };
-
-  /** A client whose one guild has one text channel the bot may post in. */
-  function clientWith(
-    send: ReturnType<typeof vi.fn>,
-    channels = new Map<string, unknown>(),
-  ): Client {
-    const guild = {
-      channels: { cache: channels },
-      members: { me: { id: 'bot' } },
-    };
-    return {
-      user: { displayAvatarURL: () => 'https://cdn.example/a.png' },
-      guilds: { cache: new Map([[SUBSCRIPTION.guildId, guild]]) },
-    } as unknown as Client;
-  }
-
-  beforeEach(() => {
-    vi.clearAllMocks();
-    canPostMock.mockReturnValue(true);
-    runMock.mockResolvedValue({ done: true, hours: 48 });
-    produceMock.mockResolvedValue({ scanned: true, queued: 0 });
-    expireMock.mockResolvedValue(0);
-    undeliveredMock.mockResolvedValue([]);
-    listSubscriptionsMock.mockResolvedValue([]);
-    markSentMock.mockResolvedValue(undefined);
-    markDeliveredMock.mockResolvedValue(undefined);
-    removeChannelMock.mockResolvedValue(1);
-    latestSnapshotAtMock.mockResolvedValue(new Date(NOW.getTime() - 60_000));
-  });
-
-  it('runs the three phases in order and posts nothing without a subscription', async () => {
-    const send = vi.fn().mockResolvedValue(undefined);
-    await MarketInsights.tick(clientWith(send), NOW);
-
-    expect(runMock).toHaveBeenCalledWith(NOW);
-    expect(produceMock).toHaveBeenCalledWith(NOW);
-    expect(expireMock).toHaveBeenCalled();
-    expect(latestSnapshotAtMock).not.toHaveBeenCalled();
-    expect(send).not.toHaveBeenCalled();
-  });
-
-  it('posts the claimed findings without a notification and stamps the channel', async () => {
+  it('posts at most the cards of the day and records every one of them', async () => {
     const send = vi.fn().mockResolvedValue(undefined);
     listSubscriptionsMock.mockResolvedValue([SUBSCRIPTION]);
-    undeliveredMock.mockResolvedValue([insight()]);
+    undeliveredMock.mockResolvedValue([
+      queued('1', 1, 0.9),
+      queued('2', 2, 0.8),
+      queued('3', 3, 0.7),
+      queued('4', 4, 0.6),
+      queued('5', 5, 0.5),
+    ]);
 
     await MarketInsights.tick(clientWith(send, new Map([['20', { send }]])), NOW);
 
-    expect(undeliveredMock).toHaveBeenCalledWith('20', 3);
-    expect(send).toHaveBeenCalledTimes(1);
-
-    const payload = send.mock.calls[0][0] as {
-      flags: number;
-      embeds: Array<{ toJSON(): { title?: string } }>;
-    };
-    expect(payload.flags).toBe(4096);
-    expect(payload.embeds[0].toJSON().title).toContain('Market Insight');
+    expect(send).toHaveBeenCalledTimes(2);
+    expect(markDeliveredMock).toHaveBeenCalledTimes(2);
     expect(markDeliveredMock).toHaveBeenCalledWith('20', ['1']);
-    expect(send.mock.invocationCallOrder[0]).toBeLessThan(
-      markDeliveredMock.mock.invocationCallOrder[0],
-    );
+    expect(markDeliveredMock).toHaveBeenCalledWith('20', ['2']);
+    expect(markSentMock).toHaveBeenCalledTimes(1);
     expect(markSentMock).toHaveBeenCalledWith('10', '20');
   });
 
-  it('leaves the findings unrecorded when the post is refused, so the next tick retries', async () => {
-    const send = vi.fn().mockRejectedValue(new Error('Missing Permissions'));
+  it('posts the card without a notification and names the day it claims about', async () => {
+    const send = vi.fn().mockResolvedValue(undefined);
     listSubscriptionsMock.mockResolvedValue([SUBSCRIPTION]);
-    undeliveredMock.mockResolvedValue([insight()]);
+    undeliveredMock.mockResolvedValue([queued('1', 1)]);
 
     await MarketInsights.tick(clientWith(send, new Map([['20', { send }]])), NOW);
 
+    const payload = sentPayload(send);
+    expect(payload.flags).toBe(4096);
+    expect(payload.embeds[0].toJSON().title).toContain('Market Insights');
+    expect(payload.embeds[0].toJSON().title).toContain('26 Nov');
+    expect(payload.embeds[0].toJSON().description).toContain('Lowest in 29 days · Item 1');
+  });
+
+  it('posts nothing on a second tick of the same day', async () => {
+    const send = vi.fn().mockResolvedValue(undefined);
+    listSubscriptionsMock.mockResolvedValue([SUBSCRIPTION]);
+    undeliveredMock.mockResolvedValue([queued('1', 1), queued('2', 2), queued('3', 3)]);
+    deliveryStateMock.mockResolvedValue({ lastSentByItem: new Map(), postedToday: 2 });
+
+    await MarketInsights.tick(clientWith(send, new Map([['20', { send }]])), NOW);
+
+    expect(send).not.toHaveBeenCalled();
     expect(markDeliveredMock).not.toHaveBeenCalled();
     expect(markSentMock).not.toHaveBeenCalled();
   });
 
-  it('refuses to post when the snapshot is stale', async () => {
+  it('leaves an item alone while it is still fresh', async () => {
     const send = vi.fn().mockResolvedValue(undefined);
     listSubscriptionsMock.mockResolvedValue([SUBSCRIPTION]);
-    latestSnapshotAtMock.mockResolvedValue(new Date(NOW.getTime() - 11 * 60_000));
+    undeliveredMock.mockResolvedValue([queued('1', 1, 0.9), queued('2', 2, 0.5)]);
+    deliveryStateMock.mockResolvedValue({
+      lastSentByItem: new Map([[1, new Date(NOW.getTime() - 3_600_000)]]),
+      postedToday: 0,
+    });
 
     await MarketInsights.tick(clientWith(send, new Map([['20', { send }]])), NOW);
 
-    expect(undeliveredMock).not.toHaveBeenCalled();
+    expect(send).toHaveBeenCalledTimes(1);
+    expect(markDeliveredMock).toHaveBeenCalledWith('20', ['2']);
+  });
+
+  it('keeps the channel and delivers nothing when the post is refused', async () => {
+    const send = vi.fn().mockRejectedValue(new Error('Missing Permissions'));
+    listSubscriptionsMock.mockResolvedValue([SUBSCRIPTION]);
+    undeliveredMock.mockResolvedValue([queued('1', 1)]);
+
+    await expect(
+      MarketInsights.tick(clientWith(send, new Map([['20', { send }]])), NOW),
+    ).resolves.toBeUndefined();
+
+    expect(markDeliveredMock).not.toHaveBeenCalled();
+    expect(markSentMock).not.toHaveBeenCalled();
+    expect(removeChannelMock).not.toHaveBeenCalled();
+  });
+
+  it('keeps the row of a channel the bot may no longer post in', async () => {
+    canPostMock.mockReturnValue(false);
+    const send = vi.fn().mockResolvedValue(undefined);
+    listSubscriptionsMock.mockResolvedValue([SUBSCRIPTION]);
+
+    await MarketInsights.tick(clientWith(send, new Map([['20', { send }]])), NOW);
+
+    expect(removeChannelMock).not.toHaveBeenCalled();
+    expect(send).not.toHaveBeenCalled();
+    expect(markDeliveredMock).not.toHaveBeenCalled();
+  });
+
+  it('drops the row of a channel that is gone', async () => {
+    const send = vi.fn().mockResolvedValue(undefined);
+    listSubscriptionsMock.mockResolvedValue([SUBSCRIPTION]);
+
+    await MarketInsights.tick(clientWith(send), NOW);
+
+    expect(removeChannelMock).toHaveBeenCalledWith('10', '20');
     expect(send).not.toHaveBeenCalled();
   });
 
-  it('refuses to post when no snapshot exists', async () => {
+  it('keeps the row when the member cache is not filled yet', async () => {
+    const send = vi.fn().mockResolvedValue(undefined);
     listSubscriptionsMock.mockResolvedValue([SUBSCRIPTION]);
-    latestSnapshotAtMock.mockResolvedValue(null);
 
-    await MarketInsights.tick(clientWith(vi.fn(), new Map([['20', { send: vi.fn() }]])), NOW);
+    await MarketInsights.tick(clientWith(send, new Map([['20', { send }]]), null), NOW);
 
-    expect(undeliveredMock).not.toHaveBeenCalled();
+    expect(removeChannelMock).not.toHaveBeenCalled();
+    expect(send).not.toHaveBeenCalled();
+  });
+
+  it('does nothing at all without a subscribed channel', async () => {
+    const send = vi.fn().mockResolvedValue(undefined);
+
+    await expect(MarketInsights.tick(clientWith(send), NOW)).resolves.toBeUndefined();
+
+    expect(buildAllMock).not.toHaveBeenCalled();
+    expect(send).not.toHaveBeenCalled();
+    expect(produceMock).not.toHaveBeenCalled();
+  });
+
+  it('builds the features of the last completed day when they are missing', async () => {
+    const send = vi.fn().mockResolvedValue(undefined);
+    hasFeatureDayMock.mockResolvedValue(false);
+    listSubscriptionsMock.mockResolvedValue([SUBSCRIPTION]);
+    undeliveredMock.mockResolvedValue([queued('1', 1)]);
+
+    await MarketInsights.tick(clientWith(send, new Map([['20', { send }]])), NOW);
+
+    expect(buildAllMock).toHaveBeenCalledWith(AS_OF);
+    expect(send).toHaveBeenCalledTimes(1);
+  });
+
+  it('posts nothing when the features of the day cannot be built', async () => {
+    const send = vi.fn().mockResolvedValue(undefined);
+    hasFeatureDayMock.mockResolvedValue(false);
+    buildAllMock.mockRejectedValue(new Error('db down'));
+    listSubscriptionsMock.mockResolvedValue([SUBSCRIPTION]);
+
+    await expect(
+      MarketInsights.tick(clientWith(send, new Map([['20', { send }]])), NOW),
+    ).resolves.toBeUndefined();
+
+    expect(send).not.toHaveBeenCalled();
+    expect(produceMock).not.toHaveBeenCalled();
   });
 
   it('waits for the rate cap', async () => {
@@ -256,41 +290,11 @@ describe('MarketInsights.tick', () => {
     listSubscriptionsMock.mockResolvedValue([
       { ...SUBSCRIPTION, lastSentAt: new Date(NOW.getTime() - 60_000) },
     ]);
+    undeliveredMock.mockResolvedValue([queued('1', 1)]);
 
     await MarketInsights.tick(clientWith(send, new Map([['20', { send }]])), NOW);
 
-    expect(undeliveredMock).not.toHaveBeenCalled();
-  });
-
-  it('drops a subscription whose channel is gone', async () => {
-    listSubscriptionsMock.mockResolvedValue([SUBSCRIPTION]);
-
-    await MarketInsights.tick(clientWith(vi.fn()), NOW);
-
-    expect(removeChannelMock).toHaveBeenCalledWith('10', '20');
-    expect(undeliveredMock).not.toHaveBeenCalled();
-  });
-
-  it('drops a subscription whose channel it may no longer post in', async () => {
-    canPostMock.mockReturnValue(false);
-    listSubscriptionsMock.mockResolvedValue([SUBSCRIPTION]);
-
-    await MarketInsights.tick(clientWith(vi.fn(), new Map([['20', { send: vi.fn() }]])), NOW);
-
-    expect(removeChannelMock).toHaveBeenCalledWith('10', '20');
-  });
-
-  it('keeps the subscription when the post fails and does not stamp it', async () => {
-    const send = vi.fn().mockRejectedValue(new Error('missing access'));
-    listSubscriptionsMock.mockResolvedValue([SUBSCRIPTION]);
-    undeliveredMock.mockResolvedValue([insight()]);
-
-    await expect(
-      MarketInsights.tick(clientWith(send, new Map([['20', { send }]])), NOW),
-    ).resolves.toBeUndefined();
-
-    expect(markSentMock).not.toHaveBeenCalled();
-    expect(removeChannelMock).not.toHaveBeenCalled();
+    expect(send).not.toHaveBeenCalled();
   });
 
   it('swallows a failing phase so the scheduler survives', async () => {
@@ -300,19 +304,14 @@ describe('MarketInsights.tick', () => {
   });
 
   it('starts one immediate pass and stops cleanly', async () => {
-    await MarketInsights.start(clientWith(vi.fn()), 3_600_000);
-    await vi.waitFor(() => expect(runMock).toHaveBeenCalled(), { timeout: 1_000 });
+    const send = vi.fn().mockResolvedValue(undefined);
+    listSubscriptionsMock.mockResolvedValue([SUBSCRIPTION]);
+    undeliveredMock.mockResolvedValue([queued('1', 1)]);
+
+    await MarketInsights.start(clientWith(send, new Map([['20', { send }]])), 3_600_000);
+    await vi.waitFor(() => expect(send).toHaveBeenCalled(), { timeout: 1_000 });
     await MarketInsights.stop();
 
-    expect(runMock).toHaveBeenCalledTimes(1);
-  });
-});
-
-describe('stanza with a half-empty body', () => {
-  it('keeps the headline and drops a meta line it cannot fill', () => {
-    const text = stanza(insight({ body: { name: 'Elite hammer', ask: null, hours: 38 } }));
-
-    expect(text).toContain('No sell orders for 38 hours');
-    expect(text).not.toContain('-#');
+    expect(send).toHaveBeenCalledTimes(1);
   });
 });

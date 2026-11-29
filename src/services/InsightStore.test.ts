@@ -7,57 +7,109 @@ vi.mock('../db/pool.js', () => ({ query: queryMock, pool: { connect: vi.fn() } }
 import { InsightStore } from './InsightStore.js';
 
 const NOW = new Date('2026-11-27T07:42:00Z');
-const NEWEST = new Date('2026-11-27T06:00:00Z');
-const HOUR_MS = 3_600_000;
 
-/** The private guard that keeps a 5-minute tick from rescanning one hour. */
+/** The newest day whose numbers are all in: today is still running. */
+const AS_OF = '2026-11-26';
+
+/** The moment the channel of the fixtures was subscribed. */
+const CHANNEL_CREATED_AT = new Date('2026-11-26T12:00:00Z');
+
+/** The private guard that keeps a five-minute tick from queueing one day twice. */
 function resetScanGuard(): void {
-  (InsightStore as unknown as { scannedHour: string | null }).scannedHour = null;
+  (InsightStore as unknown as { scannedDay: string | null }).scannedDay = null;
 }
 
-/** A `book_hourly` row as Postgres returns it: numbers as strings. */
-function hour(
+/**
+ * A row of `item_features` as Postgres returns it: numeric columns as strings.
+ *
+ * The fixture carries one claim -- the price sits at the bottom of its own
+ * range -- so a test can count the claims it queues.
+ */
+function featureRow(
   itemId: number,
-  value: number,
   overrides: Record<string, unknown> = {},
 ): Record<string, unknown> {
   return {
     item_id: String(itemId),
-    hour: new Date(value),
-    ask: '500',
-    ask_low: '500',
-    ask_high: '500',
-    bid: '450',
-    ask_volume: '1000',
-    bid_volume: '500',
-    samples: 30,
+    period: '30d',
+    as_of: AS_OF,
+    buckets: '30',
+    price: '48',
+    pct_rank: '0.50',
+    range_pos: '0.02',
+    robust_z: '-3.20',
+    ret: '-0.10',
+    beta: '1.10',
+    residual: '-0.05',
+    fluctuation: '0.02',
+    multiple: '1.00',
+    units_per_hour: '130',
+    volume_ratio: '1.20',
+    scale: '10',
+    span_days: '29',
+    trust: '0.90',
+    events: JSON.stringify({
+      low: { value: 40, at: '2026-11-20T00:00:00.000Z' },
+      high: { value: 90, at: '2026-11-05T00:00:00.000Z' },
+      streak: 1,
+    }),
+    name: `Item ${itemId}`,
     ...overrides,
   };
 }
 
-/** `count` hourly rows ending at NEWEST, shaped by `askVolume(hoursFromEnd)`. */
-function span(
+/**
+ * A queued claim as Postgres returns it.
+ *
+ * The body carries the numbers the renderer prints and the claim itself, so a
+ * card can be rebuilt from the row it came from.
+ */
+function queuedRow(
+  id: string,
   itemId: number,
-  count: number,
-  askVolume: (hoursFromEnd: number) => string,
-  ask = '500',
-): Array<Record<string, unknown>> {
-  return Array.from({ length: count }, (_, index) => {
-    const hoursFromEnd = count - 1 - index;
-    return hour(itemId, NEWEST.getTime() - hoursFromEnd * HOUR_MS, {
-      ask,
-      ask_volume: askVolume(hoursFromEnd),
-    });
-  });
+  firedAt: string,
+  overrides: Record<string, unknown> = {},
+): Record<string, unknown> {
+  return {
+    id,
+    item_id: String(itemId),
+    pattern: 'history_position',
+    score: '0.50',
+    body: JSON.stringify({
+      subject: {
+        name: `Item ${itemId}`,
+        period: '30d',
+        buckets: 30,
+        windowDays: 29,
+        price: 48,
+        ret: -0.1,
+        multiple: null,
+        unitsPerHour: 130,
+        rangePos: 0.02,
+        pctRank: 0.5,
+      },
+      claim: { kind: 'range_low', value: 48, windowBuckets: 30, windowDays: 29 },
+      significance: 0.8,
+    }),
+    fired_at: firedAt,
+    ...overrides,
+  };
 }
 
-/** 24 hourly rows ending at NEWEST: one day. */
-function day(
-  itemId: number,
-  askVolume: (hoursFromEnd: number) => string,
-  ask = '500',
-): Array<Record<string, unknown>> {
-  return span(itemId, 24, askVolume, ask);
+/** The claims of the fixtures: three fired before the channel existed, two after. */
+const QUEUED = [
+  queuedRow('1', 11, '2026-11-26T09:00:00.000Z'),
+  queuedRow('2', 12, '2026-11-26T10:00:00.000Z'),
+  queuedRow('3', 13, '2026-11-26T11:00:00.000Z'),
+  queuedRow('4', 14, '2026-11-26T18:00:00.000Z'),
+  queuedRow('5', 15, '2026-11-26T19:00:00.000Z'),
+];
+
+/** The claims the channel of the fixtures may still receive. */
+function receivable(): Array<Record<string, unknown>> {
+  return QUEUED.filter(
+    (row) => new Date(row.fired_at as string).getTime() >= CHANNEL_CREATED_AT.getTime(),
+  );
 }
 
 /**
@@ -68,46 +120,43 @@ function day(
  */
 function route(
   options: {
-    newest?: Date | null;
-    rows?: Array<Record<string, unknown>>;
-    names?: Array<{ item_id: number; name: string }>;
+    features?: Array<Record<string, unknown>>;
     inserted?: number;
-    queued?: Array<Record<string, unknown>>;
-    claimed?: number;
+    delivered?: Array<{ item_id: string; last_delivered: string; delivered_today: string }>;
     expired?: number;
   } = {},
 ): void {
-  const {
-    newest = NEWEST,
-    rows = [],
-    names = [],
-    inserted = 1,
-    queued = [],
-    claimed = 1,
-    expired = 0,
-  } = options;
+  const { features = [], inserted = 1, delivered = [], expired = 0 } = options;
 
   queryMock.mockImplementation((sql: string) => {
-    if (sql.includes('SELECT max(hour)'))
-      return Promise.resolve({ rows: [{ hour: newest }], rowCount: 1 });
-    if (sql.includes('FROM book_hourly WHERE hour >='))
-      return Promise.resolve({ rows, rowCount: rows.length });
-    if (sql.includes('FROM items WHERE tradeable'))
-      return Promise.resolve({ rows: names, rowCount: names.length });
-    if (sql.includes('INSERT INTO insights'))
-      return Promise.resolve({ rows: [], rowCount: inserted });
-    if (
-      sql.includes('FROM insights i') &&
-      sql.includes('NOT EXISTS') &&
-      sql.includes('ORDER BY i.score')
-    ) {
-      return Promise.resolve({ rows: queued, rowCount: queued.length });
+    if (sql.includes('JOIN items i')) {
+      return Promise.resolve({ rows: features, rowCount: features.length });
     }
-    if (sql.includes('UPDATE insights')) return Promise.resolve({ rows: [], rowCount: claimed });
-    if (sql.includes('DELETE FROM insights'))
+    if (sql.includes('AS day FROM item_features')) {
+      return Promise.resolve({ rows: [{ day: AS_OF }], rowCount: 1 });
+    }
+    if (sql.includes('INSERT INTO insights')) {
+      return Promise.resolve({ rows: [], rowCount: inserted });
+    }
+    if (sql.includes('SELECT count(*)')) {
+      return Promise.resolve({ rows: [{ count: String(receivable().length) }], rowCount: 1 });
+    }
+    if (sql.includes('FROM insights i')) {
+      const rows = receivable();
+      return Promise.resolve({ rows, rowCount: rows.length });
+    }
+    if (sql.includes('INSERT INTO insight_deliveries')) {
+      return Promise.resolve({ rows: [], rowCount: 1 });
+    }
+    if (sql.includes('UPDATE insights')) {
+      return Promise.resolve({ rows: [], rowCount: 1 });
+    }
+    if (sql.includes('DELETE FROM insights')) {
       return Promise.resolve({ rows: [], rowCount: expired });
-    if (sql.includes('SELECT count(*)'))
-      return Promise.resolve({ rows: [{ count: '0' }], rowCount: 1 });
+    }
+    if (sql.includes('FROM insight_deliveries d')) {
+      return Promise.resolve({ rows: delivered, rowCount: delivered.length });
+    }
     return Promise.resolve({ rows: [], rowCount: 0 });
   });
 }
@@ -119,192 +168,184 @@ function inserts(): Array<[string, unknown[]]> {
   ) as Array<[string, unknown[]]>;
 }
 
+/** The SQL of the first call that carries the given text. */
+function sqlOf(text: string): string {
+  const call = queryMock.mock.calls.find(([sql]) => String(sql).includes(text));
+  return String(call?.[0] ?? '');
+}
+
 beforeEach(() => {
   vi.clearAllMocks();
   resetScanGuard();
 });
 
 describe('InsightStore.produce', () => {
-  it('does nothing before the first rollup', async () => {
-    route({ newest: null });
+  it('queues the claims the features of the last completed day make', async () => {
+    route({ features: [featureRow(11), featureRow(12)] });
 
-    await expect(InsightStore.produce(NOW)).resolves.toEqual({ scanned: false, queued: 0 });
-    expect(inserts()).toHaveLength(0);
+    await expect(InsightStore.produce(NOW)).resolves.toEqual({ scanned: true, queued: 2 });
+
+    const featuresSql = sqlOf('JOIN items i');
+    expect(featuresSql).toContain('FROM item_features f');
+    expect(featuresSql).toContain("f.method_version = 'v2'");
+    expect(queryMock.mock.calls.find(([sql]) => String(sql).includes('JOIN items i'))?.[1]).toEqual(
+      [AS_OF],
+    );
   });
 
-  it('skips a dry item nobody offers, whose card is not news', async () => {
-    route({
-      rows: [
-        // Dry, but the whole week brings 12 units: too thin to be worth a post.
-        ...span(1, 48, (i) => (i < 30 ? '0' : '1')),
-        ...day(2, () => '1000'),
-      ],
-      names: [
-        { item_id: 1, name: 'Superior club' },
-        { item_id: 2, name: 'Grapes' },
-      ],
-    });
+  it('stores the claim, its score and the numbers the card prints', async () => {
+    route({ features: [featureRow(11)] });
 
-    await expect(InsightStore.produce(NOW)).resolves.toEqual({ scanned: true, queued: 0 });
-    expect(inserts()).toHaveLength(0);
-  });
+    await InsightStore.produce(NOW);
 
-  it('skips a dry item that trades, but below the liquidity floor', async () => {
-    route({
-      rows: [
-        // Dry for 25 hours and it does trade: 18 units in the week, under the 1,000 floor.
-        ...span(1, 48, (i) => (i < 23 ? '0' : '5')),
-        ...day(2, () => '1000'),
-      ],
-      names: [
-        { item_id: 1, name: 'Elite secateurs' },
-        { item_id: 2, name: 'Grapes' },
-      ],
-    });
-
-    await expect(InsightStore.produce(NOW)).resolves.toEqual({ scanned: true, queued: 0 });
-    expect(inserts()).toHaveLength(0);
-  });
-
-  it('queues a dry sell side with the impact rank of its volume', async () => {
-    route({
-      rows: [
-        // The high-volume item, dry for the last 13 hours.
-        ...span(1, 48, (i) => (i < 25 ? '0' : '5000')),
-        // A steady item: no pattern, but it sets the volume floor.
-        ...day(2, () => '1000'),
-        // Not tradeable: never scored.
-        ...day(3, () => '1000'),
-      ],
-      names: [
-        { item_id: 1, name: 'Elite hammer' },
-        { item_id: 2, name: 'Grapes' },
-      ],
-    });
-
-    await expect(InsightStore.produce(NOW)).resolves.toEqual({ scanned: true, queued: 1 });
-
-    const [[sql, params]] = inserts();
-    expect(sql).toContain("status = 'sent'");
-    expect(sql).toContain("ON CONFLICT (pattern, item_id) WHERE status = 'queued' DO NOTHING");
-    expect(params[0]).toBe(1);
-    expect(params[1]).toBe('dry_sell_side');
-    expect(params[2]).toBe('off_board');
-    // Highest volume of the two eligible items, so impact is 1 and the score is not zero.
+    const [[insertSql, params]] = inserts();
+    expect(params[0]).toBe(11);
+    expect(params[1]).toBe('history_position');
+    expect(params[2]).toBe('range_low');
     expect(params[3] as number).toBeGreaterThan(0);
     expect(params[3] as number).toBeLessThanOrEqual(1);
-    expect(JSON.parse(params[4] as string)).toMatchObject({ name: 'Elite hammer', hours: 25 });
-
-    // `items` is keyed `item_id`; `SELECT id` would throw at runtime and the mock cannot see it.
-    const namesQuery = queryMock.mock.calls.find(([sql]) => String(sql).includes('FROM items'));
-    expect(namesQuery?.[0]).toContain('SELECT item_id, name FROM items');
-    expect(params[7]).toBe(72 * HOUR_MS);
+    expect(params[4]).toContain('"kind":"range_low"');
+    expect(params[4]).toContain('"name":"Item 11"');
+    expect(params[5]).toEqual(NOW);
+    expect(params[6]).toEqual(new Date(`${AS_OF}T00:00:00.000Z`));
+    expect(insertSql).toContain(
+      "ON CONFLICT (pattern, item_id) WHERE status = 'queued' DO NOTHING",
+    );
   });
 
-  it('skips an item without a day of coverage', async () => {
+  it('holds a claim about a state back for three days and a one-off move for a day', async () => {
     route({
-      rows: day(1, () => '0').slice(0, 5),
-      names: [{ item_id: 1, name: 'Elite hammer' }],
-    });
-
-    await expect(InsightStore.produce(NOW)).resolves.toEqual({ scanned: true, queued: 0 });
-    expect(inserts()).toHaveLength(0);
-  });
-
-  it('skips an item with too few snapshots', async () => {
-    const rows = day(1, (i) => (i < 13 ? '0' : '5000')).map((row) => ({ ...row, samples: 1 }));
-
-    route({ rows, names: [{ item_id: 1, name: 'Elite hammer' }] });
-
-    await expect(InsightStore.produce(NOW)).resolves.toEqual({ scanned: true, queued: 0 });
-    expect(inserts()).toHaveLength(0);
-  });
-
-  it('does not rescan an hour it already scanned', async () => {
-    route({
-      rows: span(1, 48, (i) => (i < 25 ? '0' : '5000')),
-      names: [{ item_id: 1, name: 'Elite hammer' }],
+      features: [
+        featureRow(11),
+        featureRow(12, {
+          range_pos: '0.50',
+          multiple: '2.50',
+          residual: '-0.20',
+        }),
+      ],
     });
 
     await InsightStore.produce(NOW);
-    const insertsBefore = inserts().length;
 
-    await expect(InsightStore.produce(NOW)).resolves.toEqual({ scanned: false, queued: 0 });
-    expect(inserts()).toHaveLength(insertsBefore);
+    const byPattern = new Map(inserts().map(([, params]) => [params[1], params[7]]));
+    expect(byPattern.get('history_position')).toBe(72 * 3_600_000);
+    expect(byPattern.get('isolated_move')).toBe(24 * 3_600_000);
   });
 
-  it('counts only the findings the queue accepted', async () => {
-    route({
-      rows: span(1, 48, (i) => (i < 25 ? '0' : '5000')),
-      names: [{ item_id: 1, name: 'Elite hammer' }],
-      inserted: 0,
-    });
+  it('does not queue the same day twice', async () => {
+    route({ features: [featureRow(11)] });
+
+    await InsightStore.produce(NOW);
+    const before = inserts().length;
+
+    await expect(InsightStore.produce(NOW)).resolves.toEqual({ scanned: false, queued: 0 });
+    expect(inserts()).toHaveLength(before);
+  });
+
+  it('queues nothing when the day carries no features', async () => {
+    route({ features: [] });
 
     await expect(InsightStore.produce(NOW)).resolves.toEqual({ scanned: true, queued: 0 });
+    expect(inserts()).toHaveLength(0);
+  });
+});
+
+describe('InsightStore.scan', () => {
+  it('returns the claims of the day without writing anything', async () => {
+    route({ features: [featureRow(11), featureRow(12)] });
+
+    const findings = await InsightStore.scan(new Date(`${AS_OF}T00:00:00.000Z`));
+
+    expect(findings.map((finding) => finding.itemId)).toEqual([11, 12]);
+    expect(findings[0].subject.name).toBe('Item 11');
+    expect(inserts()).toHaveLength(0);
+    expect(queryMock.mock.calls.some(([sql]) => /INSERT|UPDATE|DELETE/.test(String(sql)))).toBe(
+      false,
+    );
+  });
+
+  it('returns nothing when the day carries no features', async () => {
+    route({ features: [] });
+
+    await expect(InsightStore.scan(new Date(`${AS_OF}T00:00:00.000Z`))).resolves.toEqual([]);
   });
 });
 
 describe('InsightStore.undeliveredFor', () => {
-  const queuedRow = (id: string, itemId: number, pattern: string, score: string) => ({
-    id,
-    item_id: String(itemId),
-    pattern,
-    state: 'off_board',
-    score,
-    body: JSON.stringify({ name: 'Item', ask: 100 }),
-    fired_at: NOW.toISOString(),
-    window_end: NEWEST.toISOString(),
-  });
+  it('returns the queued claims with the numbers their card prints', async () => {
+    route();
 
-  it('returns the picked rows and their bodies without writing anything', async () => {
-    route({
-      queued: [
-        queuedRow('1', 11, 'dry_sell_side', '0.9'),
-        queuedRow('2', 12, 'dry_sell_side', '0.5'),
-      ],
-    });
+    const claimed = await InsightStore.undeliveredFor('20');
 
-    const picked = await InsightStore.undeliveredFor('20', 3);
-
-    expect(picked.map((row) => row.pattern)).toEqual(['dry_sell_side', 'dry_sell_side']);
-    expect(picked[0].body.name).toBe('Item');
-    expect(picked[0].itemId).toBe(11);
+    expect(claimed.map((row) => row.id)).toEqual(['4', '5']);
+    expect(claimed[0].pattern).toBe('history_position');
+    expect(claimed[0].claim.kind).toBe('range_low');
+    expect(claimed[0].subject.name).toBe('Item 14');
     expect(queryMock.mock.calls.some(([sql]) => String(sql).includes('INSERT INTO'))).toBe(false);
     expect(queryMock.mock.calls.some(([sql]) => String(sql).includes('UPDATE insights'))).toBe(
       false,
     );
   });
 
-  it('never offers a finding older than the channel that would receive it', async () => {
-    route({ queued: [queuedRow('1', 11, 'dry_sell_side', '0.9')] });
+  it('never offers a claim older than the channel that would receive it', async () => {
+    route();
 
-    await InsightStore.undeliveredFor('20', 3);
+    await InsightStore.undeliveredFor('20');
 
-    const sql = String(queryMock.mock.calls[0][0]);
+    const sql = sqlOf('FROM insights i');
     expect(sql).toContain('FROM insight_channels ic');
     expect(sql).toContain('ic.channel_id = $1::bigint');
   });
+});
 
-  it('returns nothing and does not mark anything when the queue is empty', async () => {
-    route({ queued: [] });
+describe('InsightStore.pendingCount', () => {
+  it('counts the claims a channel created in the middle can still receive', async () => {
+    route();
 
-    await expect(InsightStore.undeliveredFor('20', 3)).resolves.toEqual([]);
-    expect(queryMock.mock.calls.some(([sql]) => String(sql).includes('UPDATE insights'))).toBe(
-      false,
-    );
+    const pending = await InsightStore.pendingCount('20');
+    const undelivered = await InsightStore.undeliveredFor('20');
+
+    expect(pending).toBe(undelivered.length);
+    expect(pending).toBe(2);
   });
 
-  it('never claims the same item twice', async () => {
+  it('counts with the same predicate the claims are offered with', async () => {
+    route();
+
+    await InsightStore.pendingCount('20');
+
+    const sql = sqlOf('SELECT count(*)');
+    expect(sql).toContain('FROM insight_channels ic');
+    expect(sql).toContain('ic.channel_id = $1::bigint');
+    expect(sql).toContain('NOT EXISTS');
+  });
+});
+
+describe('InsightStore.deliveryState', () => {
+  it('reports when every item was last heard about and how many cards today took', async () => {
     route({
-      queued: [
-        queuedRow('1', 11, 'dry_sell_side', '0.9'),
-        queuedRow('2', 11, 'dry_sell_side', '0.8'),
+      delivered: [
+        { item_id: '11', last_delivered: '2026-11-26T18:00:00.000Z', delivered_today: '1' },
+        { item_id: '12', last_delivered: '2026-11-25T18:00:00.000Z', delivered_today: '0' },
       ],
     });
 
-    const claimed = await InsightStore.undeliveredFor('20', 3);
+    const state = await InsightStore.deliveryState('20', NOW);
 
-    expect(claimed.map((row) => row.id)).toEqual(['1']);
+    expect(state.postedToday).toBe(1);
+    expect(state.lastSentByItem.get(11)).toEqual(new Date('2026-11-26T18:00:00.000Z'));
+    expect(state.lastSentByItem.get(12)).toEqual(new Date('2026-11-25T18:00:00.000Z'));
+  });
+
+  it('counts the cards of the UTC day, not of the last 24 hours', async () => {
+    route({ delivered: [] });
+
+    await InsightStore.deliveryState('20', NOW);
+
+    const call = queryMock.mock.calls.find(([sql]) =>
+      String(sql).includes('FROM insight_deliveries d'),
+    );
+    expect(call?.[1]).toEqual(['20', new Date('2026-11-27T00:00:00.000Z')]);
   });
 });
 
@@ -322,7 +363,7 @@ describe('InsightStore.markDelivered', () => {
     expect(String(update?.[0])).toContain('COALESCE(sent_at');
   });
 
-  it('writes nothing when the post carried no findings', async () => {
+  it('writes nothing when the post carried no claims', async () => {
     await InsightStore.markDelivered('20', []);
 
     expect(queryMock).not.toHaveBeenCalled();
@@ -330,7 +371,7 @@ describe('InsightStore.markDelivered', () => {
 });
 
 describe('InsightStore housekeeping', () => {
-  it('drops queued findings at the news horizon and sent rows only after the cooldown', async () => {
+  it('drops queued claims at the news horizon and sent rows only after the cooldown', async () => {
     queryMock.mockResolvedValue({ rows: [], rowCount: 4 });
 
     await expect(InsightStore.expire()).resolves.toBe(8);
@@ -343,10 +384,11 @@ describe('InsightStore housekeeping', () => {
     expect(String(sent)).toContain('make_interval(secs => 259200)');
   });
 
-  it('counts what this channel has not received yet', async () => {
-    queryMock.mockResolvedValueOnce({ rows: [{ count: '7' }], rowCount: 1 });
+  it('reports whether the features of a day are stored', async () => {
+    route();
 
-    await expect(InsightStore.pendingCount('20')).resolves.toBe(7);
-    expect(queryMock).toHaveBeenCalledWith(expect.stringContaining('NOT EXISTS'), ['20']);
+    await expect(InsightStore.hasFeatureDay(new Date(`${AS_OF}T00:00:00.000Z`))).resolves.toBe(
+      true,
+    );
   });
 });
