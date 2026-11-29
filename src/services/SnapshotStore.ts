@@ -33,36 +33,6 @@ function toNumber(value: string | number | null): number | null {
 }
 
 /**
- * The UTC calendar day of a `price_daily` row, as `YYYY-MM-DD`.
- *
- * Postgres sends a DATE as a Date at local midnight, so the local getters read
- * the stored day back; a driver that sends the raw text is already in that form.
- */
-function toUtcDay(value: Date | string): string {
-  if (typeof value === 'string') return value.slice(0, 10);
-  const month = String(value.getMonth() + 1).padStart(2, '0');
-  const day = String(value.getDate()).padStart(2, '0');
-  return `${value.getFullYear()}-${month}-${day}`;
-}
-
-/**
- * One day of the daily rollup: the sell side of one item on one UTC day.
- *
- * Each field is null when that day carried no usable ask, which happens for an
- * item that had buy orders and no sell order all day. The buy side of the same
- * row is archived in the table but has no reader yet, so it is not selected here.
- */
-export interface DailyPrice {
-  day: string;
-  open: number | null;
-  close: number | null;
-  low: number | null;
-  high: number | null;
-  bidClose: number | null;
-  samples: number;
-}
-
-/**
  * Store and read the market price snapshots.
  *
  * A snapshot batch is one row per item, all captured at the same instant, so
@@ -370,44 +340,6 @@ export class SnapshotStore {
     if (rolled > 0) logger.info('price days rolled up', { rows: rolled, windowDays: days });
 
     return rolled;
-  }
-
-  /**
-   * Return the daily rollup of an item, oldest day first.
-   *
-   * The daily tier holds one row per item per UTC day, so a span longer than
-   * the raw retention window is read from here. The window is the last `days`
-   * completed days: today is left out, because a day only reaches the table
-   * once it has closed.
-   */
-  static async dailyHistory(itemId: number, days: number): Promise<DailyPrice[]> {
-    const res = await query<{
-      day: Date | string;
-      open: string | number | null;
-      close: string | number | null;
-      low: string | number | null;
-      high: string | number | null;
-      bid_close: string | number | null;
-      samples: number;
-    }>(
-      `SELECT day, open, close, low, high, bid_close, samples
-       FROM price_daily
-       WHERE item_id = $1
-         AND day >= (now() AT TIME ZONE 'UTC')::date - $2::int
-         AND day < (now() AT TIME ZONE 'UTC')::date
-       ORDER BY day ASC`,
-      [itemId, days],
-    );
-
-    return res.rows.map((row) => ({
-      day: toUtcDay(row.day),
-      open: toNumber(row.open),
-      close: toNumber(row.close),
-      low: toNumber(row.low),
-      high: toNumber(row.high),
-      bidClose: toNumber(row.bid_close),
-      samples: Number(row.samples),
-    }));
   }
 
   /**

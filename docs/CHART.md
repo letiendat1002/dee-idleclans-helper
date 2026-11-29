@@ -72,7 +72,7 @@ network call, no rate limit, no dependency, and the same bytes every time.
 ## What the data cannot support
 
 - **Daily history older than 30 days does not exist** upstream. `price_daily` may never be
-  backfilled from this endpoint (D14): its open/close/low/high are ask-based, the endpoint is
+  backfilled from this endpoint (D29): its open/close/low/high are ask-based, the endpoint is
   trade-based, and a year of weekly trade averages is not a year of daily closes.
 - A year view is weekly. A one-week spike is invisible in it.
 - Our own `price_daily` and `price_snapshots` remain the source for alerts and the digest; they

@@ -201,8 +201,7 @@ Every track T1–T11 is closed. **T11 shipped as `v1.7.0`** (2026-11-27): `/insi
 five-minute job, migration `015`, deployed as `b212b2e5` and live on production — only the dry sell
 side cleared the 90% gate; the flip and the range edge are parked in `docs/DEFERRED.md` (D21), and
 the trade side was measured and closed (D22: volume spike 45%, price move 66% persistence). The
-queued work is otherwise the trigger list in `docs/DEFERRED.md` (D15 at 1 GB, the host maintenance
-window, the scheduled drill). If a restored todo list disagrees
+queued work is otherwise the trigger list in `docs/DEFERRED.md` (D15 at 1 GB, D1 for a second process). If a restored todo list disagrees
 with this file, this file wins.
 
 ## 5. Progress log
@@ -349,7 +348,7 @@ container now carry the same strings.
   can still send, so an external checker covers what the watchdog structurally cannot.
 - `dee-idleclans-drill.timer` restores the newest dump on the first of each month, stamps
   `$BACKUP_DIR/.last-drill`, and the watchdog DMs when the stamp is older than 45 days.
-- Ops units read `/opt` instead of the dev tree (D14), so switching branches no longer changes the
+- Ops units read `/opt` instead of the dev tree (D28), so switching branches no longer changes the
   code that watches production.
 
 Still open:

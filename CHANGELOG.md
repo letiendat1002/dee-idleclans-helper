@@ -12,6 +12,23 @@ Changes to this repo's docs (GUIDE, UI-DESIGN, VOICE, ROADMAP) are named on a
 `Docs:` line under the version that ships them. The private notes repo is never
 referenced here; it keeps its own history.
 
+## [Unreleased]
+
+### Changed
+
+- A manual deploy keeps its own record: `scripts/deploy.sh` copies everything it prints to
+  `deploy.log` in the checkout and stamps each run with the UTC time. The 1.7.2 deploy failed and
+  rolled back on 2026-11-29 and the reason was lost with the terminal.
+
+### Removed
+
+- `SnapshotStore.dailyHistory()` and its eight tests — no caller since the daily card went away.
+  The `price_daily` table stays: `pruneOlderThan` reads it to delete only days already rolled up.
+
+Docs: `docs/DEFERRED.md` ids are unique again (four older closed rows that shared D12, D13, D14 and
+D17 became D25–D29, and the review table marks its back-references with `↳`); `docs/ROADMAP.md` no
+longer points at a maintenance window that is not in `DEFERRED.md`.
+
 ## [1.7.2] - 2026-11-29
 
 ### Added
