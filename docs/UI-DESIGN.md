@@ -1,7 +1,7 @@
 # UI design
 
 Who reads this: an agent touching an embed, a chart card, a DM or a user-facing label — when: before editing any surface, and before choosing a new style, palette or icon.
-Neighbours: [VOICE.md](VOICE.md) · [CHART.md](CHART.md) · [PRODUCT.md](../PRODUCT.md) · [CONVENTIONS.md](CONVENTIONS.md).
+Neighbours: [VOICE.md](VOICE.md) · [CHART.md](CHART.md) · [MARKET-INSIGHTS.md](MARKET-INSIGHTS.md) · [PRODUCT.md](../PRODUCT.md) · [CONVENTIONS.md](CONVENTIONS.md).
 
 This file is the **design system of record** for the bot. Product context (users, positioning,
 constraints, brand commitments) lives in `PRODUCT.md` at the repo root; do not create a second
@@ -163,14 +163,19 @@ last sync, because the reader who was just refused looks for the rule on that ca
   removed on purpose: inside one, `<:name:id>` prints as raw markup and `**bold**` as asterisks,
   so the aligned columns cost the icons and the emphasis. The rows are allowed to sit ragged.
 - **insight post (scheduled)** — brand colour; author line; title `Market Insight — 27 Nov`; one
-  `-#` scope line states what the card is (`Items with no sell orders for 24 hours or more · ranked
-  by market volume · at most every 4 hours`), then up to three findings of two lines each: the bold
-  headline is the fact and the item (`**No sell orders for 92 hours** · Elite hammer`), the `-#`
-  meta line is the last sell order (`last sell order 500,000g · 64 units · 23 Nov, 22:00 UTC`).
-  Duration leads because that is the question a reader has; `Off the board` is the database state
-  name and never reaches the screen. Footer = `Sell prices · hourly book · snapshot 14:24 UTC`:
-  provenance only, because the cadence belongs in the scope line. No thumbnail — three stanzas
+  `-#` scope line (`Nothing on sale for a day or more · items that actually trade`), then up to
+  three findings of two lines each: the bold headline is the fact and the item (`**No sell orders
+  for 3 days** · Elite hammer`), the `-#` meta line is the last sell order (`last sell order
+  500,000g · 64 units · 23 Nov, 22:00 UTC`). Duration leads because that is the question a reader
+  has; `Off the board` is the database state name and never reaches the screen. Footer = `Sell
+  prices · hourly book · at most every 4 hours · snapshot 14:24 UTC`. No thumbnail — three stanzas
   already fill a phone screen.
+  **Replacement (shipped 2026-11-30, posting off):** the card above is the `v1.7.2` book-state
+  shape and is no longer what the code builds. [MARKET-INSIGHTS.md](MARKET-INSIGHTS.md) is the
+  reference: a card is a title (`Market Insights — 29 Nov`), a two-line description — the fact,
+  then the evidence with the price printed once — and a footer of provenance only (`37d window ·
+  37 buckets · method v2`). There is no scope line; the universe count and cadence are not
+  printed. Follow that file, not this paragraph.
 - **alert DM** — title carries direction and item: `Price Alert — <item>` with the icon set in the
   description; the crossing price is the first line in bold; average, range and volume as the
   evidence line; trade averages on their own line; re-arm rule last in italics. Footer =
@@ -196,11 +201,14 @@ last sync, because the reader who was just refused looks for the rule on that ca
   `/vault` and `/insight` siblings.
 - **insight confirmations** — `Insights on — #channel` (success), `Insights off — #channel`
   (success, with a description), `Insights cadence` (brand), `Insight channels` (brand, muted when
-  empty). The add card says `Silence means nothing crossed its threshold.` — silence is the
-  designed answer, not an error. `/insight list` gives each channel its own waiting count
-  (`· 2 findings waiting`, dropped at zero) because delivery is per channel: a finding reaches
-  every subscribed channel, so no server waits on a queue another server already emptied. Unlike
-  `/digest`, the add card carries no "create a channel" ops note.
+  empty). `/insight list` gives each channel its own waiting count (`· 2 findings waiting`,
+  dropped at zero) because delivery is per channel: a finding reaches every subscribed channel,
+  so no server waits on a queue another server already emptied. Unlike `/digest`, the add card
+  carries no "create a channel" ops note. **Planned replacement:** the `v1.7.2` add card's
+  `Silence means nothing crossed its threshold.` is false on four of the five ways the channel
+  can go quiet and implies a threshold the user never set; [MARKET-INSIGHTS.md](MARKET-INSIGHTS.md)
+  replaces it with the real rule plus `/insight preview`, gives `/insight list` an
+  off/permission diagnosis, and stops deleting a subscription whose permission was lost.
 - **vault confirmations** — `Clan vault on — #channel` (success) states that the channel starts
   with the next entry, not the history, and warns when the game could not be checked at subscribe
   time; `Clan vault off — #channel` (success); `Clan vault channels` (brand, muted when empty);
