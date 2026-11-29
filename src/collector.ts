@@ -55,6 +55,8 @@ async function main(): Promise<void> {
 }
 
 main().catch((err: unknown) => {
-  logger.error('collector failed to start', { error: err instanceof Error ? err.message : String(err) });
+  logger.error('collector failed to start', {
+    error: err instanceof Error ? err.message : String(err),
+  });
   process.exit(1);
 });

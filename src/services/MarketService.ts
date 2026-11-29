@@ -101,7 +101,9 @@ function isRecord(value: unknown): value is Record<string, unknown> {
  * Map the market entries to quotes, rejecting a payload that does not match
  * the schema.
  */
-function normalizeEntries(entries: Array<{ key: string | undefined; entry: unknown }>): MarketQuote[] {
+function normalizeEntries(
+  entries: Array<{ key: string | undefined; entry: unknown }>,
+): MarketQuote[] {
   if (entries.length === 0) {
     throw new Error('market payload has no market entries');
   }
@@ -166,9 +168,12 @@ export class MarketService {
     try {
       raw = await getPricesLatest();
     } catch (err) {
-      logger.error('market poll failed: the market API request failed, keeping the previous snapshot', {
-        error: err instanceof Error ? err.message : String(err),
-      });
+      logger.error(
+        'market poll failed: the market API request failed, keeping the previous snapshot',
+        {
+          error: err instanceof Error ? err.message : String(err),
+        },
+      );
       return MarketService.previousSnapshot(capturedAt);
     }
 
@@ -176,9 +181,12 @@ export class MarketService {
     try {
       quotes = normalizePricesLatest(raw);
     } catch (err) {
-      logger.error('market poll failed: the market payload failed validation, keeping the previous snapshot', {
-        error: err instanceof Error ? err.message : String(err),
-      });
+      logger.error(
+        'market poll failed: the market payload failed validation, keeping the previous snapshot',
+        {
+          error: err instanceof Error ? err.message : String(err),
+        },
+      );
       return MarketService.previousSnapshot(capturedAt);
     }
 
@@ -207,7 +215,9 @@ export class MarketService {
    * The capture time is the one of the last successful poll; after a process
    * restart there is none yet, so the attempt time is used instead.
    */
-  private static async previousSnapshot(capturedAt: Date): Promise<{ quotes: MarketQuote[]; capturedAt: Date }> {
+  private static async previousSnapshot(
+    capturedAt: Date,
+  ): Promise<{ quotes: MarketQuote[]; capturedAt: Date }> {
     const previous = await SnapshotStore.latestQuotes();
     return {
       quotes: [...previous.values()],
@@ -254,7 +264,9 @@ export class MarketService {
     try {
       await MarketService.pollOnce();
     } catch (err) {
-      logger.error('market poll failed', { error: err instanceof Error ? err.message : String(err) });
+      logger.error('market poll failed', {
+        error: err instanceof Error ? err.message : String(err),
+      });
     } finally {
       MarketService.polling = false;
     }

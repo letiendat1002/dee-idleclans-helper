@@ -20,9 +20,9 @@ async function clearTestRows(): Promise<void> {
 
 describe('WatchlistService', () => {
   beforeAll(async () => {
-    const res = (await query(
-      'SELECT item_id FROM items ORDER BY item_id LIMIT 1'
-    )) as { rows: Array<{ item_id: number }> };
+    const res = (await query('SELECT item_id FROM items ORDER BY item_id LIMIT 1')) as {
+      rows: Array<{ item_id: number }>;
+    };
     itemId = res.rows[0].item_id;
   });
 

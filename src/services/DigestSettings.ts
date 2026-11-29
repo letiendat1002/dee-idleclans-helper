@@ -85,7 +85,11 @@ export class DigestSettings {
    * `MAX_CHANNELS_PER_GUILD` channel; the second is refused with a message
    * the caller can show, never swallowed.
    */
-  static async addChannel(guildId: string, channelId: string, userId: string): Promise<DigestChannel> {
+  static async addChannel(
+    guildId: string,
+    channelId: string,
+    userId: string,
+  ): Promise<DigestChannel> {
     const existing = await DigestSettings.listChannels(guildId);
 
     const known = existing.find((channel) => channel.channelId === channelId);
@@ -95,7 +99,7 @@ export class DigestSettings {
       throw new DeeError(
         `A server can subscribe at most ${MAX_CHANNELS_PER_GUILD} channel${MAX_CHANNELS_PER_GUILD === 1 ? '' : 's'} to the digest. Remove one first.`,
         'E1',
-        ErrCodes.INVALID_INPUT
+        ErrCodes.INVALID_INPUT,
       );
     }
 
@@ -103,7 +107,7 @@ export class DigestSettings {
       `INSERT INTO digest_channels (guild_id, channel_id, created_by)
        VALUES ($1, $2, $3)
        ON CONFLICT (guild_id, channel_id) DO NOTHING`,
-      [guildId, channelId, userId]
+      [guildId, channelId, userId],
     );
 
     const rows = await DigestSettings.readChannel(guildId, channelId);
@@ -125,10 +129,10 @@ export class DigestSettings {
    * of the caller's business.
    */
   static async removeChannel(guildId: string, channelId: string): Promise<number> {
-    const res = await query(
-      'DELETE FROM digest_channels WHERE guild_id = $1 AND channel_id = $2',
-      [guildId, channelId]
-    );
+    const res = await query('DELETE FROM digest_channels WHERE guild_id = $1 AND channel_id = $2', [
+      guildId,
+      channelId,
+    ]);
 
     return res.rowCount ?? 0;
   }
@@ -141,7 +145,7 @@ export class DigestSettings {
       `SELECT guild_id, channel_id, created_by, created_at, last_sent_at
        FROM digest_channels WHERE guild_id = $1
        ORDER BY created_at, channel_id`,
-      [guildId]
+      [guildId],
     );
 
     return res.rows.map(toChannel);
@@ -159,7 +163,7 @@ export class DigestSettings {
               COALESCE(gs.digest_interval_min, $1) AS interval_min
        FROM digest_channels dc
        LEFT JOIN guild_settings gs ON gs.guild_id = dc.guild_id`,
-      [DEFAULT_INTERVAL_MIN]
+      [DEFAULT_INTERVAL_MIN],
     );
 
     return res.rows.map((row) => ({
@@ -179,7 +183,7 @@ export class DigestSettings {
       throw new DeeError(
         `The interval must be between ${MIN_INTERVAL_MIN} minutes and 24 hours.`,
         'E1',
-        ErrCodes.INVALID_INPUT
+        ErrCodes.INVALID_INPUT,
       );
     }
 
@@ -187,7 +191,7 @@ export class DigestSettings {
       `INSERT INTO guild_settings (guild_id, digest_interval_min)
        VALUES ($1, $2)
        ON CONFLICT (guild_id) DO UPDATE SET digest_interval_min = EXCLUDED.digest_interval_min`,
-      [guildId, minutes]
+      [guildId, minutes],
     );
 
     return minutes;
@@ -199,7 +203,7 @@ export class DigestSettings {
   static async readIntervalMinutes(guildId: string): Promise<number> {
     const res = await query<{ digest_interval_min: string | number | null }>(
       'SELECT digest_interval_min FROM guild_settings WHERE guild_id = $1',
-      [guildId]
+      [guildId],
     );
 
     const row = res.rows[0];
@@ -218,7 +222,7 @@ export class DigestSettings {
     await query(
       `UPDATE digest_channels SET last_sent_at = NOW()
        WHERE guild_id = $1 AND channel_id = $2`,
-      [guildId, channelId]
+      [guildId, channelId],
     );
   }
 
@@ -240,7 +244,7 @@ export class DigestSettings {
     const res = await query<DigestChannelDbRow>(
       `SELECT guild_id, channel_id, created_by, created_at, last_sent_at
        FROM digest_channels WHERE guild_id = $1 AND channel_id = $2`,
-      [guildId, channelId]
+      [guildId, channelId],
     );
 
     return res.rows.map(toChannel);

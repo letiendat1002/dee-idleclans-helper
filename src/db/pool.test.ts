@@ -6,7 +6,11 @@ const { client, pool } = vi.hoisted(() => ({
 }));
 
 // `function`, not an arrow: vitest 5 refuses to use an arrow mock as a constructor.
-vi.mock('pg', () => ({ Pool: vi.fn(function () { return pool; }) }));
+vi.mock('pg', () => ({
+  Pool: vi.fn(function () {
+    return pool;
+  }),
+}));
 
 import { closePool, query } from './pool.js';
 

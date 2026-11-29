@@ -18,9 +18,22 @@ import { createLogger } from './utils/logger.js';
 import { registerCommands } from './registerCommands.js';
 import { safeReply } from './ui/reply.js';
 import { ICONS } from './ui/theme.js';
-import { builder as watchBuilder, handle as watchHandle, autocomplete as watchAutocomplete, handleWatchModal } from './commands/watch.js';
-import { builder as unwatchBuilder, handle as unwatchHandle, autocomplete as unwatchAutocomplete } from './commands/unwatch.js';
-import { builder as watchlistBuilder, handle as watchlistHandle, handleWatchlistMenu } from './commands/watchlist.js';
+import {
+  builder as watchBuilder,
+  handle as watchHandle,
+  autocomplete as watchAutocomplete,
+  handleWatchModal,
+} from './commands/watch.js';
+import {
+  builder as unwatchBuilder,
+  handle as unwatchHandle,
+  autocomplete as unwatchAutocomplete,
+} from './commands/unwatch.js';
+import {
+  builder as watchlistBuilder,
+  handle as watchlistHandle,
+  handleWatchlistMenu,
+} from './commands/watchlist.js';
 import {
   builder as graphBuilder,
   handle as graphHandle,
@@ -35,9 +48,21 @@ import {
   handleShareButton as handlePriceShare,
   handleWatchButton as handlePriceWatch,
 } from './commands/price.js';
-import { builder as digestBuilder, handle as digestHandle, autocomplete as digestAutocomplete } from './commands/digest.js';
-import { builder as insightBuilder, handle as insightHandle, autocomplete as insightAutocomplete } from './commands/insight.js';
-import { builder as vaultBuilder, handle as vaultHandle, autocomplete as vaultAutocomplete } from './commands/vault.js';
+import {
+  builder as digestBuilder,
+  handle as digestHandle,
+  autocomplete as digestAutocomplete,
+} from './commands/digest.js';
+import {
+  builder as insightBuilder,
+  handle as insightHandle,
+  autocomplete as insightAutocomplete,
+} from './commands/insight.js';
+import {
+  builder as vaultBuilder,
+  handle as vaultHandle,
+  autocomplete as vaultAutocomplete,
+} from './commands/vault.js';
 import { builder as helpBuilder, handle as helpHandle } from './commands/help.js';
 import { MessageHandler } from './events/MessageHandler.js';
 import { AlertDispatcher } from './jobs/AlertDispatcher.js';
@@ -68,15 +93,15 @@ interface CommandHandler {
 }
 
 const commandMap: Record<string, CommandHandler> = {
-  'watch': { builder: watchBuilder, handle: watchHandle, autocomplete: watchAutocomplete },
-  'unwatch': { builder: unwatchBuilder, handle: unwatchHandle, autocomplete: unwatchAutocomplete },
-  'watchlist': { builder: watchlistBuilder, handle: watchlistHandle },
-  'graph': { builder: graphBuilder, handle: graphHandle, autocomplete: graphAutocomplete },
-  'price': { builder: priceBuilder, handle: priceHandle, autocomplete: priceAutocomplete },
-  'digest': { builder: digestBuilder, handle: digestHandle, autocomplete: digestAutocomplete },
-  'insight': { builder: insightBuilder, handle: insightHandle, autocomplete: insightAutocomplete },
-  'vault': { builder: vaultBuilder, handle: vaultHandle, autocomplete: vaultAutocomplete },
-  'help': { builder: helpBuilder, handle: helpHandle },
+  watch: { builder: watchBuilder, handle: watchHandle, autocomplete: watchAutocomplete },
+  unwatch: { builder: unwatchBuilder, handle: unwatchHandle, autocomplete: unwatchAutocomplete },
+  watchlist: { builder: watchlistBuilder, handle: watchlistHandle },
+  graph: { builder: graphBuilder, handle: graphHandle, autocomplete: graphAutocomplete },
+  price: { builder: priceBuilder, handle: priceHandle, autocomplete: priceAutocomplete },
+  digest: { builder: digestBuilder, handle: digestHandle, autocomplete: digestAutocomplete },
+  insight: { builder: insightBuilder, handle: insightHandle, autocomplete: insightAutocomplete },
+  vault: { builder: vaultBuilder, handle: vaultHandle, autocomplete: vaultAutocomplete },
+  help: { builder: helpBuilder, handle: helpHandle },
 };
 
 const client = new Client({

@@ -57,7 +57,9 @@ describe('/unwatch handle', () => {
     await handle(interaction);
 
     expect(getById).not.toHaveBeenCalled();
-    expect(interaction.editReply).toHaveBeenCalledWith({ content: 'I do not know this item. Pick one from the list.' });
+    expect(interaction.editReply).toHaveBeenCalledWith({
+      content: 'I do not know this item. Pick one from the list.',
+    });
   });
 
   it('rejects an unknown item', async () => {
@@ -67,7 +69,9 @@ describe('/unwatch handle', () => {
     await handle(interaction);
 
     expect(remove).not.toHaveBeenCalled();
-    expect(interaction.editReply).toHaveBeenCalledWith({ content: 'I do not know this item. Pick one from the list.' });
+    expect(interaction.editReply).toHaveBeenCalledWith({
+      content: 'I do not know this item. Pick one from the list.',
+    });
   });
 
   it('says there is no alert when nothing was removed', async () => {
@@ -116,7 +120,9 @@ describe('/unwatch handle', () => {
 
     await handle(interaction);
 
-    expect(interaction.editReply).toHaveBeenCalledWith({ content: expect.stringContaining(ICONS.warning) });
+    expect(interaction.editReply).toHaveBeenCalledWith({
+      content: expect.stringContaining(ICONS.warning),
+    });
   });
 });
 

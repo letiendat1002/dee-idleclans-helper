@@ -13,6 +13,7 @@ const PANEL = [0x0b, 0x16, 0x22];
 const ACCENT = [0xf0, 0xb4, 0x29];
 const AREA = [38, 41, 35];
 const BAR = [68, 81, 92];
+const BAND = [34, 46, 57];
 
 function series(rows: Array<Partial<HistoryPoint>>): HistoryPoint[] {
   const start = Date.parse('2026-11-22T09:00:00Z');
@@ -58,7 +59,11 @@ function columnsOf(png: Buffer, rgb: number[]): number[] {
   for (let y = 0; y < CHART_HEIGHT; y++) {
     for (let x = 0; x < CHART_WIDTH; x++) {
       const offset = (y * CHART_WIDTH + x) * 4;
-      if (buffer[offset] === rgb[0] && buffer[offset + 1] === rgb[1] && buffer[offset + 2] === rgb[2]) {
+      if (
+        buffer[offset] === rgb[0] &&
+        buffer[offset + 1] === rgb[1] &&
+        buffer[offset + 2] === rgb[2]
+      ) {
         columns.add(x);
       }
     }
@@ -73,7 +78,11 @@ function rowsOf(png: Buffer, rgb: number[]): number[] {
   for (let y = 0; y < CHART_HEIGHT; y++) {
     for (let x = 0; x < CHART_WIDTH; x++) {
       const offset = (y * CHART_WIDTH + x) * 4;
-      if (buffer[offset] === rgb[0] && buffer[offset + 1] === rgb[1] && buffer[offset + 2] === rgb[2]) {
+      if (
+        buffer[offset] === rgb[0] &&
+        buffer[offset + 1] === rgb[1] &&
+        buffer[offset + 2] === rgb[2]
+      ) {
         rows.add(y);
       }
     }
@@ -97,7 +106,10 @@ describe('encodePng', () => {
     rgba[3] = 255;
 
     const decoded = inflateSync(
-      encodePng(2, 2, rgba).subarray(8 + 25 + 8, 8 + 25 + 8 + encodePng(2, 2, rgba).readUInt32BE(8 + 25))
+      encodePng(2, 2, rgba).subarray(
+        8 + 25 + 8,
+        8 + 25 + 8 + encodePng(2, 2, rgba).readUInt32BE(8 + 25),
+      ),
     );
 
     // two scanlines, each one filter byte plus four pixel bytes
@@ -143,6 +155,21 @@ describe('renderHistoryPng', () => {
     expect([top[0], top[1], top[2]]).toEqual(PANEL);
   });
 
+  it("draws each bucket's low-high range as a dim band behind the average", () => {
+    const png = renderHistoryPng(
+      series([
+        { avg: 100, low: 90, high: 130 },
+        { avg: 100, low: 90, high: 130 },
+      ]),
+    ) as Buffer;
+    const bandRows = rowsOf(png, BAND);
+    const strokeRows = rowsOf(png, ACCENT);
+
+    expect(columnsOf(png, BAND).length).toBeGreaterThan(800);
+    expect(bandRows[0]).toBeLessThan(strokeRows[0]);
+    expect(bandRows[bandRows.length - 1]).toBeGreaterThan(strokeRows[strokeRows.length - 1]);
+  });
+
   it('draws a flat series as a horizontal line instead of failing on a zero span', () => {
     const png = renderHistoryPng(series([{ avg: 500 }, { avg: 500 }, { avg: 500 }])) as Buffer;
     const rows = rowsOf(png, ACCENT);
@@ -156,7 +183,7 @@ describe('renderHistoryPng', () => {
       series([
         { avg: 100, volume: 10 },
         { avg: 120, volume: 40 },
-      ])
+      ]),
     ) as Buffer;
     const rows = rowsOf(png, BAR);
 
@@ -175,7 +202,7 @@ describe('renderHistoryPng', () => {
       series([
         { avg: 100, volume: 1 },
         { avg: 110, volume: 100 },
-      ])
+      ]),
     ) as Buffer;
 
     // the band is 29 px tall, so the tallest bar reaches y = 260 - 29 = 231

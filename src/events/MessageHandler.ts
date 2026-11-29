@@ -71,7 +71,7 @@ export function buildShowcaseEmbed(avatarUrl: string | null = null): EmbedBuilde
         `${ICONS.alert} \`/watch\` and \`/digest\` — a DM when a price crosses your threshold, and the notable moves in your channel`,
         '',
         'Every answer comes from the same 2-minute snapshot, so two players quoting a price in the same minute see the same number.',
-      ].join('\n')
+      ].join('\n'),
     );
 }
 
@@ -79,8 +79,11 @@ export function buildShowcaseEmbed(avatarUrl: string | null = null): EmbedBuilde
 export function buildShowcaseRow(): ActionRowBuilder<ButtonBuilder> {
   return new ActionRowBuilder<ButtonBuilder>().addComponents(
     new ButtonBuilder().setLabel('Add to server').setStyle(ButtonStyle.Link).setURL(inviteUrl()),
-    new ButtonBuilder().setLabel('Community server').setStyle(ButtonStyle.Link).setURL(COMMUNITY_URL),
-    new ButtonBuilder().setLabel('Source on GitHub').setStyle(ButtonStyle.Link).setURL(REPO_URL)
+    new ButtonBuilder()
+      .setLabel('Community server')
+      .setStyle(ButtonStyle.Link)
+      .setURL(COMMUNITY_URL),
+    new ButtonBuilder().setLabel('Source on GitHub').setStyle(ButtonStyle.Link).setURL(REPO_URL),
   );
 }
 

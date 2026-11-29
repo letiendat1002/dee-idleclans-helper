@@ -9,7 +9,8 @@ const logger = createLogger('MIGRATE');
 const MIGRATIONS_DIR = path.join(__dirname, 'migrations');
 
 async function runMigrations(): Promise<void> {
-  const files = fs.readdirSync(MIGRATIONS_DIR)
+  const files = fs
+    .readdirSync(MIGRATIONS_DIR)
     .filter((f: string) => f.endsWith('.sql'))
     .sort();
 
@@ -25,10 +26,9 @@ async function runMigrations(): Promise<void> {
   for (const file of files) {
     const version = file.replace('.sql', '');
     try {
-      const result = await pool.query(
-        'SELECT version FROM schema_migrations WHERE version = $1',
-        [version]
-      );
+      const result = await pool.query('SELECT version FROM schema_migrations WHERE version = $1', [
+        version,
+      ]);
       if (result.rows.length > 0) {
         logger.info(`Skipping ${file} (already applied)`);
         continue;
@@ -37,10 +37,7 @@ async function runMigrations(): Promise<void> {
       const sql = fs.readFileSync(path.join(MIGRATIONS_DIR, file), 'utf-8');
       logger.info(`Applying ${file}...`);
       await pool.query(sql);
-      await pool.query(
-        'INSERT INTO schema_migrations (version) VALUES ($1)',
-        [version]
-      );
+      await pool.query('INSERT INTO schema_migrations (version) VALUES ($1)', [version]);
       logger.info(`Applied ${file} ✓`);
     } catch (err) {
       logger.error(`FAILED ${file}`, { error: err instanceof Error ? err.message : String(err) });
@@ -76,7 +73,9 @@ if (require.main === module) {
     })
     .finally(() => pool.end())
     .catch((err: unknown) => {
-      logger.error('Failed to close the database pool', { error: err instanceof Error ? err.message : String(err) });
+      logger.error('Failed to close the database pool', {
+        error: err instanceof Error ? err.message : String(err),
+      });
       process.exitCode = 1;
     });
 }

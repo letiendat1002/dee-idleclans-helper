@@ -30,7 +30,14 @@ import { DeeError, formatUnexpectedError } from '../utils/errors.js';
 import { createLogger } from '../utils/logger.js';
 import { safeReply } from '../ui/reply.js';
 import { canPost } from '../ui/channel.js';
-import { COLORS, ICONS, brandAuthor, countLabel, formatInterval, formatUtcDateTime } from '../ui/theme.js';
+import {
+  COLORS,
+  ICONS,
+  brandAuthor,
+  countLabel,
+  formatInterval,
+  formatUtcDateTime,
+} from '../ui/theme.js';
 import { DigestSettings, MAX_CHANNELS_PER_GUILD } from '../services/DigestSettings.js';
 
 const logger = createLogger('DIGEST');
@@ -52,8 +59,8 @@ export const builder = new SlashCommandBuilder()
           .setName('channel')
           .setDescription('Channel for the market digest')
           .addChannelTypes(ChannelType.GuildText, ChannelType.GuildAnnouncement)
-          .setRequired(true)
-      )
+          .setRequired(true),
+      ),
   )
   .addSubcommand((sub) =>
     sub
@@ -64,11 +71,11 @@ export const builder = new SlashCommandBuilder()
           .setName('channel')
           .setDescription('Channel to unsubscribe')
           .setRequired(true)
-          .setAutocomplete(true)
-      )
+          .setAutocomplete(true),
+      ),
   )
   .addSubcommand((sub) =>
-    sub.setName('list').setDescription('Show the digest channels of this server')
+    sub.setName('list').setDescription('Show the digest channels of this server'),
   )
   .addSubcommand((sub) =>
     sub
@@ -83,8 +90,8 @@ export const builder = new SlashCommandBuilder()
             ...Array.from({ length: 25 }, (_, hours) => ({
               name: hours === 1 ? '1 hour' : `${hours} hours`,
               value: hours,
-            }))
-          )
+            })),
+          ),
       )
       .addIntegerOption((opt) =>
         opt
@@ -93,9 +100,9 @@ export const builder = new SlashCommandBuilder()
           .addChoices(
             { name: '15 minutes', value: 15 },
             { name: '30 minutes', value: 30 },
-            { name: '45 minutes', value: 45 }
-          )
-      )
+            { name: '45 minutes', value: 45 },
+          ),
+      ),
   );
 
 /**
@@ -139,7 +146,7 @@ async function handleAdd(interaction: ChatInputCommandInteraction, guild: Guild)
         '',
         `A server can subscribe at most ${countLabel(MAX_CHANNELS)}.`,
         'The bot cannot create channels — create one first and run this command again.',
-      ].join('\n')
+      ].join('\n'),
     );
 
   await interaction.editReply({ embeds: [embed] });
@@ -195,7 +202,11 @@ async function handleList(interaction: ChatInputCommandInteraction, guild: Guild
     .setDescription(
       channels.length === 0
         ? ['No channel receives the digest yet.', 'Use `/digest add` to pick one.'].join('\n')
-        : [`Every ${formatInterval(interval)} · ${countLabel(channels.length)} subscribed.`, '', ...lines].join('\n')
+        : [
+            `Every ${formatInterval(interval)} · ${countLabel(channels.length)} subscribed.`,
+            '',
+            ...lines,
+          ].join('\n'),
     );
 
   await interaction.editReply({ embeds: [embed] });
@@ -204,7 +215,10 @@ async function handleList(interaction: ChatInputCommandInteraction, guild: Guild
 /**
  * Set the cadence of the guild.
  */
-async function handleInterval(interaction: ChatInputCommandInteraction, guild: Guild): Promise<void> {
+async function handleInterval(
+  interaction: ChatInputCommandInteraction,
+  guild: Guild,
+): Promise<void> {
   const hours = interaction.options.getInteger('hours', true);
   const minutes = interaction.options.getInteger('minutes') ?? 0;
   const stored = await DigestSettings.setIntervalMinutes(guild.id, hours * 60 + minutes);

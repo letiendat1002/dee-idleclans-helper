@@ -27,7 +27,12 @@ const {
 
 vi.mock('../services/BookRollup.js', () => ({ BookRollup: { run: runMock } }));
 vi.mock('../services/InsightStore.js', () => ({
-  InsightStore: { produce: produceMock, expire: expireMock, undeliveredFor: undeliveredMock, markDelivered: markDeliveredMock },
+  InsightStore: {
+    produce: produceMock,
+    expire: expireMock,
+    undeliveredFor: undeliveredMock,
+    markDelivered: markDeliveredMock,
+  },
 }));
 vi.mock('../services/InsightSettings.js', () => ({
   InsightSettings: {
@@ -36,7 +41,9 @@ vi.mock('../services/InsightSettings.js', () => ({
     removeChannel: removeChannelMock,
   },
 }));
-vi.mock('../services/SnapshotStore.js', () => ({ SnapshotStore: { latestSnapshotAt: latestSnapshotAtMock } }));
+vi.mock('../services/SnapshotStore.js', () => ({
+  SnapshotStore: { latestSnapshotAt: latestSnapshotAtMock },
+}));
 vi.mock('../ui/channel.js', () => ({ canPost: canPostMock }));
 
 import { buildEmbed, MarketInsights, stanza } from './MarketInsights.js';
@@ -68,7 +75,7 @@ describe('stanza', () => {
           lastOfferAt: '2026-11-24T13:31:00Z',
           lastOfferVolume: 64,
         },
-      })
+      }),
     );
 
     expect(text).toContain('No sell orders for 38 hours');
@@ -81,7 +88,9 @@ describe('stanza', () => {
 
   it('says days once the spell passes two of them', () => {
     const text = stanza(
-      insight({ body: { name: 'Elite hammer', ask: 1_000, hours: 92, lastOfferAt: '2026-11-23T13:00:00Z' } })
+      insight({
+        body: { name: 'Elite hammer', ask: 1_000, hours: 92, lastOfferAt: '2026-11-23T13:00:00Z' },
+      }),
     );
 
     expect(text).toContain('No sell orders for 3 days');
@@ -89,7 +98,7 @@ describe('stanza', () => {
 
   it('drops the duration rather than print a wrong one', () => {
     expect(stanza(insight({ body: { name: 'Elite hammer', ask: null } }))).toContain(
-      '**No sell orders** · Elite hammer'
+      '**No sell orders** · Elite hammer',
     );
   });
 });
@@ -113,8 +122,14 @@ describe('buildEmbed', () => {
 
   it('joins the findings with a blank line, in the order it was given', () => {
     const rows = [
-      insight({ id: '1', body: { name: 'First', ask: 1_000, hours: 25, lastOfferAt: '2026-11-26T15:00:00Z' } }),
-      insight({ id: '2', body: { name: 'Second', ask: 2_000, hours: 30, lastOfferAt: '2026-11-25T00:00:00Z' } }),
+      insight({
+        id: '1',
+        body: { name: 'First', ask: 1_000, hours: 25, lastOfferAt: '2026-11-26T15:00:00Z' },
+      }),
+      insight({
+        id: '2',
+        body: { name: 'Second', ask: 2_000, hours: 30, lastOfferAt: '2026-11-25T00:00:00Z' },
+      }),
     ];
     const description = buildEmbed(rows, 60, snapshotAt, null).toJSON().description ?? '';
 
@@ -142,7 +157,10 @@ describe('MarketInsights.tick', () => {
   };
 
   /** A client whose one guild has one text channel the bot may post in. */
-  function clientWith(send: ReturnType<typeof vi.fn>, channels = new Map<string, unknown>()): Client {
+  function clientWith(
+    send: ReturnType<typeof vi.fn>,
+    channels = new Map<string, unknown>(),
+  ): Client {
     const guild = {
       channels: { cache: channels },
       members: { me: { id: 'bot' } },
@@ -188,11 +206,16 @@ describe('MarketInsights.tick', () => {
     expect(undeliveredMock).toHaveBeenCalledWith('20', 3);
     expect(send).toHaveBeenCalledTimes(1);
 
-    const payload = send.mock.calls[0][0] as { flags: number; embeds: Array<{ toJSON(): { title?: string } }> };
+    const payload = send.mock.calls[0][0] as {
+      flags: number;
+      embeds: Array<{ toJSON(): { title?: string } }>;
+    };
     expect(payload.flags).toBe(4096);
     expect(payload.embeds[0].toJSON().title).toContain('Market Insight');
     expect(markDeliveredMock).toHaveBeenCalledWith('20', ['1']);
-    expect(send.mock.invocationCallOrder[0]).toBeLessThan(markDeliveredMock.mock.invocationCallOrder[0]);
+    expect(send.mock.invocationCallOrder[0]).toBeLessThan(
+      markDeliveredMock.mock.invocationCallOrder[0],
+    );
     expect(markSentMock).toHaveBeenCalledWith('10', '20');
   });
 
@@ -261,7 +284,9 @@ describe('MarketInsights.tick', () => {
     listSubscriptionsMock.mockResolvedValue([SUBSCRIPTION]);
     undeliveredMock.mockResolvedValue([insight()]);
 
-    await expect(MarketInsights.tick(clientWith(send, new Map([['20', { send }]])), NOW)).resolves.toBeUndefined();
+    await expect(
+      MarketInsights.tick(clientWith(send, new Map([['20', { send }]])), NOW),
+    ).resolves.toBeUndefined();
 
     expect(markSentMock).not.toHaveBeenCalled();
     expect(removeChannelMock).not.toHaveBeenCalled();

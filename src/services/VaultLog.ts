@@ -181,7 +181,7 @@ export function parseVaultTiers(message: string): {
   toTier: number | null;
 } {
   const match = /\s*(?:\(tier (\d+)\)|from tier (\d+) to tier (\d+)|from tier (\d+))\.?\s*$/.exec(
-    message
+    message,
   );
   if (!match) return { fromTier: null, toTier: null };
   if (match[1] !== undefined) return { fromTier: null, toTier: Number(match[1]) };
@@ -205,7 +205,8 @@ export function parseVaultLine(message: string, memberUsername: string): ParsedV
   if (move) return { kind: 'move', quantity: Number(move[1]), itemName: move[2], ...tiers };
 
   const deposit = DEPOSIT_RE.exec(line);
-  if (deposit) return { kind: 'deposit', quantity: Number(deposit[1]), itemName: deposit[2], ...tiers };
+  if (deposit)
+    return { kind: 'deposit', quantity: Number(deposit[1]), itemName: deposit[2], ...tiers };
 
   const withdraw = WITHDRAW_RE.exec(line);
   if (withdraw) {
@@ -227,9 +228,7 @@ export function looksLikeVaultLine(message: string): boolean {
 
 /** The key of an entry: the same member, message and moment are the same entry. */
 export function eventKey(memberUsername: string, message: string, timestamp: string): string {
-  return createHash('sha256')
-    .update(`${memberUsername}|${message}|${timestamp}`)
-    .digest('hex');
+  return createHash('sha256').update(`${memberUsername}|${message}|${timestamp}`).digest('hex');
 }
 
 /** Read one entry of the clan log, or null when it is not a vault entry. */
@@ -268,13 +267,11 @@ export class VaultLog {
     guildId: string,
     channelId: string,
     clanName: string,
-    userId: string
+    userId: string,
   ): Promise<VaultSubscription> {
     const existing = await VaultLog.listSubscriptions(guildId);
 
-    const known = existing.find(
-      (row) => row.channelId === channelId && row.clanName === clanName
-    );
+    const known = existing.find((row) => row.channelId === channelId && row.clanName === clanName);
     if (known) return known;
 
     const channels = new Set(existing.map((row) => row.channelId));
@@ -282,7 +279,7 @@ export class VaultLog {
       throw new DeeError(
         `A server can subscribe at most ${MAX_VAULT_CHANNELS_PER_GUILD} channels to the clan vault. Remove one first.`,
         'E1',
-        ErrCodes.INVALID_INPUT
+        ErrCodes.INVALID_INPUT,
       );
     }
 
@@ -290,13 +287,19 @@ export class VaultLog {
       `INSERT INTO vault_channels (guild_id, channel_id, clan_name, created_by)
        VALUES ($1, $2, $3, $4)
        ON CONFLICT (guild_id, channel_id, clan_name) DO NOTHING`,
-      [guildId, channelId, clanName, userId]
+      [guildId, channelId, clanName, userId],
     );
 
     const rows = await VaultLog.readSubscription(guildId, channelId, clanName);
     return (
-      rows[0] ??
-      { guildId, channelId, clanName, createdBy: userId, createdAt: new Date(), lastPostedAt: null }
+      rows[0] ?? {
+        guildId,
+        channelId,
+        clanName,
+        createdBy: userId,
+        createdAt: new Date(),
+        lastPostedAt: null,
+      }
     );
   }
 
@@ -309,7 +312,7 @@ export class VaultLog {
   static async unsubscribe(guildId: string, channelId: string, clanName: string): Promise<number> {
     const res = await query(
       'DELETE FROM vault_channels WHERE guild_id = $1 AND channel_id = $2 AND clan_name = $3',
-      [guildId, channelId, clanName]
+      [guildId, channelId, clanName],
     );
 
     return res.rowCount ?? 0;
@@ -323,19 +326,17 @@ export class VaultLog {
    * deleted by mistake.
    */
   static async removeChannel(guildId: string, channelId: string): Promise<number> {
-    const res = await query(
-      'DELETE FROM vault_channels WHERE guild_id = $1 AND channel_id = $2',
-      [guildId, channelId]
-    );
+    const res = await query('DELETE FROM vault_channels WHERE guild_id = $1 AND channel_id = $2', [
+      guildId,
+      channelId,
+    ]);
 
     return res.rowCount ?? 0;
   }
 
   /** Remove every row of a channel, whatever guild or clan it belonged to. */
   static async removeChannelById(channelId: string): Promise<number> {
-    const res = await query('DELETE FROM vault_channels WHERE channel_id = $1', [
-      channelId,
-    ]);
+    const res = await query('DELETE FROM vault_channels WHERE channel_id = $1', [channelId]);
 
     return res.rowCount ?? 0;
   }
@@ -346,7 +347,7 @@ export class VaultLog {
       `SELECT guild_id, channel_id, clan_name, created_by, created_at, last_post_at
        FROM vault_channels WHERE guild_id = $1
        ORDER BY clan_name, created_at, channel_id`,
-      [guildId]
+      [guildId],
     );
 
     return res.rows.map(toSubscription);
@@ -355,7 +356,7 @@ export class VaultLog {
   /** Return the names of every clan a guild or a channel follows. */
   static async listClans(): Promise<string[]> {
     const res = await query<{ clan_name: string }>(
-      'SELECT DISTINCT clan_name FROM vault_channels ORDER BY clan_name'
+      'SELECT DISTINCT clan_name FROM vault_channels ORDER BY clan_name',
     );
 
     return res.rows.map((row) => row.clan_name);
@@ -367,7 +368,7 @@ export class VaultLog {
       `SELECT guild_id, channel_id, clan_name, created_by, created_at, last_post_at
        FROM vault_channels WHERE clan_name = $1
        ORDER BY guild_id, channel_id`,
-      [clanName]
+      [clanName],
     );
 
     return res.rows.map(toSubscription);
@@ -384,7 +385,7 @@ export class VaultLog {
   static async recordNewEvents(
     clanName: string,
     entries: ClanLogEntry[],
-    since: Date
+    since: Date,
   ): Promise<VaultEvent[]> {
     const events: VaultEvent[] = [];
 
@@ -421,7 +422,7 @@ export class VaultLog {
         events.map((event) => event.itemName),
         events.map((event) => event.quantity),
         events.map((event) => event.happenedAt),
-      ]
+      ],
     );
 
     return res.rows
@@ -450,7 +451,7 @@ export class VaultLog {
        WHERE clan_name = $1
        ORDER BY happened_at DESC, event_key DESC
        LIMIT $2`,
-      [clanName, limit]
+      [clanName, limit],
     );
 
     return res.rows.map(toEvent).reverse();
@@ -477,7 +478,7 @@ export class VaultLog {
     }>(
       `SELECT message, kind, item_name, quantity, happened_at
        FROM vault_events WHERE clan_name = $1 ORDER BY happened_at ASC`,
-      [clanName]
+      [clanName],
     );
 
     const rows = res.rows;
@@ -511,20 +512,17 @@ export class VaultLog {
           .filter(([, net]) => net !== 0)
           .sort(
             ([leftName, leftNet], [rightName, rightNet]) =>
-              Math.abs(rightNet) - Math.abs(leftNet) || leftName.localeCompare(rightName)
+              Math.abs(rightNet) - Math.abs(leftNet) || leftName.localeCompare(rightName),
           );
         const shown = sorted.slice(0, MAX_TIER_ITEMS).map(([itemName, net]) => ({ itemName, net }));
         return { tier, items: shown, omitted: sorted.length - shown.length };
       })
       .filter((tier) => tier.items.length > 0);
 
-    const since = rows.reduce(
-      (oldest, row) => {
-        const moment = toDate(row.happened_at);
-        return moment < oldest ? moment : oldest;
-      },
-      toDate(rows[0].happened_at)
-    );
+    const since = rows.reduce((oldest, row) => {
+      const moment = toDate(row.happened_at);
+      return moment < oldest ? moment : oldest;
+    }, toDate(rows[0].happened_at));
 
     return { since, tiers };
   }
@@ -538,7 +536,7 @@ export class VaultLog {
   static async undeliveredFor(
     clanName: string,
     channelId: string,
-    since: Date
+    since: Date,
   ): Promise<VaultEvent[]> {
     const res = await query<VaultEventDbRow>(
       `SELECT e.clan_name, e.event_key, e.member_username, e.message, e.kind, e.item_name, e.quantity, e.happened_at
@@ -550,7 +548,7 @@ export class VaultLog {
            WHERE d.clan_name = e.clan_name AND d.event_key = e.event_key AND d.channel_id = $3
          )
        ORDER BY e.happened_at, e.event_key`,
-      [clanName, since, channelId]
+      [clanName, since, channelId],
     );
 
     return res.rows.map(toEvent);
@@ -562,7 +560,7 @@ export class VaultLog {
   static async markDelivered(
     clanName: string,
     eventKeys: string[],
-    channelId: string
+    channelId: string,
   ): Promise<void> {
     if (eventKeys.length === 0) return;
 
@@ -570,7 +568,7 @@ export class VaultLog {
       `INSERT INTO vault_deliveries (clan_name, event_key, channel_id)
        SELECT $1, t, $3 FROM unnest($2::text[]) AS t
        ON CONFLICT DO NOTHING`,
-      [clanName, eventKeys, channelId]
+      [clanName, eventKeys, channelId],
     );
   }
 
@@ -579,14 +577,14 @@ export class VaultLog {
     await query(
       `UPDATE vault_channels SET last_post_at = NOW()
        WHERE guild_id = $1 AND channel_id = $2 AND clan_name = $3`,
-      [guildId, channelId, clanName]
+      [guildId, channelId, clanName],
     );
   }
 
   static async pruneOlderThanDays(days: number): Promise<number> {
     const res = await query(
       "DELETE FROM vault_events WHERE happened_at < NOW() - ($1::int * INTERVAL '1 day')",
-      [days]
+      [days],
     );
 
     await query(
@@ -594,7 +592,7 @@ export class VaultLog {
        WHERE NOT EXISTS (
          SELECT 1 FROM vault_events e
          WHERE e.clan_name = d.clan_name AND e.event_key = d.event_key
-       )`
+       )`,
     );
 
     const deleted = res.rowCount ?? 0;
@@ -607,13 +605,13 @@ export class VaultLog {
   private static async readSubscription(
     guildId: string,
     channelId: string,
-    clanName: string
+    clanName: string,
   ): Promise<VaultSubscription[]> {
     const res = await query<VaultChannelDbRow>(
       `SELECT guild_id, channel_id, clan_name, created_by, created_at, last_post_at
        FROM vault_channels
        WHERE guild_id = $1 AND channel_id = $2 AND clan_name = $3`,
-      [guildId, channelId, clanName]
+      [guildId, channelId, clanName],
     );
 
     return res.rows.map(toSubscription);

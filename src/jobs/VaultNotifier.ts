@@ -96,7 +96,8 @@ const VAULT_GROUPS: ReadonlyArray<{ kind: VaultEventKind; label: string }> = [
 export function formatVaultLine(event: VaultEvent): string {
   if (event.kind === 'other') return event.message;
 
-  const verb = event.kind === 'deposit' ? 'added' : event.kind === 'withdraw' ? 'withdrew' : 'moved';
+  const verb =
+    event.kind === 'deposit' ? 'added' : event.kind === 'withdraw' ? 'withdrew' : 'moved';
   const quantity = event.quantity.toLocaleString('en-US');
   const counted = event.itemName.toLowerCase() === 'gold' ? quantity : `${quantity}x`;
   const line = `${event.memberUsername} ${verb} **${counted} ${event.itemName}**`;
@@ -105,7 +106,11 @@ export function formatVaultLine(event: VaultEvent): string {
   const clock = event.happenedAt.toISOString().slice(5, 16).replace('T', ' ');
 
   const body =
-    event.kind === 'withdraw' ? line + out : event.kind === 'move' ? line + out + into : line + into;
+    event.kind === 'withdraw'
+      ? line + out
+      : event.kind === 'move'
+        ? line + out + into
+        : line + into;
 
   return `\`${clock}\` ${body}`;
 }
@@ -143,7 +148,7 @@ export function vaultRollupLines(rollup: VaultRollup): string[] {
   for (const tier of rollup.tiers) {
     const items = tier.items.map(
       (item) =>
-        `${item.net > 0 ? '+' : '-'}${Math.abs(item.net).toLocaleString('en-US')} ${item.itemName}`
+        `${item.net > 0 ? '+' : '-'}${Math.abs(item.net).toLocaleString('en-US')} ${item.itemName}`,
     );
     const tail = tier.omitted > 0 ? ` · ${tier.omitted} more items` : '';
     lines.push(`Vault ${tier.tier} · ${items.join(' · ')}${tail}`);
@@ -251,7 +256,7 @@ export class VaultNotifier {
 
     const since = targets.reduce(
       (oldest, target) => (target.createdAt < oldest ? target.createdAt : oldest),
-      targets[0].createdAt
+      targets[0].createdAt,
     );
     await VaultLog.recordNewEvents(clanName, entries, since);
 
@@ -279,7 +284,7 @@ export class VaultNotifier {
         await VaultLog.markDelivered(
           clanName,
           batch.map((event) => event.eventKey),
-          target.channelId
+          target.channelId,
         );
         await VaultLog.markPosted(target.guildId, target.channelId, clanName);
         channels += 1;
@@ -303,7 +308,7 @@ export class VaultNotifier {
    */
   private static async postableChannel(
     client: Client,
-    target: VaultSubscription
+    target: VaultSubscription,
   ): Promise<SendableChannels | null> {
     const guild = client.guilds.cache.get(target.guildId);
     // A guild missing from the cache is transient (a gateway reconnect, a cold
@@ -336,7 +341,7 @@ export class VaultNotifier {
     clanName: string,
     events: VaultEvent[],
     avatarUrl: string | null,
-    rollup: VaultRollup
+    rollup: VaultRollup,
   ): EmbedBuilder {
     return new EmbedBuilder()
       .setColor(COLORS.brand)

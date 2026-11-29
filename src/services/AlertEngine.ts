@@ -64,7 +64,8 @@ export function detectSignals(inputs: SignalInput[]): PriceSignal[] {
 
     const position = (input.currentAsk - lo) / (hi - lo);
 
-    if (!(position <= SIGNAL_CONFIG.positionEdge || position >= 1 - SIGNAL_CONFIG.positionEdge)) continue;
+    if (!(position <= SIGNAL_CONFIG.positionEdge || position >= 1 - SIGNAL_CONFIG.positionEdge))
+      continue;
 
     signals.push({
       itemId: input.itemId,

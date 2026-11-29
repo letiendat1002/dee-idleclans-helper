@@ -1,32 +1,41 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 
-const { logger, safeReply, check, list, latestQuotesFor, latestSnapshotAt, getByIds, removeById } = vi.hoisted(() => ({
-  logger: { debug: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn() },
-  safeReply: vi.fn(),
-  check: vi.fn(),
-  list: vi.fn(),
-  latestQuotesFor: vi.fn(),
-  latestSnapshotAt: vi.fn(),
-  getByIds: vi.fn(),
-  removeById: vi.fn(),
-}));
+const { logger, safeReply, check, list, latestQuotesFor, latestSnapshotAt, getByIds, removeById } =
+  vi.hoisted(() => ({
+    logger: { debug: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn() },
+    safeReply: vi.fn(),
+    check: vi.fn(),
+    list: vi.fn(),
+    latestQuotesFor: vi.fn(),
+    latestSnapshotAt: vi.fn(),
+    getByIds: vi.fn(),
+    removeById: vi.fn(),
+  }));
 
 vi.mock('../utils/logger.js', () => ({ createLogger: () => logger }));
 vi.mock('../ui/reply.js', () => ({ safeReply }));
 import { ICONS } from '../ui/theme.js';
 vi.mock('../utils/RateLimiter.js', () => ({ rateLimiter: { check } }));
 vi.mock('../services/ItemCatalogue.js', () => ({ ItemCatalogue: { getByIds } }));
-vi.mock('../services/SnapshotStore.js', () => ({ SnapshotStore: { latestQuotesFor, latestSnapshotAt } }));
+vi.mock('../services/SnapshotStore.js', () => ({
+  SnapshotStore: { latestQuotesFor, latestSnapshotAt },
+}));
 vi.mock('../services/WatchlistService.js', () => ({ WatchlistService: { list, removeById } }));
 
-import { MessageFlags, type ChatInputCommandInteraction, type StringSelectMenuInteraction } from 'discord.js';
+import {
+  MessageFlags,
+  type ChatInputCommandInteraction,
+  type StringSelectMenuInteraction,
+} from 'discord.js';
 import { DeeError } from '../utils/errors.js';
 import { handle, handleWatchlistMenu } from './watchlist.js';
 
 interface ComponentsPayload {
   content?: string;
   embeds?: Array<{ toJSON(): { title?: string; description?: string; footer?: { text: string } } }>;
-  components?: Array<{ toJSON(): { components: Array<{ options?: Array<{ label: string; value: string }> }> } }>;
+  components?: Array<{
+    toJSON(): { components: Array<{ options?: Array<{ label: string; value: string }> }> };
+  }>;
 }
 
 /** The interaction members `/watchlist` reads. */
@@ -225,7 +234,7 @@ describe('/watchlist select menu', () => {
       expect.objectContaining({
         embeds: expect.any(Array),
         components: expect.any(Array),
-      })
+      }),
     );
   });
 

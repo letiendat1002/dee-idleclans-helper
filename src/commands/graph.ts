@@ -107,7 +107,7 @@ export const builder = new SlashCommandBuilder()
       .setName('item')
       .setDescription('An item’s average traded price over the last day, week, month or year')
       .addStringOption((opt) =>
-        opt.setName('item').setDescription('Item name').setRequired(true).setAutocomplete(true)
+        opt.setName('item').setDescription('Item name').setRequired(true).setAutocomplete(true),
       )
       .addStringOption((opt) =>
         opt
@@ -117,9 +117,9 @@ export const builder = new SlashCommandBuilder()
             { name: '24h', value: '24h' },
             { name: '7d', value: '7d' },
             { name: '30d', value: '30d' },
-            { name: '1y', value: '1y' }
-          )
-      )
+            { name: '1y', value: '1y' },
+          ),
+      ),
   );
 
 /**
@@ -133,7 +133,7 @@ export const builder = new SlashCommandBuilder()
 async function renderCard(
   item: ItemRow,
   range: GraphRange,
-  avatarUrl: string | null
+  avatarUrl: string | null,
 ): Promise<ChannelCard> {
   const bucket = RANGE_BUCKET[range];
   const base = new EmbedBuilder()
@@ -183,16 +183,17 @@ async function renderCard(
   const totalVolume = points.reduce((sum, point) => sum + point.volume, 0);
   const span = `${stamp(points[0].at, range)} → ${stamp(last.at, range)}`;
 
-  const lines: string[] = [
-    `-# Average traded price per ${bucket}; the bars are units traded.`,
-  ];
+  const lines: string[] = [`-# Average traded price per ${bucket}; the bars are units traded.`];
 
   if (change !== null && traded !== null) {
-    lines.push(`**${change}** over ${RANGE_LABEL[range]} · traded ${formatMoney(traded.low)} to ${formatMoney(traded.high)}`);
+    lines.push(
+      `**${change}** over ${RANGE_LABEL[range]} · traded ${formatMoney(traded.low)} to ${formatMoney(traded.high)}`,
+    );
   }
 
   const summary: Array<[string, string]> = [['last', formatMoney(last.avg)]];
-  if (traded !== null) summary.push(['low', formatMoney(traded.low)], ['high', formatMoney(traded.high)]);
+  if (traded !== null)
+    summary.push(['low', formatMoney(traded.low)], ['high', formatMoney(traded.high)]);
   summary.push(['volume', `${formatUnits(totalVolume)} units`]);
   lines.push('```', ...summary.map(([label, value]) => `${label.padEnd(6)} ${value}`), '```');
   lines.push(`-# ${points.length} buckets of ${bucket} · ${span} UTC`);
@@ -222,7 +223,7 @@ async function renderCard(
  */
 export function rangeControls(
   itemId: number,
-  range: GraphRange
+  range: GraphRange,
 ): ActionRowBuilder<StringSelectMenuBuilder | ButtonBuilder>[] {
   const menu = new StringSelectMenuBuilder()
     .setCustomId(`graph:range:${itemId}`)
@@ -233,7 +234,7 @@ export function rangeControls(
         description: `one point per ${RANGE_BUCKET[value]}`,
         value,
         default: value === range,
-      }))
+      })),
     );
 
   return [
@@ -254,7 +255,11 @@ export async function handleRangeMenu(interaction: StringSelectMenuInteraction):
 
     const item = Number.isInteger(itemId) ? await ItemCatalogue.getById(itemId) : null;
     if (!item) {
-      await interaction.editReply({ content: 'Pick an item from the list.', embeds: [], components: [] });
+      await interaction.editReply({
+        content: 'Pick an item from the list.',
+        embeds: [],
+        components: [],
+      });
       return;
     }
 
@@ -282,12 +287,17 @@ export async function handleShareButton(interaction: ButtonInteraction): Promise
   const itemId = Number(itemIdRaw);
   const range = parseRange(rangeRaw);
 
-  await postToChannel(interaction, { command: '/graph', bucket: 'graph' }, `graph:${itemId}:${range}`, async () => {
-    const item = Number.isInteger(itemId) ? await ItemCatalogue.getById(itemId) : null;
-    if (!item) throw userError('That item is gone from the catalogue.', ErrCodes.INVALID_INPUT);
+  await postToChannel(
+    interaction,
+    { command: '/graph', bucket: 'graph' },
+    `graph:${itemId}:${range}`,
+    async () => {
+      const item = Number.isInteger(itemId) ? await ItemCatalogue.getById(itemId) : null;
+      if (!item) throw userError('That item is gone from the catalogue.', ErrCodes.INVALID_INPUT);
 
-    return renderCard(item, range, selfAvatar(interaction));
-  });
+      return renderCard(item, range, selfAvatar(interaction));
+    },
+  );
 }
 
 export async function handle(interaction: ChatInputCommandInteraction): Promise<void> {

@@ -11,11 +11,10 @@ const NOW = new Date('2026-11-27T07:42:00Z');
 const LAST_CLOSED = new Date('2026-11-27T07:00:00Z');
 const HOUR_MS = 3_600_000;
 
-/** Answer the `max(hour)` probe, then the upsert. */
+/** Answer the `max(hour)` probe, then every chunk upsert. */
 function respond(newest: Date | null, written = 12): void {
-  queryMock
-    .mockResolvedValueOnce({ rows: [{ hour: newest }] })
-    .mockResolvedValueOnce({ rowCount: written, rows: [] });
+  queryMock.mockResolvedValueOnce({ rows: [{ hour: newest }] });
+  queryMock.mockResolvedValue({ rowCount: written, rows: [] });
 }
 
 beforeEach(() => {
@@ -29,11 +28,14 @@ describe('BookRollup.run', () => {
     const result = await BookRollup.run(NOW);
 
     expect(result).toEqual({ done: true, hours: 30 * 24 });
-    const [sql, params] = queryMock.mock.calls[1];
+    const chunks = queryMock.mock.calls.slice(1);
+    expect(chunks).toHaveLength(15);
+    const [sql, params] = chunks[0];
     expect(sql).toContain('INSERT INTO book_hourly');
     expect(sql).toContain('ON CONFLICT (item_id, hour) DO UPDATE');
     expect(params[0]).toEqual(new Date(LAST_CLOSED.getTime() - 30 * 24 * HOUR_MS));
-    expect(params[1]).toEqual(LAST_CLOSED);
+    expect(params[1]).toEqual(new Date(LAST_CLOSED.getTime() - 28 * 24 * HOUR_MS));
+    expect(chunks[chunks.length - 1][1][1]).toEqual(LAST_CLOSED);
   });
 
   it('recomputes only the recent hours once the table has memory', async () => {
@@ -55,9 +57,8 @@ describe('BookRollup.run', () => {
   });
 
   it('treats a null rowCount as zero rows written', async () => {
-    queryMock
-      .mockResolvedValueOnce({ rows: [{ hour: null }] })
-      .mockResolvedValueOnce({ rowCount: null, rows: [] });
+    queryMock.mockResolvedValueOnce({ rows: [{ hour: null }] });
+    queryMock.mockResolvedValue({ rowCount: null, rows: [] });
 
     await expect(BookRollup.run(NOW)).resolves.toEqual({ done: true, hours: 720 });
   });

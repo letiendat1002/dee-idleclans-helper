@@ -38,7 +38,7 @@ export class IdleClansApiError extends Error {
   constructor(
     message: string,
     public readonly status: number,
-    public readonly rateLimit?: RateLimitInfo | null
+    public readonly rateLimit?: RateLimitInfo | null,
   ) {
     super(message);
     this.name = 'IdleClansApiError';
@@ -78,7 +78,7 @@ export async function get<T>(path: string, timeoutMs = REQUEST_TIMEOUT_MS): Prom
     throw new IdleClansApiError(
       `Idle Clans API ${res.status} for ${path}: ${body}`,
       res.status,
-      rateLimit
+      rateLimit,
     );
   }
 
@@ -178,11 +178,11 @@ function readOptionalNumber(value: unknown): number | null {
  */
 export async function getPriceAverages(
   itemId: number,
-  timeoutMs = REQUEST_TIMEOUT_MS
+  timeoutMs = REQUEST_TIMEOUT_MS,
 ): Promise<PriceAverages | null> {
   const payload = await get<Record<string, unknown>>(
     `/PlayerMarket/items/prices/latest/comprehensive/${itemId}`,
-    timeoutMs
+    timeoutMs,
   );
 
   const averages: PriceAverages = {
@@ -224,9 +224,12 @@ export interface TradeHistoryRow {
 export async function getTradeHistory(
   itemId: number,
   period: HistoryPeriod,
-  timeoutMs = REQUEST_TIMEOUT_MS
+  timeoutMs = REQUEST_TIMEOUT_MS,
 ): Promise<TradeHistoryRow[] | null> {
-  const payload = await get<unknown>(`/PlayerMarket/items/prices/history/${itemId}?period=${period}`, timeoutMs);
+  const payload = await get<unknown>(
+    `/PlayerMarket/items/prices/history/${itemId}?period=${period}`,
+    timeoutMs,
+  );
   if (!Array.isArray(payload)) return null;
 
   const rows: TradeHistoryRow[] = [];
@@ -276,7 +279,7 @@ let historyWindowCalls = 0;
  */
 export async function getTradeHistoryCached(
   itemId: number,
-  period: HistoryPeriod
+  period: HistoryPeriod,
 ): Promise<TradeHistoryRow[] | null> {
   const key = `dee:history:${itemId}:${period}`;
   const cached = await cacheService.get<TradeHistoryRow[]>(key);

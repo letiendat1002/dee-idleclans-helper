@@ -8,7 +8,9 @@ import {
 } from './advisory.js';
 
 /** Records the SQL it was asked to run and answers with a scripted result. */
-function fakeConn(locked: boolean): LockConn & { calls: Array<{ sql: string; values?: unknown[] }> } {
+function fakeConn(
+  locked: boolean,
+): LockConn & { calls: Array<{ sql: string; values?: unknown[] }> } {
   const calls: Array<{ sql: string; values?: unknown[] }> = [];
   return {
     calls,

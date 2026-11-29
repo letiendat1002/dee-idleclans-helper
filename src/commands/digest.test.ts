@@ -13,7 +13,12 @@ import { ICONS } from '../ui/theme.js';
 vi.mock('../utils/RateLimiter.js', () => ({ rateLimiter: { check } }));
 vi.mock('../db/pool.js', () => ({ query: queryMock, pool: { connect: vi.fn() } }));
 
-import { ChannelType, MessageFlags, type APIEmbed, type ChatInputCommandInteraction } from 'discord.js';
+import {
+  ChannelType,
+  MessageFlags,
+  type APIEmbed,
+  type ChatInputCommandInteraction,
+} from 'discord.js';
 import { DeeError } from '../utils/errors.js';
 import { builder, handle } from './digest.js';
 
@@ -40,7 +45,7 @@ function stubPool(): void {
     if (sql.includes('INSERT INTO digest_channels')) {
       const [guildId, channelId, userId] = params as string[];
       const known = channelRows.some(
-        (row) => row.guild_id === guildId && row.channel_id === channelId
+        (row) => row.guild_id === guildId && row.channel_id === channelId,
       );
       if (!known) {
         channelRows.push({
@@ -60,7 +65,7 @@ function stubPool(): void {
       const [guildId, channelId] = params as string[];
       const before = channelRows.length;
       channelRows = channelRows.filter(
-        (row) => !(row.guild_id === guildId && row.channel_id === channelId)
+        (row) => !(row.guild_id === guildId && row.channel_id === channelId),
       );
       return { rows: [], rowCount: before - channelRows.length };
     }
@@ -68,7 +73,7 @@ function stubPool(): void {
     if (sql.includes('FROM digest_channels') && sql.includes('AND channel_id = $2')) {
       const [guildId, channelId] = params as string[];
       const rows = channelRows.filter(
-        (row) => row.guild_id === guildId && row.channel_id === channelId
+        (row) => row.guild_id === guildId && row.channel_id === channelId,
       );
       return { rows, rowCount: rows.length };
     }
@@ -195,7 +200,11 @@ describe('/digest handle', () => {
   });
 
   it('runs even when the member has no Manage Server, because Discord owns command access', async () => {
-    const { interaction, deferReply } = fake({ memberPermissions: false, botPost: true, subcommand: 'add' });
+    const { interaction, deferReply } = fake({
+      memberPermissions: false,
+      botPost: true,
+      subcommand: 'add',
+    });
 
     await handle(interaction);
 
