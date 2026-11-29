@@ -3,14 +3,18 @@
  *
  * A dev-only tool, run from the repo root with the dev database exported:
  *
- *   npx tsx scripts/insight-measure.ts --periods 30d [--days 30] [--max-cards 2]
+ *   npx tsx scripts/insight-measure.ts --periods 30d [--days 30] [--max-cards 2] [--extreme 0.10,0.05]
  *
  * It replays one UTC day at a time -- `buildFeatures`, `detect` and `choose`
  * exactly as the daily job would -- and prints what the thresholds would have
- * produced: firings per day, the share of claims that still held at the next
- * observation, and how many cards a day the cap would post, each held to the
- * gate (a state claim 0.80, an event claim 0.70, and no verdict below 20
- * firings).
+ * produced: firings per day, what each claim left behind at the observations
+ * after it, and how many cards a day the cap would post, each held to the gate
+ * (a state claim 0.80, an event claim 0.70, and no verdict below 20 firings).
+ *
+ * The `--extreme` sweep reads the same history at several bars of the same
+ * claim. The features are built once and replayed per bar, so a sweep of any
+ * number of bars costs one database read. The bars are the ones a claim is
+ * read against; the other bars of the shipped detector stay where they are.
  *
  * Read-only by construction: one `SELECT` per period, no transaction, no lock,
  * no write of any kind, so it is safe while a backfill is filling the same
@@ -21,14 +25,22 @@ import { closePool, query } from '../src/db/pool.js';
 import { medianReturn } from '../src/services/MarketIndex.js';
 import type { Period, TradeBucket } from '../src/services/TradeBuckets.js';
 import { buildFeatures, type FeatureRow } from '../src/services/insight/features.js';
-import { persistence, type PersistenceSample } from '../src/services/insight/measure.js';
+import {
+  heldAt,
+  persistence,
+  reversion,
+  retention,
+  type PersistenceSample,
+} from '../src/services/insight/measure.js';
 import {
   detect,
+  DEFAULT_THRESHOLDS,
   MIN_BUCKETS_ANY,
   TRUST_MIN,
   type Claim,
   type Finding,
   type PricePattern,
+  type Thresholds,
 } from '../src/services/insight/patterns.js';
 import { choose } from '../src/services/insight/select.js';
 import { median, trust } from '../src/services/insight/stats.js';
@@ -59,6 +71,9 @@ const MIN_FIRINGS = 20;
 /** How many of an item's last buckets one measured day reads. */
 const WINDOW_BUCKETS = 40;
 
+/** How many observations after a finding the sweep reads. */
+const LATER_OBSERVATIONS = 7;
+
 /** One day in milliseconds. */
 const DAY_MS = 86_400_000;
 
@@ -80,24 +95,41 @@ interface Options {
   periods: Period[];
   days: number;
   maxCards: number;
+  extremes: number[];
 }
 
-/** What one pattern did over the measured days. */
+/** What one pattern did at one set of bars. */
 interface PatternStat {
   findings: number;
   samples: PersistenceSample[];
+  held: Array<Array<boolean | null>>;
+  retentions: number[];
+  reversions: number[];
 }
 
-/** Everything one period's replay produced. */
-interface Measurement {
+/** One bar's reading of the whole replay. */
+interface ThresholdStat {
+  stats: Map<PricePattern, PatternStat>;
+  cardsPerDay: number[];
+}
+
+/** One day of the replay: the windows read before it and the features they built. */
+interface DayPass {
+  day: Date;
+  end: number;
+  windows: Map<number, TradeBucket[]>;
+  features: Map<number, FeatureRow>;
+}
+
+/** The whole history, replayed once: the days, the features and the item-days. */
+interface Replay {
   period: Period;
   items: number;
   days: Date[];
+  passes: DayPass[];
   itemsPerDay: number[];
-  trustedItemDays: number;
   itemDays: number;
-  cardsPerDay: number[];
-  stats: Map<PricePattern, PatternStat>;
+  trustedItemDays: number;
 }
 
 /** A command line the tool cannot work with. */
@@ -142,7 +174,22 @@ function parseArgs(argv: string[]): Options {
     throw new UsageError('--max-cards needs a whole number, at least 0');
   }
 
-  return { periods, days, maxCards };
+  const rawExtremes = (flagValue(argv, '--extreme') ?? '0.10')
+    .split(',')
+    .map((value) => value.trim())
+    .filter((value) => value !== '');
+
+  const extremes: number[] = [];
+  for (const raw of rawExtremes) {
+    const value = Number(raw);
+    if (!Number.isFinite(value) || value <= 0 || value >= 1) {
+      throw new UsageError(`--extreme needs a share between 0 and 1, not "${raw}"`);
+    }
+    extremes.push(value);
+  }
+  if (extremes.length === 0) throw new UsageError('--extreme needs at least one share');
+
+  return { periods, days, maxCards, extremes };
 }
 
 /** Convert a stored number to a number, keeping a missing value null. */
@@ -250,16 +297,10 @@ function marketRows(
 /** A zeroed stat for every pattern. */
 function newStats(): Map<PricePattern, PatternStat> {
   const stats = new Map<PricePattern, PatternStat>();
-  for (const pattern of PATTERNS) stats.set(pattern, { findings: 0, samples: [] });
+  for (const pattern of PATTERNS) {
+    stats.set(pattern, { findings: 0, samples: [], held: [], retentions: [], reversions: [] });
+  }
   return stats;
-}
-
-/** One day of the replay: the windows read before it and the features they built. */
-interface DayPass {
-  day: Date;
-  end: number;
-  windows: Map<number, TradeBucket[]>;
-  features: Map<number, FeatureRow>;
 }
 
 /** The item's first feature built after this day, or null when the replay ends first. */
@@ -269,6 +310,27 @@ function featureAfter(passes: DayPass[], index: number, itemId: number): Feature
     if (feature !== undefined) return feature;
   }
   return null;
+}
+
+/**
+ * The item's features at the days after a finding, up to `count` of them.
+ *
+ * A day the item holds no feature on answers null: the observation does not
+ * exist, and an observation that has not happened yet is not evidence against
+ * the claim that was made on the day before it.
+ */
+function laterFeatures(
+  passes: DayPass[],
+  index: number,
+  itemId: number,
+  count: number,
+): Array<FeatureRow | null> {
+  const later: Array<FeatureRow | null> = [];
+  for (let step = 1; step <= count; step += 1) {
+    const pass = passes[index + step];
+    later.push(pass === undefined ? null : (pass.features.get(itemId) ?? null));
+  }
+  return later;
 }
 
 /**
@@ -303,21 +365,40 @@ function sampleFor(
 }
 
 /**
+ * The quantity a claim is about, at one observation.
+ *
+ * A price claim is read on the price, an isolated move on the residual, a
+ * volume regime on the rate, and a run of moves on the direction it points --
+ * the same quantity its own kind is measured on.
+ */
+function quantityOf(kind: Claim['kind'], feature: FeatureRow): number | null {
+  if (kind === 'isolated') return feature.residual;
+  if (kind === 'volume') return feature.unitsPerHour;
+  if (kind === 'streak') return feature.ret === null ? null : Math.sign(feature.ret);
+  return feature.price;
+}
+
+/**
+ * The value a claim is held against.
+ *
+ * A run of moves is a count and not a magnitude, so it is held against the
+ * direction it points -- the same rule the gate reads it by.
+ */
+function claimValueOf(claim: Claim, feature: FeatureRow): number {
+  if (claim.kind === 'streak') return feature.ret === null ? 0 : Math.sign(feature.ret);
+  return claim.value;
+}
+
+/**
  * Replay one period's history, one UTC day at a time.
  *
  * The window is the `days` most recent UTC days that hold a bucket, derived from
  * the newest one. Each day reads every item's last buckets that closed before
  * it, replays the market index from those same buckets, and runs the shipped
- * analysis. A second pass measures each claim against the next day that holds a
- * feature for that item, and counts the cards the picker would have posted. A
- * day without an eligible item or without a finding simply contributes nothing.
+ * analysis. The features do not depend on the bars a claim is read against, so
+ * they are built once here and replayed per bar afterwards.
  */
-function measure(
-  period: Period,
-  byItem: Map<number, TradeBucket[]>,
-  days: number,
-  maxCards: number,
-): Measurement {
+function buildReplay(period: Period, byItem: Map<number, TradeBucket[]>, days: number): Replay {
   const dayKeys = [
     ...new Set(
       [...byItem.values()].flatMap((series) => series.map((bucket) => dayKey(bucket.bucketAt))),
@@ -328,6 +409,10 @@ function measure(
   const measuredDays = dayKeys.map((key) => new Date(`${key}T00:00:00.000Z`));
 
   const passes: DayPass[] = [];
+  const itemsPerDay: number[] = [];
+  let itemDays = 0;
+  let trustedItemDays = 0;
+
   for (const day of measuredDays) {
     const end = day.getTime() + DAY_MS;
 
@@ -354,31 +439,64 @@ function measure(
     }
 
     passes.push({ day, end, windows, features });
-  }
 
-  const stats = newStats();
-  const itemsPerDay: number[] = [];
-  const cardsPerDay: number[] = [];
-  let itemDays = 0;
-  let trustedItemDays = 0;
-
-  for (let index = 0; index < passes.length; index += 1) {
-    const pass = passes[index];
-    const dayFindings: Finding[] = [];
     let participants = 0;
     let trusted = 0;
-
-    for (const [itemId, feature] of pass.features) {
+    for (const feature of features.values()) {
       participants += 1;
       if (feature.trust >= TRUST_MIN) trusted += 1;
+    }
+    itemsPerDay.push(participants);
+    itemDays += participants;
+    trustedItemDays += trusted;
+  }
 
-      const claims = detect(feature);
+  return {
+    period,
+    items: byItem.size,
+    days: measuredDays,
+    passes,
+    itemsPerDay,
+    itemDays,
+    trustedItemDays,
+  };
+}
+
+/**
+ * Read the replay at one set of bars.
+ *
+ * Every finding carries the observations after it, the window it was made
+ * about, the price before the move and the price the claim is about, so the
+ * readings that ask "did it hold", "how much of it survived" and "how much of
+ * it was given back" are all read from the same replay.
+ */
+function measureThreshold(
+  replay: Replay,
+  byItem: Map<number, TradeBucket[]>,
+  thresholds: Thresholds,
+  maxCards: number,
+): ThresholdStat {
+  const stats = newStats();
+  const cardsPerDay: number[] = [];
+
+  for (let index = 0; index < replay.passes.length; index += 1) {
+    const pass = replay.passes[index];
+    const dayFindings: Finding[] = [];
+
+    for (const [itemId, feature] of pass.features) {
+      const claims = detect(feature, thresholds);
       if (claims.length === 0) continue;
 
       const window = pass.windows.get(itemId) ?? [];
       const windowAvgs = pricedAvgs(window);
       const nextPrice = nextObservation(byItem.get(itemId) ?? [], pass.end);
-      const later = featureAfter(passes, index, itemId);
+      const later = featureAfter(replay.passes, index, itemId);
+      const after = laterFeatures(replay.passes, index, itemId, LATER_OBSERVATIONS);
+
+      // The price the claim is about is the price of the day it was made on;
+      // the price before the move is the one before it.
+      const claimPrice = windowAvgs.length > 0 ? windowAvgs[windowAvgs.length - 1] : null;
+      const before = windowAvgs.length > 1 ? windowAvgs[windowAvgs.length - 2] : null;
 
       for (const claim of claims) {
         // The replay has no volume percentile, so the score is the significance
@@ -390,25 +508,33 @@ function measure(
         if (stat === undefined) continue;
         stat.findings += 1;
         stat.samples.push(sampleFor(claim.claim, feature, later, nextPrice, windowAvgs));
+
+        const laterValues = after.map((entry) =>
+          entry === null ? null : quantityOf(claim.claim.kind, entry),
+        );
+        stat.held.push(
+          heldAt(claim.claim.kind, claimValueOf(claim.claim, feature), laterValues, windowAvgs),
+        );
+
+        // A run of moves is a count of moves, not a size a later observation
+        // can be compared with, so it takes no part in the retention.
+        if (claim.claim.kind !== 'streak') {
+          const kept = retention(claim.claim.value, laterValues[0] ?? null);
+          if (kept !== null) stat.retentions.push(kept);
+        }
+
+        const gave =
+          before === null || claimPrice === null
+            ? null
+            : reversion(before, claimPrice, after[2]?.price ?? null);
+        if (gave !== null) stat.reversions.push(gave);
       }
     }
 
-    itemsPerDay.push(participants);
-    itemDays += participants;
-    trustedItemDays += trusted;
     cardsPerDay.push(choose(dayFindings, maxCards, new Map(), pass.day).length);
   }
 
-  return {
-    period,
-    items: byItem.size,
-    days: measuredDays,
-    itemsPerDay,
-    trustedItemDays,
-    itemDays,
-    cardsPerDay,
-    stats,
-  };
+  return { stats, cardsPerDay };
 }
 
 /** The gate a pattern is held to, by the shape of its claim. */
@@ -416,24 +542,16 @@ function gateOf(pattern: PricePattern): number {
   return STATE_PATTERNS.has(pattern) ? GATE.state : GATE.event;
 }
 
-/** A pattern's verdict against its gate, with the number behind it. */
-function verdictOf(
-  pattern: PricePattern,
-  stat: PatternStat,
-): { label: string; detail: string; held: number } {
-  const gate = gateOf(pattern);
-  const held = persistence(stat.samples);
-
+/** A pattern's verdict against its gate, as the cell of the table reads it. */
+function gateCell(pattern: PricePattern, stat: PatternStat): string {
   if (stat.findings < MIN_FIRINGS) {
-    return { label: 'too few firings', detail: `${stat.findings} < ${MIN_FIRINGS} firings`, held };
+    return `too few firings (${stat.findings}<${MIN_FIRINGS})`;
   }
 
+  const gate = gateOf(pattern);
+  const held = persistence(stat.samples);
   const passed = held >= gate;
-  return {
-    label: passed ? 'PASS' : 'FAIL',
-    detail: `${held.toFixed(2)} ${passed ? '>=' : '<'} ${gate.toFixed(2)} over ${stat.findings} firings`,
-    held,
-  };
+  return `${passed ? 'PASS' : 'FAIL'} (${held.toFixed(2)}${passed ? '>=' : '<'}${gate.toFixed(2)})`;
 }
 
 /** A share as a whole percent. */
@@ -441,13 +559,154 @@ function pct(share: number): string {
   return `${(share * 100).toFixed(0)}%`;
 }
 
+/** The share of the findings that held at the n-th observation, and how many were read. */
+function heldShare(
+  held: Array<Array<boolean | null>>,
+  step: number,
+): { share: number | null; count: number } {
+  let heldCount = 0;
+  let counted = 0;
+
+  for (const entry of held) {
+    const value = entry[step];
+    if (value === null || value === undefined) continue;
+    counted += 1;
+    if (value) heldCount += 1;
+  }
+
+  return { share: counted === 0 ? null : heldCount / counted, count: counted };
+}
+
+/** A number, or the word that says there is none. */
+function num2(value: number | null): string {
+  return value === null ? 'n/a' : value.toFixed(2);
+}
+
+/** The largest of a series, or zero when there is none. */
+function maxOf(values: number[]): number {
+  return values.length === 0 ? 0 : Math.max(...values);
+}
+
+/** A share, or the word that says there is none. */
+function shareText(share: number | null): string {
+  return share === null ? 'n/a' : pct(share);
+}
+
+/** Print one bar's reading of the replay, plain text. */
+function printThreshold(
+  replay: Replay,
+  stat: ThresholdStat,
+  extreme: number,
+  measurableDays: number,
+): void {
+  const meanItems = measurableDays === 0 ? 0 : replay.itemDays / measurableDays;
+  const history = stat.stats.get('history_position');
+  const historyFires = measurableDays === 0 ? 0 : (history?.findings ?? 0) / measurableDays;
+
+  console.log(`extreme ${extreme.toFixed(2)} · history_position ${historyFires.toFixed(1)} f/day`);
+  console.log(
+    `  cards/day median ${median(stat.cardsPerDay)} · max ${maxOf(stat.cardsPerDay)} · ` +
+      `${stat.cardsPerDay.filter((count) => count === 0).length} of ${replay.days.length} days produced 0 cards`,
+  );
+  console.log('');
+
+  console.log(
+    'pattern'.padEnd(18) +
+      'fires/day'.padStart(11) +
+      'fires/item/month'.padStart(17) +
+      'held@1'.padStart(8) +
+      'held@3'.padStart(8) +
+      'held@7'.padStart(8) +
+      'lift@1'.padStart(9) +
+      'median retention'.padStart(17) +
+      'median reversion@3'.padStart(19) +
+      '  gate',
+  );
+  console.log('-'.repeat(112));
+
+  for (const pattern of PATTERNS) {
+    const patternStat = stat.stats.get(pattern) ?? {
+      findings: 0,
+      samples: [],
+      held: [],
+      retentions: [],
+      reversions: [],
+    };
+
+    const fires = measurableDays === 0 ? 0 : patternStat.findings / measurableDays;
+    const perItemMonth = meanItems === 0 ? 0 : (fires / meanItems) * 30;
+    const at1 = heldShare(patternStat.held, 0);
+    const at3 = heldShare(patternStat.held, 2);
+    const at7 = heldShare(patternStat.held, 6);
+    const baseRate = replay.itemDays === 0 ? 0 : patternStat.findings / replay.itemDays;
+    const lift = at1.share === null || baseRate === 0 ? null : at1.share / baseRate;
+
+    console.log(
+      pattern.padEnd(18) +
+        fires.toFixed(2).padStart(11) +
+        perItemMonth.toFixed(2).padStart(17) +
+        shareText(at1.share).padStart(8) +
+        shareText(at3.share).padStart(8) +
+        shareText(at7.share).padStart(8) +
+        (lift === null ? 'n/a' : `${lift.toFixed(2)}x`).padStart(9) +
+        num2(patternStat.retentions.length === 0 ? null : median(patternStat.retentions)).padStart(
+          17,
+        ) +
+        num2(patternStat.reversions.length === 0 ? null : median(patternStat.reversions)).padStart(
+          19,
+        ) +
+        `  ${gateCell(pattern, patternStat)}`,
+    );
+  }
+
+  console.log('');
+  console.log('  observations behind the readings');
+  console.log(
+    '  pattern'.padEnd(20) +
+      'held@1'.padStart(8) +
+      'held@3'.padStart(8) +
+      'held@7'.padStart(8) +
+      'retention'.padStart(11) +
+      'reversion@3'.padStart(12) +
+      'base rate'.padStart(11) +
+      'firings'.padStart(9),
+  );
+
+  for (const pattern of PATTERNS) {
+    const patternStat = stat.stats.get(pattern) ?? {
+      findings: 0,
+      samples: [],
+      held: [],
+      retentions: [],
+      reversions: [],
+    };
+
+    const at1 = heldShare(patternStat.held, 0);
+    const at3 = heldShare(patternStat.held, 2);
+    const at7 = heldShare(patternStat.held, 6);
+    const baseRate = replay.itemDays === 0 ? 0 : patternStat.findings / replay.itemDays;
+
+    console.log(
+      `  ${pattern}`.padEnd(20) +
+        String(at1.count).padStart(8) +
+        String(at3.count).padStart(8) +
+        String(at7.count).padStart(8) +
+        String(patternStat.retentions.length).padStart(11) +
+        String(patternStat.reversions.length).padStart(12) +
+        `${(baseRate * 100).toFixed(2)}%`.padStart(11) +
+        String(patternStat.findings).padStart(9),
+    );
+  }
+
+  console.log('');
+}
+
 /** Print one period's measurement to stdout, plain text. */
-function printMeasurement(measurement: Measurement): void {
-  const { period, items, days, itemsPerDay, cardsPerDay, stats } = measurement;
+function printReplay(replay: Replay): void {
+  const { period, items, days, itemsPerDay } = replay;
   const dayCount = days.length;
-  const totalFindings = [...stats.values()].reduce((sum, stat) => sum + stat.findings, 0);
-  const trustedShare =
-    measurement.itemDays === 0 ? 0 : measurement.trustedItemDays / measurement.itemDays;
+  const trustedShare = replay.itemDays === 0 ? 0 : replay.trustedItemDays / replay.itemDays;
+  const measurableDays = itemsPerDay.filter((count) => count > 0).length;
 
   console.log(
     `${period} · window ${dayKey(days[0])} .. ${dayKey(days[dayCount - 1])} · ` +
@@ -456,51 +715,15 @@ function printMeasurement(measurement: Measurement): void {
   console.log(
     `items taking part/day  min ${Math.min(...itemsPerDay)} · ` +
       `median ${median(itemsPerDay).toFixed(1)} · max ${Math.max(...itemsPerDay)} · ` +
+      `mean ${(dayCount === 0 ? 0 : replay.itemDays / dayCount).toFixed(1)} · ` +
       `trust >= ${TRUST_MIN} on ${pct(trustedShare)} of item-days`,
   );
-  console.log('');
   console.log(
-    'pattern'.padEnd(18) +
-      'shape'.padEnd(6) +
-      'findings'.padStart(9) +
-      'firings/day'.padStart(12) +
-      'persistence'.padStart(12) +
-      'share'.padStart(7) +
-      '  gate',
-  );
-  console.log('-'.repeat(88));
-
-  for (const pattern of PATTERNS) {
-    const stat = stats.get(pattern) ?? { findings: 0, samples: [] };
-    const shape = STATE_PATTERNS.has(pattern) ? 'state' : 'event';
-    const share = totalFindings === 0 ? 0 : stat.findings / totalFindings;
-    const { label, held } = verdictOf(pattern, stat);
-    const heldText = stat.findings === 0 ? 'n/a' : pct(held);
-
-    console.log(
-      pattern.padEnd(18) +
-        shape.padEnd(6) +
-        String(stat.findings).padStart(9) +
-        (stat.findings / dayCount).toFixed(2).padStart(12) +
-        heldText.padStart(12) +
-        pct(share).padStart(7) +
-        `  ${label}`,
-    );
-  }
-
-  console.log('');
-  console.log(
-    `cards/day  min ${Math.min(...cardsPerDay)} · median ${median(cardsPerDay)} · ` +
-      `max ${Math.max(...cardsPerDay)} · ` +
-      `${cardsPerDay.filter((count) => count === 0).length} of ${dayCount} days produced 0 cards`,
+    `measurable  ${measurableDays} of ${dayCount} days held a feature · ` +
+      `${replay.itemDays} eligible item-days · ` +
+      `${(measurableDays === 0 ? 0 : replay.itemDays / measurableDays).toFixed(1)} items took part per measurable day`,
   );
   console.log('');
-  console.log('GATE:');
-  for (const pattern of PATTERNS) {
-    const stat = stats.get(pattern) ?? { findings: 0, samples: [] };
-    const { label, detail } = verdictOf(pattern, stat);
-    console.log(`  ${pattern.padEnd(18)}${label.padEnd(17)}${detail}`);
-  }
 }
 
 /** Measure the periods the command line names; the exit code says whether it worked. */
@@ -511,7 +734,8 @@ async function main(): Promise<number> {
   } catch (error) {
     if (error instanceof UsageError) {
       console.error(
-        `${error.message}\nusage: npx tsx scripts/insight-measure.ts --periods 30d [--days 30] [--max-cards 2]`,
+        `${error.message}\nusage: npx tsx scripts/insight-measure.ts --periods 30d ` +
+          `[--days 30] [--max-cards 2] [--extreme 0.10,0.05]`,
       );
       return 2;
     }
@@ -527,7 +751,19 @@ async function main(): Promise<number> {
       continue;
     }
 
-    printMeasurement(measure(period, byItem, options.days, options.maxCards));
+    const replay = buildReplay(period, byItem, options.days);
+    printReplay(replay);
+
+    const measurableDays = replay.itemsPerDay.filter((count) => count > 0).length;
+    for (const extreme of options.extremes) {
+      const thresholds: Thresholds = { ...DEFAULT_THRESHOLDS, extreme };
+      printThreshold(
+        replay,
+        measureThreshold(replay, byItem, thresholds, options.maxCards),
+        extreme,
+        measurableDays,
+      );
+    }
   }
 
   return 0;

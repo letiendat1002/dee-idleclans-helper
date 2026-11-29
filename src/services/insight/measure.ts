@@ -7,6 +7,10 @@
  * least half the move for an event claim. The measurement tool reads the answer
  * per pattern and holds each one to the gate before it may post.
  *
+ * The rest of the module asks what a claim leaves behind: whether it held at
+ * each of the observations after it, how much of its move survived, and how
+ * much of that move was given back.
+ *
  * The module is pure: no clock, no database, no network. The window travels
  * with the sample because a decile has no meaning without it.
  */
@@ -104,4 +108,63 @@ export function persistence(samples: PersistenceSample[]): number {
     if (stillHolds(sample.kind, sample.value, sample.next, sample.window)) held += 1;
   }
   return held / samples.length;
+}
+
+/**
+ * Whether the claim still held at each later observation, in order; null where
+ * the observation does not exist.
+ *
+ * The same question as `stillHolds`, asked of a whole series at once: each
+ * later observation is read on its own terms, and the window the claim was
+ * made about is the window every one of them is read against. An observation
+ * that does not exist answers null rather than false -- history that has not
+ * happened yet is not evidence against the claim, and a mean that counted it
+ * as a failure would measure the calendar rather than the claim.
+ */
+export function heldAt(
+  kind: Claim['kind'],
+  claimValue: number,
+  later: Array<number | null>,
+  window: number[],
+): Array<boolean | null> {
+  return later.map((entry) =>
+    entry === null ? null : stillHolds(kind, claimValue, entry, window),
+  );
+}
+
+/**
+ * The share of a move that survived, ignoring direction: |next| / |claim|.
+ * Null when the claim is 0 or the observation is missing.
+ *
+ * The direction is dropped on purpose: a fall that keeps its size is as much a
+ * surviving move as a rise that does, and the claim never said which way it
+ * pointed. A claim of zero has no size to keep, so it answers null instead of
+ * a number no observation could be compared with.
+ */
+export function retention(claimValue: number, nextValue: number | null): number | null {
+  if (nextValue === null) return null;
+  if (claimValue === 0) return null;
+
+  return Math.abs(nextValue) / Math.abs(claimValue);
+}
+
+/**
+ * The share of the move from `before` to `claim` that `after` gave back:
+ * (claim - after) / (claim - before). Null when the move is 0 or `after` is
+ * missing. Clamped to [0, 1].
+ *
+ * The answer is a share of a move, so it cannot leave [0, 1]: a price that
+ * overshot the level it came from gave the whole move back and more, and it
+ * counts as fully reverted rather than as more than fully reverted, while a
+ * price that kept going the other way gave nothing back. A move of zero has no
+ * share to give, so it answers null.
+ */
+export function reversion(before: number, claim: number, after: number | null): number | null {
+  if (after === null) return null;
+
+  const move = claim - before;
+  if (move === 0) return null;
+
+  const share = (claim - after) / move;
+  return Math.min(Math.max(share, 0), 1);
 }
