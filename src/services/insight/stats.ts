@@ -107,31 +107,6 @@ export function scaleOf(x: number[]): number {
 }
 
 /**
- * The Theil-Sen slope: the middle of the slopes of every pair of points.
- *
- * It does not react to one wild point the way a least-squares slope does, so
- * a price series with one spike still reads its trend. Fewer than two points
- * have no slope, so the answer is 0. A pair that shares an x has no slope
- * either and is left out.
- */
-export function theilSen(xy: Array<[number, number]>): number {
-  if (xy.length < 2) return 0;
-
-  const slopes: number[] = [];
-  for (let i = 0; i < xy.length; i += 1) {
-    for (let j = i + 1; j < xy.length; j += 1) {
-      const [x1, y1] = xy[i];
-      const [x2, y2] = xy[j];
-      if (x2 === x1) continue;
-      slopes.push((y2 - y1) / (x2 - x1));
-    }
-  }
-
-  if (slopes.length === 0) return 0;
-  return median(slopes);
-}
-
-/**
  * A raw beta pulled towards the neutral beta of 1.
  *
  * A beta read from a handful of buckets is mostly noise, so it is shrunk

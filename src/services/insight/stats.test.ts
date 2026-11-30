@@ -1,15 +1,6 @@
 import { describe, it, expect } from 'vitest';
 
-import {
-  mad,
-  median,
-  percentileRank,
-  rangePos,
-  scaleOf,
-  shrinkBeta,
-  theilSen,
-  trust,
-} from './stats.js';
+import { mad, median, percentileRank, rangePos, scaleOf, shrinkBeta, trust } from './stats.js';
 
 describe('median', () => {
   it('takes the middle value of an odd count', () => {
@@ -111,53 +102,6 @@ describe('scaleOf', () => {
 
   it('falls back to 1% of the only value of a single-point series', () => {
     expect(scaleOf([5])).toBeCloseTo(0.01 * 5, 10);
-  });
-});
-
-describe('theilSen', () => {
-  it('reads the slope of a straight line', () => {
-    // Every pair of points on y = 2x + 1 has the slope 2.
-    expect(
-      theilSen([
-        [0, 1],
-        [1, 3],
-        [2, 5],
-        [3, 7],
-      ]),
-    ).toBeCloseTo(2, 10);
-  });
-
-  it('answers 0 for a single point', () => {
-    expect(theilSen([[0, 1]])).toBe(0);
-  });
-
-  it('answers 0 for an empty series', () => {
-    expect(theilSen([])).toBe(0);
-  });
-
-  it('ignores one wild point', () => {
-    // The ten pairwise slopes are six times 1, then 250, 333, 499 and 997;
-    // the middle two are both 1, so the spike does not move the answer.
-    expect(
-      theilSen([
-        [0, 0],
-        [1, 1],
-        [2, 2],
-        [3, 3],
-        [4, 1000],
-      ]),
-    ).toBeCloseTo(1, 10);
-  });
-
-  it('leaves out a pair that shares its x', () => {
-    // The only pair has no slope at all, so there is nothing to take the
-    // middle of.
-    expect(
-      theilSen([
-        [0, 0],
-        [0, 10],
-      ]),
-    ).toBe(0);
   });
 });
 

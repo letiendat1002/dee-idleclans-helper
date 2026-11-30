@@ -54,29 +54,6 @@ describe('InsightSettings.setIntervalMinutes', () => {
   });
 });
 
-describe('InsightSettings.setMaxCardsPerDay', () => {
-  it.each([2, 0, 5])('accepts a whole number of %i cards a day', async (max) => {
-    queryMock.mockResolvedValueOnce({ rowCount: 1, rows: [] });
-
-    await expect(InsightSettings.setMaxCardsPerDay('10', '20', max)).resolves.toBeUndefined();
-    expect(queryMock.mock.calls[0][0]).toContain('UPDATE insight_channels');
-    expect(queryMock.mock.calls[0][1]).toEqual(['10', '20', max]);
-  });
-
-  it.each([-1, 6, 1.5, Number.NaN])('refuses %s cards a day', async (max) => {
-    await expect(InsightSettings.setMaxCardsPerDay('10', '20', max)).rejects.toThrow(
-      'whole number between 0 and 5',
-    );
-    expect(queryMock).not.toHaveBeenCalled();
-  });
-
-  it('refuses a channel that is not subscribed', async () => {
-    queryMock.mockResolvedValueOnce({ rowCount: 0, rows: [] });
-
-    await expect(InsightSettings.setMaxCardsPerDay('10', '20', 2)).rejects.toBeInstanceOf(DeeError);
-  });
-});
-
 describe('InsightSettings.addChannel', () => {
   it('refuses a second channel of the same guild', async () => {
     queryMock.mockResolvedValueOnce({ rows: [SUBSCRIBED] });

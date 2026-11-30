@@ -1,16 +1,14 @@
 /**
  * Market Insights: the scheduler that posts the claims a day makes.
  *
- * Four phases, in order, so a failure in one cannot break the next: roll the
- * closed hours up, make sure the features of the last completed day exist,
- * queue the claims those features make, then post to the channels whose rate
- * cap has elapsed. A day with no claim posts nothing -- silence is a valid
- * answer.
+ * Three phases, in order, so a failure in one cannot break the next: make sure
+ * the features of the last completed day exist, queue the claims those features
+ * make, then post to the channels whose rate cap has elapsed. A day with no
+ * claim posts nothing -- silence is a valid answer.
  */
 import type { Client, SendableChannels } from 'discord.js';
 import { createLogger } from '../utils/logger.js';
 import { canPost } from '../ui/channel.js';
-import { BookRollup } from '../services/BookRollup.js';
 import { InsightSettings, type InsightChannel } from '../services/InsightSettings.js';
 import { InsightStore, type QueuedInsight } from '../services/InsightStore.js';
 import { choose, suppressEchoes } from '../services/insight/select.js';
@@ -55,12 +53,11 @@ export class MarketInsights {
     }
   }
 
-  /** One pass: rollup, build, produce, expire, post. Never re-entered. */
+  /** One pass: build, produce, expire, post. Never re-entered. */
   static async tick(client: Client, now = new Date()): Promise<void> {
     if (MarketInsights.ticking) return;
     MarketInsights.ticking = true;
     try {
-      await BookRollup.run(now);
       await MarketInsights.publish(client, now);
     } catch (err) {
       logger.error('market insights pass failed', {

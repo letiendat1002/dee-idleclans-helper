@@ -21,7 +21,7 @@ completed UTC day.
 | Table                | Holds                                                             | Written by                                  | Read by                                                            |
 | -------------------- | ----------------------------------------------------------------- | ------------------------------------------- | ------------------------------------------------------------------ |
 | `trade_buckets`      | one average, low, high and unit count per item, period and bucket | `TradeIngest.ingestSlice` → `upsertBuckets` | `readBuckets` → `buildFeatures`, `MarketIndex`                     |
-| `market_index_daily` | the median return of trusted items for one UTC day                | `MarketIndex.buildIndex`                    | `FeatureBuild.buildAll`                                            |
+| `market_index_daily` | the median return of trusted items for one UTC day                | nothing yet -- `buildIndex` has no caller   | `FeatureBuild.buildAll` (always reads null)                        |
 | `item_features`      | one feature row per item, period and day (`v2`)                   | `FeatureBuild.buildAll`                     | `InsightStore.featuresFor`, `/insight preview`, the measure script |
 
 `trade_buckets` columns are nullable on purpose: a null `avg`, `low`, `high` or `units` means the
@@ -41,7 +41,13 @@ dropping a missing or non-positive price and anything with `trust < MIN_TRUST = 
 `MIN_CONTRIBUTORS = 10` contributors and writes `method_version = 'v2'`. `FeatureBuild` reads it for
 `30d` only: `marketReturnFor` returns `null` for `1y`.
 
-`item_features` is built for `PERIODS = ['30d', '1y']`, and a window below `MIN_BUCKETS_ANY = 14`
+The index is **not built today**: `MarketIndex.buildIndex` has no caller, `market_index_daily` is
+empty, and every `30d` row therefore carries a null `beta`, `residual` and `multiple`. `isolated_move`
+cannot fire in production; the code and the columns stay for the day the index is wired, and wiring it
+means cutting the window with `windowEndingAt` and fixing `fluctuation` first (the market term is
+inert while the residual is a single day's reading) -- `docs/DEFERRED.md` D32.
+
+`item_features` is built for `INGEST_PERIODS = ['30d', '1y']`, and a window below `MIN_BUCKETS_ANY = 14`
 stores no row. `scan.ts` names `PERIODS: Period[] = ['30d']` as the claim window, and the queue read
 enforces it: `InsightStore.featuresFor`/`hasFeatureDay` take the periods as an argument and filter
 `period = ANY($2::text[])`, so a `1y` row can never reach the detector. A `1y` row also has no market
@@ -67,16 +73,15 @@ pattern, in the order below.
 
 The card is a title, a two-line description and a footer. `renderPublic` sets the title
 `Market Insights — <day>`, puts the fact and the evidence in the description, and keeps provenance in
-the footer. `renderDm` carries the same three lines with no embed. A state claim leads with its
-duration; an event claim leads with the move. A `1y` window would print weeks (`windowUnit`) and
+the footer. A state claim leads with its duration; an event claim leads with the move. A `1y` window would print weeks (`windowUnit`) and
 append ` · weekly buckets` (`bucketUnit`); the gate covers `30d` only.
 
 State claim (`range_low`, `rangePos = 0.04`):
 
 ```text
-Lowest in 37 days · Iron ore
-48g · 29 Nov · 4% of its 37-day range
-37d window · 37 buckets · method v2
+Lowest in 30 days · Iron ore
+48g · 29 Nov · 4% of its 30-day range
+30d window · 30 buckets · method v2
 ```
 
 Event claim (`isolated`, `multiple = 2.4`, `ret < 0`):
@@ -84,7 +89,7 @@ Event claim (`isolated`, `multiple = 2.4`, `ret < 0`):
 ```text
 Trade average fell to 48g · Iron ore
 29 Nov · 2.4× its usual move
-37d window · 37 buckets · method v2
+30d window · 30 buckets · method v2
 ```
 
 ## Selection
@@ -99,12 +104,14 @@ Trade average fell to 48g · Iron ore
   same UTC day; `volume` carries no direction and is never dropped. The pass reads the guild's
   `alert_cooldowns` rows for the days the queue describes (`InsightStore.digestEchoes`) and filters
   the candidates before picking, so a claim the digest already announced is not carded again.
-- **Cooldowns** are `DEFAULT_COOLDOWN_MS = { state: 72 h, event: 24 h }` for `history_position` and an
-  event, enforced twice: in `choose` and in the insert (`STATE_COOLDOWN_MS` / `EVENT_COOLDOWN_MS`).
+- **Cooldowns** are `COOLDOWN_MS = { state: 72 h, event: 24 h }` in `insight/select.ts`, classified by
+  `LEVEL_PATTERNS` (a level fact is a state, a move is an event) and enforced twice: in `choose` and
+  in the `cooldown_ms` the insert stores. `InsightStore` imports the same `cooldownMs(pattern)`, so
+  the picker and the queue cannot drift.
 - **Daily cap** is `max_cards_per_day`, default `DEFAULT_MAX_CARDS_PER_DAY = 2`, bounds
   `MIN_CARDS_PER_DAY = 0` to `MAX_CARDS_PER_DAY = 5` (migration 018). `deliveryState` counts deliveries
-  since 00:00 UTC, and `quota = cap - postedToday`. No `/insight` subcommand sets the cap today;
-  `InsightSettings.setMaxCardsPerDay` exists.
+  since 00:00 UTC, and `quota = cap - postedToday`. No `/insight` subcommand sets the cap today; the
+  cap is the default 2, and the column is what the pass reads.
 - **Rate cap** is `interval_min`, `DEFAULT_INTERVAL_MIN = 240`, `MIN_INTERVAL_MIN = 60`,
   `MAX_INTERVAL_MIN = 1440`. A channel is due when `lastSentAt` is null or elapsed time is at least
   `intervalMin × 60_000`.
@@ -251,9 +258,9 @@ cooldown follows the same split: a level fact waits 72 h (`LEVEL_PATTERNS`), a m
   patterns cannot be judged there; the gate covers `30d` only.
 - **Per-item subscriptions.** Cut from v1: no `insight_watches` table and no three subcommands.
   `/insight item <name>` is phase 2.
-- **No app-side book or vendor work.** `BookRollup.run(now)` still runs on every
-  `MarketInsights.tick` and no insight code reads `book_hourly`; `MarketInsights` never calls the
-  vendor, and `TradeIngest` is driven by `scripts/backfill-trades.ts` only.
+- **No app-side book work.** `book_hourly` keeps the rows it already has and is no longer written:
+  the rollup ran on every `MarketInsights.tick` and nothing read it, so both are gone.
+  `MarketInsights` never calls the vendor; the in-app `TradeIngestJob` does, off-peak (B21).
 - **One daily price source.** `price_daily` and `trade_buckets` both hold daily prices; rows for the
   removed detector may remain in `insights`, and neither is merged or cleaned (Tech debt 1 and 2).
 - **A daily market brief and its retention config** (phase 2), derived weekly history beyond one year

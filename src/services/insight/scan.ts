@@ -16,9 +16,9 @@ import type { InsightSubject } from './render.js';
 /**
  * The window a card may claim about.
  *
- * The daily window is the one that carries claims: the weekly window holds
- * fewer buckets than a claim needs (`MIN_BUCKETS_ANY`), so it never reaches
- * one.
+ * The daily window is the one that carries claims: `InsightStore.featuresFor`
+ * and `hasFeatureDay` read `period = ANY($2::text[])` with this list, so a `1y`
+ * row is never read, whatever it holds.
  */
 export const PERIODS: Period[] = ['30d'];
 
