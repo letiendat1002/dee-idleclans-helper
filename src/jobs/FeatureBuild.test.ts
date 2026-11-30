@@ -30,15 +30,23 @@ let store = new Map<string, TradeBucket[]>();
 /** The INSERT statements the job sent. */
 let inserts: Array<{ sql: string; params: unknown[] }> = [];
 
-/** One item's buckets of one period: a day of trade averages per bucket. */
+/**
+ * One item's buckets of one period: a day of trade averages per bucket.
+ *
+ * The weekly series starts in August so that all fourteen buckets close before
+ * the day the tests build: a bucket dated after `asOf` is not part of the window
+ * (`windowEndingAt`), and a fixture that ignored that would be measuring a
+ * future that no real series has.
+ */
 function bucketsOf(itemId: number, period: Period, count: number): TradeBucket[] {
   const buckets: TradeBucket[] = [];
   const stepDays = period === '1y' ? 7 : 1;
+  const start = period === '1y' ? Date.UTC(2026, 7, 1) : Date.UTC(2026, 9, 1);
   for (let index = 0; index < count; index += 1) {
     buckets.push({
       itemId,
       period,
-      bucketAt: new Date(Date.UTC(2026, 9, 1 + index * stepDays)),
+      bucketAt: new Date(start + index * stepDays * 86_400_000),
       avg: 40 + index,
       low: 35 + index,
       high: 45 + index,
@@ -305,6 +313,26 @@ describe('buildAll', () => {
     expect(typeof daily?.scale).toBe('number');
     expect(daily?.span_days).toBe(13);
     expect(weekly?.span_days).toBe(91);
+  });
+
+  it('ignores a bucket that closed after the day it names', async () => {
+    catalogue = [11];
+    const buckets = bucketsOf(11, '30d', 14);
+    buckets.push({
+      ...buckets[13]!,
+      bucketAt: new Date('2026-12-01T00:00:00Z'),
+      avg: 999,
+      low: 999,
+      high: 999,
+    });
+    store.set('11|30d', buckets);
+
+    await buildAll(NOW);
+
+    const daily = allRows().find((row) => row.period === '30d');
+
+    expect(daily?.price).toBe(53);
+    expect(daily?.buckets).toBe(14);
   });
 
   it('walks the catalogue in batches and reads ten windows at a time', async () => {
