@@ -26,7 +26,11 @@
 import { closePool, query } from '../src/db/pool.js';
 import { medianReturn } from '../src/services/MarketIndex.js';
 import type { Period, TradeBucket } from '../src/services/TradeBuckets.js';
-import { buildFeatures, type FeatureRow } from '../src/services/insight/features.js';
+import {
+  buildFeatures,
+  windowEndingAt,
+  type FeatureRow,
+} from '../src/services/insight/features.js';
 import {
   FLOORS,
   LEVEL_PATTERNS,
@@ -61,9 +65,6 @@ const PATTERNS: PricePattern[] = [
   'volume_regime',
   'timeline_event',
 ];
-
-/** How many of an item's last buckets one measured day reads. */
-const WINDOW_BUCKETS = 40;
 
 /** How many observations after a finding the sweep reads. */
 const LATER_OBSERVATIONS = 7;
@@ -234,11 +235,6 @@ function dayKey(at: Date): string {
   return at.toISOString().slice(0, 10);
 }
 
-/** An item's last buckets that closed before the day ended. */
-function windowOf(series: TradeBucket[], end: number): TradeBucket[] {
-  return series.filter((bucket) => bucket.bucketAt.getTime() < end).slice(-WINDOW_BUCKETS);
-}
-
 /** The trade averages of a window, in the order they were observed. */
 function pricedAvgs(buckets: TradeBucket[]): number[] {
   const avgs: number[] = [];
@@ -362,7 +358,7 @@ function buildReplay(period: Period, byItem: Map<number, TradeBucket[]>, days: n
 
     const windows = new Map<number, TradeBucket[]>();
     for (const [itemId, series] of byItem) {
-      const window = windowOf(series, end);
+      const window = windowEndingAt(series, new Date(end));
       if (window.length > 0) windows.set(itemId, window);
     }
 

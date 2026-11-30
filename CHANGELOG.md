@@ -23,8 +23,8 @@ referenced here; it keeps its own history.
   that flaps inside 30 minutes stays quiet.
 - Price-history insights: the bot stores the vendor's trade buckets, builds one daily feature row per
   item and period, and can post at most two evidence-backed cards a day from four patterns. Every
-  card is a trade average about a named item and a completed day. Posting stays off until the
-  measured gate is met (`docs/MARKET-INSIGHTS.md`).
+  card is a trade average about a named item and a completed day. The measured gate is met; posting
+  stays off until the owner subscribes a channel (`docs/MARKET-INSIGHTS.md`).
 
 ### Changed
 
@@ -37,7 +37,6 @@ referenced here; it keeps its own history.
   moment three answers in a row come back empty and resumes on the next one; the work list _is_ the
   state, so a restart continues where the buckets stop. The production image carries neither
   `scripts/` nor `tsx`, which is why the manual backfill could never keep up.
-
 - A manual deploy keeps its own record: `scripts/deploy.sh` copies everything it prints to
   `deploy.log` in the checkout and stamps each run with the UTC time. The 1.7.2 deploy failed and
   rolled back on 2026-11-29 and the reason was lost with the terminal.
@@ -54,9 +53,6 @@ referenced here; it keeps its own history.
   are queued, so an `isolated_move` or `volume_regime` claim cannot reach a card, and a test fails if
   the set ever disagrees with the recorded measurement. The queue cooldown follows the same
   classification, so a `timeline_event` claim now waits 72 h like the level fact it is.
-
-### Changed
-
 - A market-insight card now talks about the market instead of the filter it came through: the scope
   line reads `Nothing on sale for a day or more · items that actually trade`, and the cadence moved
   to the footer where provenance lives. It claimed "ranked by market volume" while posting items
@@ -68,6 +64,11 @@ referenced here; it keeps its own history.
 
 ### Fixed
 
+- The feature row of a day reads only the buckets that closed before that day: `windowEndingAt` cuts
+  the series at `asOf + 1 day` and keeps the last 40, so the row stamped 29 Nov no longer carries the
+  30 Nov trades (376 of the dev rows did) and a series kept forever cannot grow a "30d" claim into a
+  year. The measurement script now cuts the same window with the same function, so the gate it
+  printed is the window production builds.
 - The picker holds a `timeline_event` claim for 72 h, not 24: `select.cooldownClass` now reads the
   same `LEVEL_PATTERNS` set as the queue, so one classification decides both the queued cooldown and
   the picker's. Before, the CHANGELOG sentence above was true at insert and false at pick.
@@ -81,6 +82,12 @@ referenced here; it keeps its own history.
 
 ### Removed
 
+- `BookRollup` and its tests: it rolled `price_snapshots` into `book_hourly` on every insight tick and
+  nothing read the table. `book_hourly` keeps its rows and stops growing.
+- `renderDm` and `renderBody`: the DM transport has had no caller since per-item following was cut;
+  `renderPublic` builds the card from `bodyLines` directly.
+- `stats.theilSen`: read by nothing.
+- `InsightSettings.setMaxCardsPerDay`: no subcommand called it. The cap stays at 2.
 - `SnapshotStore.dailyHistory()` and its eight tests — no caller since the daily card went away.
   The `price_daily` table stays: `pruneOlderThan` reads it to delete only days already rolled up.
 - The book-state insight detector (`InsightEngine`), its tests, the replay script and the

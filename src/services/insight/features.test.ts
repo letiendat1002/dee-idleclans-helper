@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 
-import { buildFeatures, type FeatureRow } from './features.js';
+import { buildFeatures, windowEndingAt, type FeatureRow } from './features.js';
 import { scaleOf } from './stats.js';
 import type { Period, TradeBucket } from '../TradeBuckets.js';
 
@@ -349,5 +349,27 @@ describe('buildFeatures: the volume, the scale and the span', () => {
 
   it('answers no span for a window of one bucket', () => {
     expect(row({ buckets: daily([100]), minBuckets: 1 }).spanDays).toBe(0);
+  });
+});
+
+describe('windowEndingAt', () => {
+  it('drops a bucket that closed at the end of the day', () => {
+    const kept = windowEndingAt(daily([100, 101, 102, 999]), new Date(START + 3 * DAY_MS));
+
+    expect(kept.map((bucket) => bucket.avg)).toEqual([100, 101, 102]);
+  });
+
+  it('keeps the newest forty buckets when the series is longer', () => {
+    const avgs = Array.from({ length: 45 }, (_, index) => index);
+
+    const kept = windowEndingAt(daily(avgs), new Date(START + 45 * DAY_MS));
+
+    expect(kept).toHaveLength(40);
+    expect(kept[0]?.avg).toBe(5);
+    expect(kept[39]?.avg).toBe(44);
+  });
+
+  it('answers no window for no buckets', () => {
+    expect(windowEndingAt([], new Date(START))).toEqual([]);
   });
 });

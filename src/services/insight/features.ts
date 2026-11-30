@@ -17,7 +17,10 @@ import { mad, median, percentileRank, rangePos, scaleOf, shrinkBeta, trust } fro
 const HOUR_MS = 3_600_000;
 
 /** One day in milliseconds -- the unit a window's span is reported in. */
-const DAY_MS = 86_400_000;
+export const DAY_MS = 86_400_000;
+
+/** The most buckets one window may hold, so a claim never grows past the day it names. */
+export const WINDOW_BUCKETS = 40;
 
 /** The fewest per-bucket rates a volume ratio may be read from. */
 const MIN_VOLUME_RATES = 3;
@@ -33,6 +36,21 @@ const MAD_TO_SIGMA = 1.4826;
 
 /** The method that produced the row, so two methods never mix in one series. */
 const METHOD_VERSION = 'v2';
+
+/**
+ * The buckets that closed before `end`, the newest `WINDOW_BUCKETS` of them.
+ *
+ * The row of a day must describe that day and no other. `trade_buckets` is kept
+ * forever, so without an upper bound the "30d" series would quietly grow into a
+ * year and the row of the 29th would carry the 30th's trades. The measurement
+ * script cuts the same window with this function, so the gate it printed is the
+ * window production builds.
+ */
+export function windowEndingAt(buckets: TradeBucket[], end: Date): TradeBucket[] {
+  return buckets
+    .filter((bucket) => bucket.bucketAt.getTime() < end.getTime())
+    .slice(-WINDOW_BUCKETS);
+}
 
 /** One bucket of the window that carries a real trade average. */
 interface PricedBucket {

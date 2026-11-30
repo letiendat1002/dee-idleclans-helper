@@ -90,8 +90,8 @@ function countLabel(count: number, one: string, many: string): string {
 /**
  * The window in the unit its buckets are actually measured in.
  *
- * A `1y` window is thirteen weekly buckets, so it reads as twelve weeks rather
- * than as 84 days that could be mistaken for daily points (Review Focus 4).
+ * A `1y` window is weekly buckets, so it reads as weeks rather than as days that
+ * could be mistaken for daily points (Review Focus 4).
  */
 function windowUnit(subject: InsightSubject): {
   count: number;
@@ -118,8 +118,8 @@ function direction(ret: number | null): 'rose' | 'fell' | 'moved' {
 /**
  * The weekly-bucket note.
  *
- * A `1y` window is thirteen weekly buckets, so the copy says weekly and never
- * claims the daily unit the buckets do not have (Review Focus 4).
+ * A `1y` window is weekly buckets, so the copy says weekly and never claims the
+ * daily unit the buckets do not have (Review Focus 4).
  */
 function bucketUnit(period: Period): string {
   return period === '1y' ? ' · weekly buckets' : '';
@@ -228,7 +228,7 @@ function footer(subject: InsightSubject): string {
   return `${Math.round(subject.windowDays)}d window · ${Math.round(subject.buckets)} buckets · method v2`;
 }
 
-/** The three body lines, so both transports share one construction. */
+/** The three body lines the one transport prints. */
 function bodyLines(
   finding: Finding,
   subject: InsightSubject,
@@ -242,12 +242,6 @@ function bodyLines(
     evidence: evidence(finding, subject),
     footer: footer(subject),
   };
-}
-
-/** The finding as three lines: the fact, its evidence, and the method footer. */
-export function renderBody(finding: Finding, subject: InsightSubject): string {
-  const lines = bodyLines(finding, subject);
-  return [lines.fact, lines.evidence, lines.footer].join('\n');
 }
 
 /** The finding as one public embed: the fact and its evidence, the footer as provenance. */
@@ -265,9 +259,4 @@ export function renderPublic(
     .setFooter({ text: lines.footer });
 
   return { embeds: [embed] };
-}
-
-/** The finding as a DM: the same body text, with no embed chrome. */
-export function renderDm(finding: Finding, subject: InsightSubject): { content: string } {
-  return { content: renderBody(finding, subject) };
 }

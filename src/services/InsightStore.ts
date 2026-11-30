@@ -37,6 +37,21 @@ const SENT_RETENTION_MS = cooldownMs('history_position');
 /** A queued claim that never earned a slot in a day is not news any more. */
 const QUEUE_TTL = '24 hours';
 
+/**
+ * The claims a channel has not received yet, as a WHERE fragment on `insights i`.
+ *
+ * `$1` is the channel id. A claim older than the channel itself is skipped, so a
+ * server that subscribes at noon never receives the market state of the previous
+ * evening. A post that fails is retried: the delivery table records success.
+ */
+const UNDELIVERED = `i.fired_at > NOW() - INTERVAL '${QUEUE_TTL}'
+         AND i.fired_at >= (
+           SELECT ic.created_at FROM insight_channels ic WHERE ic.channel_id = $1::bigint
+         )
+         AND NOT EXISTS (
+           SELECT 1 FROM insight_deliveries d
+           WHERE d.insight_id = i.id AND d.channel_id = $1
+         )`;
 /** What a queued row carries: the numbers the renderer prints and the claim it makes. */
 interface InsightBody {
   subject: InsightSubject;
@@ -280,25 +295,12 @@ export class InsightStore {
     return (res.rowCount ?? 0) > 0;
   }
 
-  /**
-   * The claims this channel has not received yet.
-   *
-   * A claim older than the channel itself is skipped, so a server that
-   * subscribes at noon never receives the market state of the previous evening.
-   * A post that fails is retried: the delivery table records success.
-   */
+  /** The claims this channel has not received yet (`UNDELIVERED`). */
   static async undeliveredFor(channelId: string): Promise<QueuedInsight[]> {
     const res = await query<QueuedRow>(
       `SELECT i.id, i.item_id, i.pattern, i.score, i.body, i.fired_at
        FROM insights i
-       WHERE i.fired_at > NOW() - INTERVAL '${QUEUE_TTL}'
-         AND i.fired_at >= (
-           SELECT ic.created_at FROM insight_channels ic WHERE ic.channel_id = $1::bigint
-         )
-         AND NOT EXISTS (
-           SELECT 1 FROM insight_deliveries d
-           WHERE d.insight_id = i.id AND d.channel_id = $1
-         )
+       WHERE ${UNDELIVERED}
        ORDER BY i.score DESC, i.fired_at`,
       [channelId],
     );
@@ -416,18 +418,11 @@ export class InsightStore {
     return (queued.rowCount ?? 0) + (sent.rowCount ?? 0);
   }
 
-  /** The claims this channel has not received yet, for its list line. */
+  /** How many of them there are, for the channel's list line (`UNDELIVERED`). */
   static async pendingCount(channelId: string): Promise<number> {
     const res = await query<{ count: string }>(
       `SELECT count(*) AS count FROM insights i
-       WHERE i.fired_at > NOW() - INTERVAL '${QUEUE_TTL}'
-         AND i.fired_at >= (
-           SELECT ic.created_at FROM insight_channels ic WHERE ic.channel_id = $1::bigint
-         )
-         AND NOT EXISTS (
-           SELECT 1 FROM insight_deliveries d
-           WHERE d.insight_id = i.id AND d.channel_id = $1
-         )`,
+       WHERE ${UNDELIVERED}`,
       [channelId],
     );
     return Number(res.rows[0]?.count ?? 0);
