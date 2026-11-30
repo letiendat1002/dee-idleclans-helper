@@ -94,8 +94,9 @@ Trade average fell to 48g · Iron ore
 - **One card per item.** Cooldown survivors collapse to one finding per item (highest score, tie by
   lower item id), then the picker takes one per pattern per round in `PATTERN_ORDER` until `max`.
 - **Echo suppression.** `suppressEchoes` drops a finding the daily digest moved the same way on the
-  same UTC day; `volume` carries no direction and is never dropped. The function has no caller: the
-  shipped pass does not invoke it.
+  same UTC day; `volume` carries no direction and is never dropped. The pass reads the guild's
+  `alert_cooldowns` rows for the days the queue describes (`InsightStore.digestEchoes`) and filters
+  the candidates before picking, so a claim the digest already announced is not carded again.
 - **Cooldowns** are `DEFAULT_COOLDOWN_MS = { state: 72 h, event: 24 h }` for `history_position` and an
   event, enforced twice: in `choose` and in the insert (`STATE_COOLDOWN_MS` / `EVENT_COOLDOWN_MS`).
 - **Daily cap** is `max_cards_per_day`, default `DEFAULT_MAX_CARDS_PER_DAY = 2`, bounds

@@ -322,6 +322,41 @@ export class InsightStore {
   }
 
   /**
+   * The digest signals of a guild that landed on the days these claims describe.
+   *
+   * The digest and the insight channel share a reader, so a card must not repeat
+   * a move the digest announced about the same day. The window is exactly the
+   * UTC days of the claims: a signal from another day describes another day.
+   */
+  static async digestEchoes(
+    guildId: string,
+    findings: Array<{ itemId: number; foundAt: Date }>,
+  ): Promise<Array<{ itemId: number; direction: 'up' | 'down'; day: Date }>> {
+    if (findings.length === 0) return [];
+
+    const DAY = 24 * 60 * 60 * 1000;
+    const days = findings.map((finding) => {
+      const at = finding.foundAt;
+      return Date.UTC(at.getUTCFullYear(), at.getUTCMonth(), at.getUTCDate());
+    });
+    const from = new Date(Math.min(...days));
+    const to = new Date(Math.max(...days) + DAY);
+
+    const res = await query<{ item_id: number; direction: 'up' | 'down'; last_signal_at: Date }>(
+      `SELECT item_id, direction, last_signal_at FROM alert_cooldowns
+       WHERE guild_id = $1::bigint AND direction IN ('up', 'down')
+         AND last_signal_at >= $2 AND last_signal_at < $3`,
+      [guildId, from, to],
+    );
+
+    return res.rows.map((row) => ({
+      itemId: row.item_id,
+      direction: row.direction,
+      day: row.last_signal_at,
+    }));
+  }
+
+  /**
    * Record that a channel accepted these claims, so its next tick skips them.
    *
    * Written after a successful post, like `vault_deliveries`: a refused post is
