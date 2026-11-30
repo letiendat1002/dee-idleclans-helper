@@ -133,9 +133,9 @@ command: it belongs to the `Phoenix` bot in the test guild, and `AGENTS.md` name
 
 Goal: a pattern engine over our own database. It ingests, cleans and rolls up what we already
 store, then posts the strongest patterns on an interval — a separate job with separate state,
-posting to a separate channel: `「💡」idle-market-insight` was created for it, and `idle-market`
-kept the digest (the rename to `idle-market-watch` in the v4 design was not done -- `docs/DEFERRED.md`
-D20).
+posting to a separate channel: `「💡」idle-market-insight` was created for it (the v4 design's plan to
+rename the digest channel was not what shipped, `docs/DEFERRED.md` D20), and the digest channel is
+`idle-market-digest`.
 
 Decisions locked: analysis is DB-only, so the job makes zero HTTP calls and every printed number
 is reproducible in SQL; the cadence is per channel in a new `insight_channels` table, because the
