@@ -95,6 +95,67 @@ export async function upsertBuckets(buckets: TradeBucket[]): Promise<number> {
 }
 
 /**
+ * How old a period's newest bucket may be before the pair counts as stale.
+ *
+ * A weekly window only gets a new bucket once a week, so holding it to the
+ * daily threshold would call every run stale and page the owner for nothing.
+ */
+export function staleLimitMs(period: Period, thresholdMs: number): number {
+  return period === '1y' ? 8 * 86_400_000 : thresholdMs;
+}
+
+/** One pair of item and period that needs work: the cursor of an ingest run. */
+export interface StalePair {
+  itemId: number;
+  period: Period;
+}
+
+/** A row of the work list, as Postgres hands it back. */
+interface StaleRow {
+  item_id: number | string;
+  period: string;
+}
+
+/**
+ * The pairs that need work: the tradeable items whose newest bucket is older
+ * than their window allows, and the pairs that have no bucket at all.
+ *
+ * One statement, read only. The cursor is the data: a pair without a bucket is
+ * work too, so the first run on an empty table fills itself and an interrupted
+ * run resumes where the buckets stop.
+ *
+ * The windows come first, the freshest one before the older ones, so a run that
+ * is cut short leaves the data that moves fastest already stored.
+ */
+export async function stalePairs(
+  now: Date,
+  thresholdMs: number,
+  limit: number,
+): Promise<StalePair[]> {
+  const res = await query<StaleRow>(
+    `SELECT i.item_id, w.period
+     FROM items i
+     CROSS JOIN (VALUES ('1d'::text), ('30d'), ('7d'), ('1y')) AS w(period)
+     LEFT JOIN (
+       SELECT item_id, period, max(bucket_at) AS newest
+       FROM trade_buckets
+       GROUP BY item_id, period
+     ) n ON n.item_id = i.item_id AND n.period = w.period
+     WHERE i.tradeable
+       AND (n.newest IS NULL
+            OR n.newest < $1::timestamptz - CASE
+                 WHEN w.period = '1y' THEN interval '8 days'
+                 ELSE make_interval(secs => $3::double precision)
+               END)
+     ORDER BY array_position(ARRAY['1d','30d','7d','1y'], w.period), i.item_id
+     LIMIT $2`,
+    [now, limit, thresholdMs / 1000],
+  );
+
+  return res.rows.map((row) => ({ itemId: Number(row.item_id), period: row.period as Period }));
+}
+
+/**
  * Read one item's buckets of one period, oldest first.
  *
  * `from` is the lower bound of the window; without it the whole history of the

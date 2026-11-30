@@ -4,7 +4,19 @@ const { queryMock } = vi.hoisted(() => ({ queryMock: vi.fn() }));
 
 vi.mock('../db/pool.js', () => ({ query: queryMock, pool: { connect: vi.fn() } }));
 
-import { readBuckets, upsertBuckets, type TradeBucket } from './TradeBuckets.js';
+import {
+  readBuckets,
+  staleLimitMs,
+  stalePairs,
+  upsertBuckets,
+  type TradeBucket,
+} from './TradeBuckets.js';
+
+/** The moment the staleness tests run at. */
+const NOW = new Date('2026-11-30T00:00:00Z');
+
+/** The threshold the work list is asked with: a day. */
+const THRESHOLD_MS = 24 * 3_600_000;
 
 /** A stored row, shaped the way Postgres hands a `trade_buckets` row back. */
 interface StoredRow {
@@ -272,5 +284,69 @@ describe('readBuckets', () => {
 
     expect(row.bucketAt).toBeInstanceOf(Date);
     expect(row.bucketAt.toISOString()).toBe('2026-11-27T06:30:00.000Z');
+  });
+});
+
+describe('staleLimitMs', () => {
+  it('gives the year window eight days, whatever threshold it is asked with', () => {
+    expect(staleLimitMs('1y', THRESHOLD_MS)).toBe(8 * 86_400_000);
+    expect(staleLimitMs('1y', 60_000)).toBe(8 * 86_400_000);
+  });
+
+  it('holds every other window to the threshold it is asked with', () => {
+    expect(staleLimitMs('1d', THRESHOLD_MS)).toBe(THRESHOLD_MS);
+    expect(staleLimitMs('7d', THRESHOLD_MS)).toBe(THRESHOLD_MS);
+    expect(staleLimitMs('30d', THRESHOLD_MS)).toBe(THRESHOLD_MS);
+  });
+});
+
+describe('stalePairs', () => {
+  /** The work-list statement the service issued, with its parameters. */
+  function statement(): [string, unknown[]] {
+    const call = queryMock.mock.calls.find(([sql]) => String(sql).includes('max(bucket_at)'));
+    return call as [string, unknown[]];
+  }
+
+  beforeEach(() => {
+    queryMock.mockResolvedValue({ rows: [], rowCount: 0 });
+  });
+
+  it('asks for the stale pairs of the tradeable items, freshest window first', async () => {
+    await stalePairs(NOW, THRESHOLD_MS, 200);
+
+    const [sql, params] = statement();
+
+    expect(sql).toContain('i.tradeable');
+    expect(sql).toContain('max(bucket_at)');
+    expect(sql).toContain('array_position');
+    expect(sql).toContain('LIMIT $2');
+    expect(params).toEqual([NOW, 200, THRESHOLD_MS / 1000]);
+  });
+
+  it('maps a row to the pair it names', async () => {
+    queryMock.mockResolvedValue({ rows: [{ item_id: 7, period: '30d' }], rowCount: 1 });
+
+    await expect(stalePairs(NOW, THRESHOLD_MS, 200)).resolves.toEqual([
+      { itemId: 7, period: '30d' },
+    ]);
+  });
+
+  it('reads an item id as a number, not as text', async () => {
+    queryMock.mockResolvedValue({
+      rows: [
+        { item_id: 42, period: '1d' },
+        { item_id: '43', period: '7d' },
+      ],
+      rowCount: 2,
+    });
+
+    const pairs = await stalePairs(NOW, THRESHOLD_MS, 200);
+
+    expect(pairs.map((pair) => pair.itemId)).toEqual([42, 43]);
+    expect(pairs.every((pair) => typeof pair.itemId === 'number')).toBe(true);
+  });
+
+  it('hands back no pair when nothing is stale', async () => {
+    await expect(stalePairs(NOW, THRESHOLD_MS, 200)).resolves.toEqual([]);
   });
 });
