@@ -1,20 +1,42 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 
-const { upsertMock, logger } = vi.hoisted(() => ({
+const { upsertMock, queryMock, logger } = vi.hoisted(() => ({
   upsertMock: vi.fn(),
+  queryMock: vi.fn(),
   logger: { debug: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn() },
 }));
 
-vi.mock('../services/TradeBuckets.js', () => ({ upsertBuckets: upsertMock }));
+vi.mock('../db/pool.js', () => ({ query: queryMock, pool: { connect: vi.fn() } }));
+
+vi.mock('../services/TradeBuckets.js', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../services/TradeBuckets.js')>()),
+  upsertBuckets: upsertMock,
+}));
 
 vi.mock('../utils/logger.js', () => ({ createLogger: () => logger }));
 
 import type { TradeBucket } from '../services/TradeBuckets.js';
 import type { TradeHistoryRow } from '../services/IdleClansApi.js';
-import { ingestSlice, planSlices, type FetchHistory } from './TradeIngest.js';
+import {
+  ingestSlice,
+  isOffPeak,
+  planSlices,
+  TradeIngestJob,
+  type FetchHistory,
+  type TradeSlice,
+} from './TradeIngest.js';
 
 /** The moment the tests run at. */
 const NOW = new Date('2026-11-30T00:00:00Z');
+
+/** A moment inside the off-peak window, when the budget belongs to the bot. */
+const OFF_PEAK = new Date('2026-11-30T23:00:00Z');
+
+/** A moment inside the hours the budget belongs to `/graph`. */
+const BUSY = new Date('2026-11-30T12:00:00Z');
+
+/** The pairs the work list hands back. */
+let workList: Array<{ item_id: number; period: string }> = [];
 
 /** The stored buckets, one row per (item, period, bucket time). */
 const stored = new Map<string, string>();
@@ -64,10 +86,30 @@ function writtenBuckets(): TradeBucket[] {
   return (call?.[0] ?? []) as TradeBucket[];
 }
 
+/** The summary line of the last pass. */
+function summary(): { pairs: number; written: number; failed: number; remaining: number } {
+  const call = logger.info.mock.calls.find(
+    ([, payload]) => typeof payload === 'object' && payload !== null && 'pairs' in payload,
+  );
+  return call?.[1] as { pairs: number; written: number; failed: number; remaining: number };
+}
+
+/** The work list of `count` pairs of one window. */
+function pairsOf(count: number, period = '1d'): Array<{ item_id: number; period: string }> {
+  return Array.from({ length: count }, (_, index) => ({ item_id: index + 1, period }));
+}
+
 beforeEach(() => {
   vi.clearAllMocks();
   stored.clear();
+  workList = [];
   upsertMock.mockImplementation(async (buckets: TradeBucket[]) => storeBuckets(buckets));
+  queryMock.mockImplementation(async (sql: string) => {
+    if (String(sql).includes('max(bucket_at)')) {
+      return { rows: workList, rowCount: workList.length };
+    }
+    return { rows: [], rowCount: 0 };
+  });
 });
 
 afterEach(() => {
@@ -186,7 +228,7 @@ describe('ingestSlice', () => {
 
   it('writes nothing on a second run over the same slice', async () => {
     const fetch: FetchHistory = vi.fn(async () => [historyRow('2026-11-27T00:00:00Z')]);
-    const slice = { itemIds: [7], period: '1d' };
+    const slice: TradeSlice = { itemIds: [7], period: '1d' };
 
     const first = await ingestSlice(slice, fetch, NOW);
     const second = await ingestSlice(slice, fetch, NOW);
@@ -217,5 +259,103 @@ describe('ingestSlice', () => {
     expect(writtenBuckets().map((bucket) => bucket.bucketAt.toISOString())).toEqual([
       '2026-05-01T00:00:00.000Z',
     ]);
+  });
+});
+
+describe('isOffPeak', () => {
+  it('is not off-peak at 21:59 UTC', () => {
+    expect(isOffPeak(new Date('2026-11-30T21:59:00Z'))).toBe(false);
+  });
+
+  it('is off-peak from 22:00 UTC', () => {
+    expect(isOffPeak(new Date('2026-11-30T22:00:00Z'))).toBe(true);
+  });
+
+  it('is off-peak at midnight', () => {
+    expect(isOffPeak(new Date('2026-11-30T00:00:00Z'))).toBe(true);
+  });
+
+  it('is off-peak until 05:59 UTC', () => {
+    expect(isOffPeak(new Date('2026-11-30T05:59:00Z'))).toBe(true);
+  });
+
+  it('is not off-peak from 06:00 UTC', () => {
+    expect(isOffPeak(new Date('2026-11-30T06:00:00Z'))).toBe(false);
+  });
+
+  it('is not off-peak at midday', () => {
+    expect(isOffPeak(new Date('2026-11-30T12:00:00Z'))).toBe(false);
+  });
+});
+
+describe('TradeIngestJob', () => {
+  it('reads nothing at 12:00 UTC', async () => {
+    const fetch: FetchHistory = vi.fn(async () => [historyRow('2026-11-27T00:00:00Z')]);
+
+    await TradeIngestJob.tick(BUSY, fetch);
+
+    expect(queryMock).not.toHaveBeenCalled();
+    expect(fetch).not.toHaveBeenCalled();
+  });
+
+  it('reads the work list and stores what the vendor answers at 23:00', async () => {
+    workList = [{ item_id: 7, period: '1d' }];
+    const fetch: FetchHistory = vi.fn(async () => [historyRow('2026-11-27T00:00:00Z')]);
+
+    await TradeIngestJob.tick(OFF_PEAK, fetch);
+
+    expect(queryMock).toHaveBeenCalledTimes(1);
+    expect(fetch).toHaveBeenCalledWith(7, '1d');
+    expect(writtenBuckets().map((bucket) => bucket.itemId)).toEqual([7]);
+    expect(summary()).toMatchObject({ pairs: 1, written: 1, failed: 0, remaining: 0 });
+  });
+
+  it('stops the run after three null answers in a row and reports what is left', async () => {
+    workList = pairsOf(30);
+    const fetch: FetchHistory = vi.fn(async (itemId: number) =>
+      itemId >= 13 && itemId <= 15 ? null : [historyRow('2026-11-27T00:00:00Z')],
+    );
+
+    await TradeIngestJob.tick(OFF_PEAK, fetch);
+
+    expect(fetch).toHaveBeenCalledTimes(20);
+    expect(summary()).toMatchObject({ pairs: 30, written: 17, failed: 3, remaining: 13 });
+  });
+
+  it('asks the work list again on the next tick, so the run resumes', async () => {
+    workList = [{ item_id: 7, period: '1d' }];
+    const fetch: FetchHistory = vi.fn(async () => [historyRow('2026-11-27T00:00:00Z')]);
+
+    await TradeIngestJob.tick(OFF_PEAK, fetch);
+    await TradeIngestJob.tick(OFF_PEAK, fetch);
+
+    expect(queryMock).toHaveBeenCalledTimes(2);
+    expect(fetch).toHaveBeenCalledTimes(2);
+  });
+
+  it('clears the timer when it stops', async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(OFF_PEAK);
+    const fetch: FetchHistory = vi.fn(async () => [historyRow('2026-11-27T00:00:00Z')]);
+
+    await TradeIngestJob.start(fetch, 60_000);
+    await vi.advanceTimersByTimeAsync(1);
+    const passes = queryMock.mock.calls.length;
+
+    await TradeIngestJob.stop();
+    await vi.advanceTimersByTimeAsync(180_000);
+
+    expect(passes).toBe(1);
+    expect(queryMock.mock.calls.length).toBe(passes);
+  });
+
+  it('catches a slice that throws and does not propagate it', async () => {
+    workList = [{ item_id: 7, period: '1d' }];
+    upsertMock.mockRejectedValue(new Error('the pool is closed'));
+    const fetch: FetchHistory = vi.fn(async () => [historyRow('2026-11-27T00:00:00Z')]);
+
+    await expect(TradeIngestJob.tick(OFF_PEAK, fetch)).resolves.toBeUndefined();
+
+    expect(logger.error).toHaveBeenCalled();
   });
 });
