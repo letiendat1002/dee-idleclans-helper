@@ -82,6 +82,9 @@ referenced here; it keeps its own history.
 
 ### Removed
 
+- The `1d` and `7d` trade buckets (migration `020`): nothing reads them -- the feature build takes
+  `30d` and `1y`, and `/graph` draws from `price_daily` and the raw snapshots. The vendor still
+  serves both windows, so a later ingest can rebuild them if a reader appears.
 - `BookRollup` and its tests: it rolled `price_snapshots` into `book_hourly` on every insight tick and
   nothing read the table. `book_hourly` keeps its rows and stops growing.
 - `renderDm` and `renderBody`: the DM transport has had no caller since per-item following was cut;
