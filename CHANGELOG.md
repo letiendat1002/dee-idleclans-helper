@@ -68,6 +68,9 @@ referenced here; it keeps its own history.
 
 ### Fixed
 
+- The picker holds a `timeline_event` claim for 72 h, not 24: `select.cooldownClass` now reads the
+  same `LEVEL_PATTERNS` set as the queue, so one classification decides both the queued cooldown and
+  the picker's. Before, the CHANGELOG sentence above was true at insert and false at pick.
 - A channel no longer receives a finding that fired before the channel subscribed
   (`InsightStore.undeliveredFor`, G12).
 - A channel the bot can no longer post in keeps its `insight_channels` row: `/insight list` shows

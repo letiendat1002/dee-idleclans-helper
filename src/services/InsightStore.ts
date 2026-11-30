@@ -21,36 +21,21 @@ import {
   type ScannedItem,
 } from './insight/scan.js';
 import type { FeatureRow } from './insight/features.js';
-import { LEVEL_PATTERNS } from './insight/measure.js';
+import { cooldownMs } from './insight/select.js';
 import type { Claim, PricePattern } from './insight/patterns.js';
 import type { InsightSubject } from './insight/render.js';
 import type { Period } from './TradeBuckets.js';
 
 /**
- * How long a claim may not repeat, by the shape of the claim.
+ * How long a sent claim is kept, so the cooldown that reads it still finds it.
  *
- * A state that keeps being true may repeat after three days, a one-off move
- * only after a day. The picker holds a claim to the same two windows
- * (`insight/select.ts`); these are the windows the queue holds a claim back
- * for, so a claim that was already posted is not queued again while it is
- * still fresh.
+ * The longest window of the picker (`insight/select.ts`), which is the one a
+ * level fact waits.
  */
-const STATE_COOLDOWN_MS = 72 * 3_600_000;
-const EVENT_COOLDOWN_MS = 24 * 3_600_000;
+const SENT_RETENTION_MS = cooldownMs('history_position');
 
 /** A queued claim that never earned a slot in a day is not news any more. */
 const QUEUE_TTL = '24 hours';
-
-/**
- * The claim about a level fact, and the claim about a one-off move.
- *
- * A level fact is one the measurement showed can still be true three days
- * later (`LEVEL_PATTERNS`, `docs/MARKET-INSIGHTS.md`), so it waits the long
- * window; a move is news for a day.
- */
-export function cooldownMs(pattern: PricePattern): number {
-  return LEVEL_PATTERNS.has(pattern) ? STATE_COOLDOWN_MS : EVENT_COOLDOWN_MS;
-}
 
 /** What a queued row carries: the numbers the renderer prints and the claim it makes. */
 interface InsightBody {
@@ -426,7 +411,7 @@ export class InsightStore {
       `DELETE FROM insights WHERE status = 'queued' AND fired_at < NOW() - INTERVAL '${QUEUE_TTL}'`,
     );
     const sent = await query(
-      `DELETE FROM insights WHERE status = 'sent' AND sent_at < NOW() - make_interval(secs => ${STATE_COOLDOWN_MS / 1000})`,
+      `DELETE FROM insights WHERE status = 'sent' AND sent_at < NOW() - make_interval(secs => ${SENT_RETENTION_MS / 1000})`,
     );
     return (queued.rowCount ?? 0) + (sent.rowCount ?? 0);
   }
