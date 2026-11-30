@@ -68,6 +68,11 @@ referenced here; it keeps its own history.
 
 ### Fixed
 
+- The feature row of a day reads only the buckets that closed before that day: `windowEndingAt` cuts
+  the series at `asOf + 1 day` and keeps the last 40, so the row stamped 29 Nov no longer carries the
+  30 Nov trades (376 of the dev rows did) and a series kept forever cannot grow a "30d" claim into a
+  year. The measurement script now cuts the same window with the same function, so the gate it
+  printed is the window production builds.
 - A channel no longer receives a finding that fired before the channel subscribed
   (`InsightStore.undeliveredFor`, G12).
 - A channel the bot can no longer post in keeps its `insight_channels` row: `/insight list` shows

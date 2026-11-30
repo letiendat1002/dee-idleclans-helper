@@ -18,7 +18,12 @@ import {
   type TradeBucket,
 } from '../services/TradeBuckets.js';
 import { readIndex } from '../services/MarketIndex.js';
-import { buildFeatures, type FeatureRow } from '../services/insight/features.js';
+import {
+  DAY_MS,
+  buildFeatures,
+  windowEndingAt,
+  type FeatureRow,
+} from '../services/insight/features.js';
 import { MIN_BUCKETS_ANY } from '../services/insight/patterns.js';
 import { createLogger } from '../utils/logger.js';
 
@@ -142,6 +147,11 @@ function insertSql(rowCount: number): string {
 /**
  * The features of one item and period, or null when the window cannot carry them.
  *
+ * The window is the buckets that closed before the day ended: a row stamped
+ * with the 29th must not carry the 30th's trades, and the stored series grows
+ * every day, so the cut and the `WINDOW_BUCKETS` cap are both part of it
+ * (`windowEndingAt`).
+ *
  * The window must hold the fewest buckets the patterns use
  * (`MIN_BUCKETS_ANY`): a window below that floor says nothing about the
  * item's history, so no row is built from it. A read that fails is reported
@@ -155,7 +165,8 @@ async function buildWindow(
 ): Promise<FeatureRow | null> {
   let buckets: TradeBucket[];
   try {
-    buckets = await readBuckets(unit.itemId, unit.period);
+    const end = new Date(asOf.getTime() + DAY_MS);
+    buckets = windowEndingAt(await readBuckets(unit.itemId, unit.period), end);
   } catch (error) {
     logger.warn('trade buckets unavailable', {
       itemId: unit.itemId,
