@@ -31,6 +31,12 @@ referenced here; it keeps its own history.
 - An insight card no longer repeats a move the market digest already announced about the same UTC
   day: the pass reads the guild's `alert_cooldowns` window for the days the queue describes and drops
   those claims before picking.
+- The bot keeps its own trade history current: a scheduler asks which item/window pairs are older
+  than their window allows -- or missing entirely -- and fetches them ten minutes at a time between
+  22:00 and 06:00 UTC, when the vendor's minute budget is not wanted by `/graph`. A pass stops the
+  moment three answers in a row come back empty and resumes on the next one; the work list _is_ the
+  state, so a restart continues where the buckets stop. The production image carries neither
+  `scripts/` nor `tsx`, which is why the manual backfill could never keep up.
 
 - A manual deploy keeps its own record: `scripts/deploy.sh` copies everything it prints to
   `deploy.log` in the checkout and stamps each run with the UTC time. The 1.7.2 deploy failed and
