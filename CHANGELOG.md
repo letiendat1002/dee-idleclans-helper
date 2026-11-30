@@ -65,9 +65,10 @@ referenced here; it keeps its own history.
 ### Fixed
 
 - The feature row of a day reads only the buckets that closed before that day: `windowEndingAt` cuts
-  the series at `asOf + 1 day` and keeps the last 40, so the row stamped 29 Nov no longer carries the
-  30 Nov trades (376 of the dev rows did) and a series kept forever cannot grow a "30d" claim into a
-  year. The measurement script now cuts the same window with the same function, so the gate it
+  the series at `asOf + 1 day` and keeps the last 40, so a build that runs after the next day's bucket
+  lands -- a rebuild, or the first tick after midnight when the ingest has already fetched it -- cannot
+  put the 30 Nov trades in the row stamped 29 Nov, and a series kept forever cannot grow a "30d" claim
+  into a year. The measurement script now cuts the same window with the same function, so the gate it
   printed is the window production builds.
 - The picker holds a `timeline_event` claim for 72 h, not 24: `select.cooldownClass` now reads the
   same `LEVEL_PATTERNS` set as the queue, so one classification decides both the queued cooldown and
