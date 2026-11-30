@@ -231,6 +231,76 @@ describe('the copy contract', () => {
   });
 });
 
+describe('the copy a published card ships', () => {
+  /** A Vietnamese letter, in either case: the card is written in English. */
+  const VIETNAMESE = /[ăâđêôơưĂÂĐÊÔƠƯàáảãạằắẳẵặầấẩẫậèéẻẽẹềếểễệìíỉĩịòóỏõọồốổỗộờớởỡợùúủũụừứửữựỳýỷỹỵ]/;
+
+  /** A word that turns a fact into advice. */
+  const ADVICE = /\b(buy|sell now|should|recommend|advice|profit|guaranteed|best time)\b/i;
+
+  /** A card the engine can publish: the claims it carries and the subject of each. */
+  interface Card {
+    name: string;
+    claims: Array<[Finding, InsightSubject]>;
+  }
+
+  /** One card per pattern, plus the card that carries two claims. */
+  const CARDS: Card[] = [
+    { name: 'history_position, range_low', claims: [[finding('range_low'), subject()]] },
+    {
+      name: 'history_position, range_high',
+      claims: [[finding('range_high'), subject({ rangePos: 0.96 })]],
+    },
+    {
+      name: 'isolated_move',
+      claims: [[finding('isolated'), subject({ multiple: 2.6 })]],
+    },
+    {
+      name: 'volume_regime',
+      claims: [[finding('volume'), subject({ ret: -0.2, unitsPerHour: 130 })]],
+    },
+    { name: 'timeline_event, new_low', claims: [[finding('new_low'), subject()]] },
+    { name: 'timeline_event, streak', claims: [[finding('streak'), subject()]] },
+    {
+      name: 'two claims',
+      claims: [
+        [finding('range_low'), subject()],
+        [finding('isolated'), subject({ multiple: 2.6 })],
+      ],
+    },
+  ];
+
+  /**
+   * Every string a published card shows the reader.
+   *
+   * The title, the description, the footer and the author line are the whole
+   * card, so a word that hides in any of them is caught. A card may carry more
+   * than one claim -- the preview posts a day's claims in one message -- so the
+   * strings of every claim are read together.
+   */
+  function cardText(card: Card): string {
+    return card.claims
+      .map(([found, item]) => {
+        const data = renderPublic(found, item).embeds[0].toJSON();
+        return [
+          data.title ?? '',
+          data.description ?? '',
+          data.footer?.text ?? '',
+          data.author?.name ?? '',
+        ].join('\n');
+      })
+      .join('\n');
+  }
+
+  it.each(CARDS)('speaks no Vietnamese in the $name card', (card) => {
+    expect(cardText(card)).not.toMatch(VIETNAMESE);
+  });
+
+  it.each(CARDS)('gives no advice in the $name card', (card) => {
+    expect(cardText(card)).not.toMatch(ADVICE);
+  });
+});
+
 describe('a price is said once', () => {
   it('does not repeat a price the headline already carries', () => {
     for (const kind of KINDS) {
