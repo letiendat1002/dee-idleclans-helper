@@ -31,6 +31,15 @@ referenced here; it keeps its own history.
 - A manual deploy keeps its own record: `scripts/deploy.sh` copies everything it prints to
   `deploy.log` in the checkout and stamps each run with the UTC time. The 1.7.2 deploy failed and
   rolled back on 2026-11-29 and the reason was lost with the terminal.
+- The insight gate asks what a claim leaves behind instead of whether a spike repeats: a level fact
+  must beat its own base rate twice and still hold three days later, a move must give more than half
+  of itself back or keep more than half its size. The single number it replaces (0.80 state, 0.70
+  event) failed every pattern while saying nothing about whether the claim was true. Measured over
+  30 days of dev history, `history_position` (lift 3.6x, held 53% at three days) and `timeline_event`
+  (4.3x, 48%) pass; `isolated_move` fails (35% given back, 26% of its size kept) and `volume_regime`
+  has 2 firings, which is not a verdict. The bar itself is unchanged at `EXTREME = 0.1`: sweeping it
+  from 0.10 down to 0.005 flattens at 43.7 findings a day, so a tighter bar buys nothing
+  (`docs/MARKET-INSIGHTS.md`).
 
 ### Changed
 

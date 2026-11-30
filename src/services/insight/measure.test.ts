@@ -1,6 +1,16 @@
 import { describe, it, expect } from 'vitest';
 
-import { decileIn, persistence, stillHolds, type PersistenceSample } from './measure.js';
+import {
+  decileIn,
+  heldAt,
+  persistence,
+  reversion,
+  retention,
+  stillHolds,
+  verdict,
+  type PersistenceSample,
+  type Reading,
+} from './measure.js';
 
 /** Ten values, one per decile of a 10..19 range. */
 const RAMPED = Array.from({ length: 10 }, (_, index) => 10 + index);
@@ -129,5 +139,155 @@ describe('persistence', () => {
       sample({ kind: 'isolated', value: 4, next: -2 }),
     ];
     expect(persistence(samples)).toBeCloseTo(1 / 2, 10);
+  });
+});
+
+describe('heldAt', () => {
+  it('answers one entry per later observation, in order', () => {
+    expect(heldAt('range_low', 12, [19, 20], HUNDRED)).toEqual([true, false]);
+  });
+
+  it('keeps a missing observation null instead of false', () => {
+    expect(heldAt('range_low', 12, [null, 20], HUNDRED)).toEqual([null, false]);
+  });
+
+  it('answers an empty series with an empty answer', () => {
+    expect(heldAt('range_low', 12, [], HUNDRED)).toEqual([]);
+  });
+
+  it('reads an event claim on its own rule at each entry', () => {
+    expect(heldAt('isolated', -4, [-2, -1], HUNDRED)).toEqual([true, false]);
+  });
+
+  it('fails an event claim of zero, because there is no move to keep', () => {
+    expect(heldAt('isolated', 0, [3], HUNDRED)).toEqual([false]);
+  });
+
+  it('fails a claim whose observation is missing, and says so', () => {
+    expect(heldAt('range_low', 12, [null], HUNDRED)).toEqual([null]);
+  });
+});
+
+describe('retention', () => {
+  it('answers 1 when the move kept its whole size', () => {
+    expect(retention(4, 4)).toBe(1);
+  });
+
+  it('answers the share of the move that is left', () => {
+    expect(retention(4, 2)).toBeCloseTo(1 / 2, 10);
+  });
+
+  it('ignores the direction of the move', () => {
+    expect(retention(-4, 2)).toBeCloseTo(1 / 2, 10);
+    expect(retention(-4, -2)).toBeCloseTo(1 / 2, 10);
+  });
+
+  it('answers null when the observation is missing', () => {
+    expect(retention(4, null)).toBeNull();
+  });
+
+  it('answers null when the claim has no size to keep', () => {
+    expect(retention(0, 3)).toBeNull();
+  });
+});
+
+describe('reversion', () => {
+  it('answers 1 when the whole move was given back', () => {
+    expect(reversion(100, 120, 100)).toBe(1);
+  });
+
+  it('answers the share of the move that was given back', () => {
+    expect(reversion(100, 120, 110)).toBeCloseTo(1 / 2, 10);
+  });
+
+  it('answers 0 when the move was not given back at all', () => {
+    expect(reversion(100, 120, 120)).toBe(0);
+  });
+
+  it('counts a price that overshot the level it came from as fully reverted', () => {
+    expect(reversion(100, 120, 80)).toBe(1);
+  });
+
+  it('counts a price that kept going the other way as nothing given back', () => {
+    expect(reversion(100, 120, 130)).toBe(0);
+  });
+
+  it('reads a fall the same way as a rise', () => {
+    expect(reversion(120, 100, 110)).toBeCloseTo(1 / 2, 10);
+  });
+
+  it('answers null when the observation is missing', () => {
+    expect(reversion(100, 120, null)).toBeNull();
+  });
+
+  it('answers null when there was no move to give back', () => {
+    expect(reversion(100, 100, 90)).toBeNull();
+  });
+});
+
+/** Every reading a claim could produce, with the ones under test overridden. */
+function reading(over: Partial<Reading> = {}): Reading {
+  return {
+    findings: 100,
+    lift: 3,
+    heldAt3: 0.5,
+    reversion3: 0.5,
+    retention: 0.5,
+    ...over,
+  };
+}
+
+describe('verdict', () => {
+  it('calls a pattern unmeasured below the firing floor, never a pass', () => {
+    expect(verdict('history_position', reading({ findings: 19 }))).toBe('unmeasured');
+    expect(verdict('volume_regime', reading({ findings: 2 }))).toBe('unmeasured');
+  });
+
+  it('passes a level fact on the floor exactly', () => {
+    expect(verdict('history_position', reading({ lift: 2, heldAt3: 0.25 }))).toBe('pass');
+  });
+
+  it('fails a level fact that loses a little lift', () => {
+    expect(verdict('history_position', reading({ lift: 1.99 }))).toBe('fail');
+  });
+
+  it('fails a level fact that stops holding three days later', () => {
+    expect(verdict('timeline_event', reading({ heldAt3: 0.24 }))).toBe('fail');
+  });
+
+  it('passes a move on reversion alone', () => {
+    expect(verdict('isolated_move', reading({ reversion3: 0.6, retention: 0.1 }))).toBe('pass');
+  });
+
+  it('passes a move on retention alone', () => {
+    expect(verdict('isolated_move', reading({ reversion3: 0.1, retention: 0.6 }))).toBe('pass');
+  });
+
+  it('fails a move that neither reverses nor keeps its size', () => {
+    expect(verdict('isolated_move', reading({ reversion3: 0.49, retention: 0.49 }))).toBe('fail');
+  });
+
+  it('fails a move whose readings are missing rather than guessing', () => {
+    expect(verdict('volume_regime', reading({ reversion3: null, retention: null }))).toBe('fail');
+  });
+
+  /*
+   * The readings the 30-day replay of 2026-11-30 produced, so a later change to
+   * the floors cannot silently reclassify a pattern the owner saw.
+   */
+  it('reproduces the measured verdict of 2026-11-30', () => {
+    expect(
+      verdict('history_position', reading({ findings: 1585, lift: 3.64, heldAt3: 0.53 })),
+    ).toBe('pass');
+    expect(verdict('timeline_event', reading({ findings: 1179, lift: 4.27, heldAt3: 0.48 }))).toBe(
+      'pass',
+    );
+    expect(
+      verdict(
+        'isolated_move',
+        reading({ findings: 35, lift: 78.22, heldAt3: 0, reversion3: 0.35, retention: 0.26 }),
+      ),
+    ).toBe('fail');
+    expect(verdict('volume_regime', reading({ findings: 2 }))).toBe('unmeasured');
   });
 });

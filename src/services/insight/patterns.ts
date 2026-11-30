@@ -41,7 +41,30 @@ export const MIN_BUCKETS_ANY = 14;
 const SIGNIFICANCE_SCALE = 4;
 
 /** The number of moves in a row that makes a streak a claim. */
-const STREAK_MIN = 3;
+export const STREAK_MIN = 3;
+
+/**
+ * The bars a claim is read against.
+ *
+ * The four numbers live in this module and nowhere else, so a change of bar is
+ * a change of this file. A caller may pass its own set to read a claim at
+ * another bar without touching the default one -- the measurement tool does
+ * exactly that, to find the bar a pattern is worth shipping at.
+ */
+export interface Thresholds {
+  extreme: number;
+  multipleMin: number;
+  volumeRatioMin: number;
+  streakMin: number;
+}
+
+/** The bars the shipped detector reads every claim against. */
+export const DEFAULT_THRESHOLDS: Thresholds = {
+  extreme: EXTREME,
+  multipleMin: MULTIPLE_MIN,
+  volumeRatioMin: VOLUME_RATIO_MIN,
+  streakMin: STREAK_MIN,
+};
 
 /** The claim one pattern makes about one item's window. */
 export interface Claim {
@@ -107,14 +130,14 @@ function multipleSignificance(multiple: number): number {
  * before the percentile: one row carries one claim about its history, and it
  * is the first one the rules reach that is made.
  */
-function historyClaim(feature: FeatureRow, price: number): Claim | null {
-  if (feature.rangePos !== null && feature.rangePos <= EXTREME) {
+function historyClaim(feature: FeatureRow, price: number, thresholds: Thresholds): Claim | null {
+  if (feature.rangePos !== null && feature.rangePos <= thresholds.extreme) {
     return { kind: 'range_low', value: price, ...windowOf(feature) };
   }
-  if (feature.rangePos !== null && feature.rangePos >= 1 - EXTREME) {
+  if (feature.rangePos !== null && feature.rangePos >= 1 - thresholds.extreme) {
     return { kind: 'range_high', value: price, ...windowOf(feature) };
   }
-  if (feature.pctRank !== null && feature.pctRank <= EXTREME) {
+  if (feature.pctRank !== null && feature.pctRank <= thresholds.extreme) {
     return { kind: 'percentile', value: price, ...windowOf(feature) };
   }
   return null;
@@ -127,7 +150,7 @@ function historyClaim(feature: FeatureRow, price: number): Claim | null {
  * moves in one direction is the other event. The event that reached the price
  * wins over the run, because the run is the weaker fact about the same window.
  */
-function timelineClaim(feature: FeatureRow, price: number): Claim | null {
+function timelineClaim(feature: FeatureRow, price: number, thresholds: Thresholds): Claim | null {
   const { low, high, streak } = feature.events;
 
   if (low !== null && price === low.value) {
@@ -136,7 +159,7 @@ function timelineClaim(feature: FeatureRow, price: number): Claim | null {
   if (high !== null && price === high.value) {
     return { kind: 'new_high', value: price, ...windowOf(feature) };
   }
-  if (Math.abs(streak) >= STREAK_MIN) {
+  if (Math.abs(streak) >= thresholds.streakMin) {
     return { kind: 'streak', value: streak, ...windowOf(feature) };
   }
   return null;
@@ -153,6 +176,7 @@ function timelineClaim(feature: FeatureRow, price: number): Claim | null {
  */
 export function detect(
   feature: FeatureRow,
+  thresholds: Thresholds = DEFAULT_THRESHOLDS,
 ): Array<Pick<Finding, 'itemId' | 'pattern' | 'significance' | 'claim'>> {
   if (feature.buckets < MIN_BUCKETS_ANY) return [];
   if (feature.trust < TRUST_MIN) return [];
@@ -161,7 +185,7 @@ export function detect(
   const price = feature.price;
   const findings: Array<Pick<Finding, 'itemId' | 'pattern' | 'significance' | 'claim'>> = [];
 
-  const history = historyClaim(feature, price);
+  const history = historyClaim(feature, price, thresholds);
   if (history !== null) {
     findings.push({
       itemId: feature.itemId,
@@ -172,7 +196,7 @@ export function detect(
   }
 
   const { multiple, residual } = feature;
-  if (multiple !== null && residual !== null && multiple >= MULTIPLE_MIN) {
+  if (multiple !== null && residual !== null && multiple >= thresholds.multipleMin) {
     findings.push({
       itemId: feature.itemId,
       pattern: 'isolated_move',
@@ -184,7 +208,7 @@ export function detect(
   const { volumeRatio, ret, unitsPerHour } = feature;
   if (
     volumeRatio !== null &&
-    volumeRatio >= VOLUME_RATIO_MIN &&
+    volumeRatio >= thresholds.volumeRatioMin &&
     ret !== null &&
     feature.scale > 0 &&
     Math.abs(ret) >= feature.scale &&
@@ -198,7 +222,7 @@ export function detect(
     });
   }
 
-  const timeline = timelineClaim(feature, price);
+  const timeline = timelineClaim(feature, price, thresholds);
   if (timeline !== null) {
     findings.push({
       itemId: feature.itemId,
