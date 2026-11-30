@@ -31,7 +31,8 @@ this vocabulary: it reads trade averages and prints `Lowest in 37 days` or `Trad
 ## State or event
 
 Two kinds of fact, two shapes. A **state** is still true now: lead with how long it has been true,
-then the item (`Lowest in 37 days · Iron ore`, evidence `48g · 29 Nov · 4% of its 37-day range`).
+then the item (`Lowest in 37 days · Iron ore`, evidence `48g trade average · 29 Nov · 4% of its
+37-day range`).
 An **event** is a statement about a closed window: past tense, the move and its size against the
 item's own normal, then the day (`Trade average fell to 48g · Iron ore` / `29 Nov · 2.6× its usual
 move`). Never print a ratio the reader has to divide, and never dress an event as a state.

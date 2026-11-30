@@ -80,7 +80,7 @@ State claim (`range_low`, `rangePos = 0.04`):
 
 ```text
 Lowest in 30 days · Iron ore
-48g · 29 Nov · 4% of its 30-day range
+48g trade average · 29 Nov · 4% of its 30-day range
 30d window · 30 buckets · method v2
 ```
 
@@ -127,12 +127,13 @@ Trade average fell to 48g · Iron ore
 | `/insight remove channel` | unsubscribe; succeeds only for a channel that has a row                                                                                 |
 | `/insight list`           | per channel: cadence, last post or `no insight sent yet`, `· N findings waiting`, or the off line                                       |
 | `/insight interval hours` | set the rate cap; choices 1, 2, 4, 6, 12, 24                                                                                            |
-| `/insight preview [item]` | show what the channel would post today; reads only                                                                                      |
+| `/insight preview [item]` | show the insight cards of the latest built day; reads only                                                                             |
 
-`preview` is the liveness proof and the threshold tool: `InsightStore.scan` → `choose` →
+`preview` shows the cards the latest built day produced: `InsightStore.scan` → `choose` →
 `renderPublic` against `lastCompletedDay(now)`. It inserts no row, writes no delivery and does not
-stamp `last_sent_at`. Unbuilt features answer so; an empty result says
-`No item cleared the thresholds today.`
+stamp `last_sent_at`. It does not replay the job's due check, its digest-echo suppression or its
+queue, so it is a view of the day, not a promise of what will post. Unbuilt features answer so; an
+empty result says `No card today: no claim was strong enough, or the cap or cooldown held it.`
 
 A channel the bot can no longer post in keeps its row. `/insight list` prints
 `#name — off — I can no longer post there`; `/insight add` removes the off row before storing the new
