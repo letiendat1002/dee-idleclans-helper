@@ -11,13 +11,13 @@ data can support, and every decision that shaped it. Read it before changing a s
 | Element | Meaning |
 |---|---|
 | title | `<item> — average traded price, last <window>` |
-| first subtext | the bucket the line is drawn in, and that the bars are units traded |
+| first line | names both marks: `Line: average traded price · Bars: units traded` |
 | meta line | the change from the first bucket to the last, and the price range that traded |
 | `last` | the average traded price of the newest bucket |
 | `low` / `high` | the lowest and highest price any bucket traded at |
 | `volume` | units traded across the window |
-| second subtext | how many buckets were drawn, and the span they cover |
-| footer | the series, the bucket, and the newest bucket |
+| second subtext | how many windows traded, and the span they cover |
+| footer | the series, the point spacing, and the newest window |
 | image | 900×260 PNG: the average traded price as a line with a wash under it, volume bars below |
 
 ## The series is the game's, not ours

@@ -204,11 +204,12 @@ last sync, because the reader who was just refused looks for the rule on that ca
   empty). `/insight list` gives each channel its own waiting count (`· 2 findings waiting`,
   dropped at zero) because delivery is per channel: a finding reaches every subscribed channel,
   so no server waits on a queue another server already emptied. Unlike `/digest`, the add card
-  carries no "create a channel" ops note. **Planned replacement:** the `v1.7.2` add card's
-  `Silence means nothing crossed its threshold.` is false on four of the five ways the channel
-  can go quiet and implies a threshold the user never set; [MARKET-INSIGHTS.md](MARKET-INSIGHTS.md)
-  replaces it with the real rule plus `/insight preview`, gives `/insight list` an
-  off/permission diagnosis, and stops deleting a subscription whose permission was lost.
+  carries no "create a channel" ops note. The `v1.7.2` add card's
+  `Silence means nothing crossed its threshold.` was false on four of the five ways the channel can
+  go quiet and implied a threshold the user never set; since 2026-11-30 the add card names the real
+  rule (a claim too weak to post, or the cap or cooldown) and points at `/insight list`,
+  [MARKET-INSIGHTS.md](MARKET-INSIGHTS.md) carries `/insight preview`, and a subscription whose
+  permission was lost is kept and shown `off`, not deleted.
 - **vault confirmations** — `Clan vault on — #channel` (success) states that the channel starts
   with the next entry, not the history, and warns when the game could not be checked at subscribe
   time; `Clan vault off — #channel` (success); `Clan vault channels` (brand, muted when empty);
