@@ -151,6 +151,7 @@ function route(
     inserted = 1,
     delivered = [],
     expired = 0,
+    signals = [],
   } = options;
 
   queryMock.mockImplementation((sql: string, params: unknown[] = []) => {
@@ -180,6 +181,9 @@ function route(
     }
     if (sql.includes('DELETE FROM insights')) {
       return Promise.resolve({ rows: [], rowCount: expired });
+    }
+    if (sql.includes('FROM alert_cooldowns')) {
+      return Promise.resolve({ rows: signals, rowCount: signals.length });
     }
     if (sql.includes('FROM insight_deliveries d')) {
       return Promise.resolve({ rows: delivered, rowCount: delivered.length });
@@ -441,5 +445,39 @@ describe('InsightStore housekeeping', () => {
     await expect(InsightStore.hasFeatureDay(new Date(`${AS_OF}T00:00:00.000Z`))).resolves.toBe(
       false,
     );
+  });
+});
+
+describe('InsightStore.digestEchoes', () => {
+  it('reads the guild signals of the days the claims describe', async () => {
+    const day = new Date('2026-11-26T00:00:00.000Z');
+    route({
+      signals: [
+        { item_id: 7, direction: 'down', last_signal_at: new Date('2026-11-26T23:00:00.000Z') },
+      ],
+    });
+
+    await expect(InsightStore.digestEchoes('10', [{ itemId: 7, foundAt: day }])).resolves.toEqual([
+      { itemId: 7, direction: 'down', day: new Date('2026-11-26T23:00:00.000Z') },
+    ]);
+
+    const sql = sqlOf('FROM alert_cooldowns');
+    expect(sql).toContain('guild_id = $1::bigint');
+    expect(sql).toContain("direction IN ('up', 'down')");
+    const params = queryMock.mock.calls.find(([text]) =>
+      String(text).includes('FROM alert_cooldowns'),
+    )?.[1] as unknown[];
+    expect(params).toEqual([
+      '10',
+      new Date('2026-11-26T00:00:00.000Z'),
+      new Date('2026-11-27T00:00:00.000Z'),
+    ]);
+  });
+
+  it('asks for nothing when there is no claim to compare', async () => {
+    route({});
+
+    await expect(InsightStore.digestEchoes('10', [])).resolves.toEqual([]);
+    expect(queryMock).not.toHaveBeenCalled();
   });
 });

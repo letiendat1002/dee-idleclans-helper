@@ -6,6 +6,7 @@ const {
   produceMock,
   expireMock,
   undeliveredMock,
+  digestEchoesMock,
   deliveryStateMock,
   hasFeatureDayMock,
   listSubscriptionsMock,
@@ -19,6 +20,7 @@ const {
   produceMock: vi.fn(),
   expireMock: vi.fn(),
   undeliveredMock: vi.fn(),
+  digestEchoesMock: vi.fn(),
   deliveryStateMock: vi.fn(),
   hasFeatureDayMock: vi.fn(),
   listSubscriptionsMock: vi.fn(),
@@ -35,6 +37,7 @@ vi.mock('../services/InsightStore.js', () => ({
     produce: produceMock,
     expire: expireMock,
     undeliveredFor: undeliveredMock,
+    digestEchoes: digestEchoesMock,
     deliveryState: deliveryStateMock,
     hasFeatureDay: hasFeatureDayMock,
     markDelivered: markDeliveredMock,
@@ -131,6 +134,7 @@ beforeEach(() => {
   expireMock.mockResolvedValue(0);
   hasFeatureDayMock.mockResolvedValue(true);
   undeliveredMock.mockResolvedValue([]);
+  digestEchoesMock.mockResolvedValue([]);
   deliveryStateMock.mockResolvedValue({ lastSentByItem: new Map(), postedToday: 0 });
   listSubscriptionsMock.mockResolvedValue([]);
   markSentMock.mockResolvedValue(undefined);
@@ -159,6 +163,35 @@ describe('MarketInsights.tick', () => {
     expect(markDeliveredMock).toHaveBeenCalledWith('20', ['2']);
     expect(markSentMock).toHaveBeenCalledTimes(1);
     expect(markSentMock).toHaveBeenCalledWith('10', '20');
+  });
+
+  it('drops a claim the digest announced about the same day', async () => {
+    const send = vi.fn().mockResolvedValue(undefined);
+    listSubscriptionsMock.mockResolvedValue([SUBSCRIPTION]);
+    undeliveredMock.mockResolvedValue([queued('1', 1, 0.9), queued('2', 2, 0.5)]);
+    digestEchoesMock.mockResolvedValue([
+      { itemId: 1, direction: 'down', day: new Date('2026-11-26T23:00:00Z') },
+    ]);
+
+    await MarketInsights.tick(clientWith(send, new Map([['20', { send }]])), NOW);
+
+    expect(digestEchoesMock).toHaveBeenCalledWith('10', expect.any(Array));
+    expect(send).toHaveBeenCalledTimes(1);
+    expect(markDeliveredMock).toHaveBeenCalledWith('20', ['2']);
+  });
+
+  it('posts nothing when every claim of the day was a digest echo', async () => {
+    const send = vi.fn().mockResolvedValue(undefined);
+    listSubscriptionsMock.mockResolvedValue([SUBSCRIPTION]);
+    undeliveredMock.mockResolvedValue([queued('1', 1)]);
+    digestEchoesMock.mockResolvedValue([
+      { itemId: 1, direction: 'down', day: new Date('2026-11-26T23:00:00Z') },
+    ]);
+
+    await MarketInsights.tick(clientWith(send, new Map([['20', { send }]])), NOW);
+
+    expect(send).not.toHaveBeenCalled();
+    expect(markSentMock).not.toHaveBeenCalled();
   });
 
   it('posts the card without a notification and names the day it claims about', async () => {

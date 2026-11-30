@@ -28,6 +28,10 @@ referenced here; it keeps its own history.
 
 ### Changed
 
+- An insight card no longer repeats a move the market digest already announced about the same UTC
+  day: the pass reads the guild's `alert_cooldowns` window for the days the queue describes and drops
+  those claims before picking.
+
 - A manual deploy keeps its own record: `scripts/deploy.sh` copies everything it prints to
   `deploy.log` in the checkout and stamps each run with the UTC time. The 1.7.2 deploy failed and
   rolled back on 2026-11-29 and the reason was lost with the terminal.
