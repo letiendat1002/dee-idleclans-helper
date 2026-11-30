@@ -14,7 +14,7 @@
  * The module is pure: no clock, no database, no network. The window travels
  * with the sample because a decile has no meaning without it.
  */
-import type { Claim } from './patterns.js';
+import type { Claim, PricePattern } from './patterns.js';
 
 /** The claims that are read as a position in the window's price range. */
 const RANGE_KINDS: ReadonlySet<Claim['kind']> = new Set([
@@ -167,4 +167,67 @@ export function reversion(before: number, claim: number, after: number | null): 
 
   const share = (claim - after) / move;
   return Math.min(Math.max(share, 0), 1);
+}
+
+/** The readings one pattern produced in a replay, each `null` when it had none. */
+export interface Reading {
+  findings: number;
+  lift: number | null;
+  heldAt3: number | null;
+  reversion3: number | null;
+  retention: number | null;
+}
+
+/**
+ * The floors a claim must clear to be worth a reader's attention.
+ *
+ * Fixed on 2026-11-30 *before* the threshold sweep ran, so the bar cannot be
+ * fitted to the numbers it judges. The single number they replace (0.80 state,
+ * 0.70 event) asked a spike to repeat itself, which is the one thing a spike
+ * does not do: it failed every pattern while saying nothing about whether the
+ * claim was true.
+ */
+export const FLOORS = {
+  lift: 2,
+  heldAt3: 0.25,
+  reversion3: 0.5,
+  retention: 0.5,
+  minFindings: 20,
+} as const;
+
+/**
+ * The patterns whose claim is a price level rather than a move.
+ *
+ * A level fact is judged by how much better it predicts than a random day; a
+ * move by what the reader can expect to follow it.
+ */
+export const LEVEL_PATTERNS: ReadonlySet<PricePattern> = new Set([
+  'history_position',
+  'timeline_event',
+]);
+
+/** What the floors say about one pattern's readings. */
+export type Verdict = 'pass' | 'fail' | 'unmeasured';
+
+/**
+ * Hold one pattern's readings to the floors.
+ *
+ * A level fact has to raise the odds of the claim holding tomorrow above the
+ * pattern's own base rate and still hold three days later. A move has to give
+ * more than half of itself back within three observations, or keep more than
+ * half its size: a move that does neither is noise the reader should not be
+ * told. Too few firings is not a verdict, it is an absence of one.
+ */
+export function verdict(pattern: PricePattern, reading: Reading): Verdict {
+  if (reading.findings < FLOORS.minFindings) return 'unmeasured';
+
+  if (LEVEL_PATTERNS.has(pattern)) {
+    const lifts = reading.lift !== null && reading.lift >= FLOORS.lift;
+    const holds = reading.heldAt3 !== null && reading.heldAt3 >= FLOORS.heldAt3;
+    return lifts && holds ? 'pass' : 'fail';
+  }
+
+  const reverts = reading.reversion3 !== null && reading.reversion3 >= FLOORS.reversion3;
+  const keeps = reading.retention !== null && reading.retention >= FLOORS.retention;
+  return reverts || keeps ? 'pass' : 'fail';
 }

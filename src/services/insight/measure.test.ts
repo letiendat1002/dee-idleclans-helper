@@ -7,7 +7,9 @@ import {
   reversion,
   retention,
   stillHolds,
+  verdict,
   type PersistenceSample,
+  type Reading,
 } from './measure.js';
 
 /** Ten values, one per decile of a 10..19 range. */
@@ -220,5 +222,72 @@ describe('reversion', () => {
 
   it('answers null when there was no move to give back', () => {
     expect(reversion(100, 100, 90)).toBeNull();
+  });
+});
+
+/** Every reading a claim could produce, with the ones under test overridden. */
+function reading(over: Partial<Reading> = {}): Reading {
+  return {
+    findings: 100,
+    lift: 3,
+    heldAt3: 0.5,
+    reversion3: 0.5,
+    retention: 0.5,
+    ...over,
+  };
+}
+
+describe('verdict', () => {
+  it('calls a pattern unmeasured below the firing floor, never a pass', () => {
+    expect(verdict('history_position', reading({ findings: 19 }))).toBe('unmeasured');
+    expect(verdict('volume_regime', reading({ findings: 2 }))).toBe('unmeasured');
+  });
+
+  it('passes a level fact on the floor exactly', () => {
+    expect(verdict('history_position', reading({ lift: 2, heldAt3: 0.25 }))).toBe('pass');
+  });
+
+  it('fails a level fact that loses a little lift', () => {
+    expect(verdict('history_position', reading({ lift: 1.99 }))).toBe('fail');
+  });
+
+  it('fails a level fact that stops holding three days later', () => {
+    expect(verdict('timeline_event', reading({ heldAt3: 0.24 }))).toBe('fail');
+  });
+
+  it('passes a move on reversion alone', () => {
+    expect(verdict('isolated_move', reading({ reversion3: 0.6, retention: 0.1 }))).toBe('pass');
+  });
+
+  it('passes a move on retention alone', () => {
+    expect(verdict('isolated_move', reading({ reversion3: 0.1, retention: 0.6 }))).toBe('pass');
+  });
+
+  it('fails a move that neither reverses nor keeps its size', () => {
+    expect(verdict('isolated_move', reading({ reversion3: 0.49, retention: 0.49 }))).toBe('fail');
+  });
+
+  it('fails a move whose readings are missing rather than guessing', () => {
+    expect(verdict('volume_regime', reading({ reversion3: null, retention: null }))).toBe('fail');
+  });
+
+  /*
+   * The readings the 30-day replay of 2026-11-30 produced, so a later change to
+   * the floors cannot silently reclassify a pattern the owner saw.
+   */
+  it('reproduces the measured verdict of 2026-11-30', () => {
+    expect(
+      verdict('history_position', reading({ findings: 1585, lift: 3.64, heldAt3: 0.53 })),
+    ).toBe('pass');
+    expect(verdict('timeline_event', reading({ findings: 1179, lift: 4.27, heldAt3: 0.48 }))).toBe(
+      'pass',
+    );
+    expect(
+      verdict(
+        'isolated_move',
+        reading({ findings: 35, lift: 78.22, heldAt3: 0, reversion3: 0.35, retention: 0.26 }),
+      ),
+    ).toBe('fail');
+    expect(verdict('volume_regime', reading({ findings: 2 }))).toBe('unmeasured');
   });
 });

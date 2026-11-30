@@ -8,8 +8,10 @@
  * It replays one UTC day at a time -- `buildFeatures`, `detect` and `choose`
  * exactly as the daily job would -- and prints what the thresholds would have
  * produced: firings per day, what each claim left behind at the observations
- * after it, and how many cards a day the cap would post, each held to the gate
- * (a state claim 0.80, an event claim 0.70, and no verdict below 20 firings).
+ * after it, and how many cards a day the cap would post, each held to the floors
+ * it was judged by on 2026-11-30: a level fact must beat its own base rate twice
+ * and still hold three days later, a move must give half of itself back or keep
+ * half its size, and nothing is judged below 20 firings.
  *
  * The `--extreme` sweep reads the same history at several bars of the same
  * claim. The features are built once and replayed per bar, so a sweep of any
@@ -26,11 +28,12 @@ import { medianReturn } from '../src/services/MarketIndex.js';
 import type { Period, TradeBucket } from '../src/services/TradeBuckets.js';
 import { buildFeatures, type FeatureRow } from '../src/services/insight/features.js';
 import {
+  FLOORS,
+  LEVEL_PATTERNS,
   heldAt,
-  persistence,
   reversion,
   retention,
-  type PersistenceSample,
+  verdict,
 } from '../src/services/insight/measure.js';
 import {
   detect,
@@ -58,15 +61,6 @@ const PATTERNS: PricePattern[] = [
   'volume_regime',
   'timeline_event',
 ];
-
-/** The patterns whose claim is a state, and so held to the stricter gate. */
-const STATE_PATTERNS: ReadonlySet<PricePattern> = new Set(['history_position']);
-
-/** The gate: a state has to hold 80% of the time, an event 70%. */
-const GATE = { state: 0.8, event: 0.7 };
-
-/** Below this many firings a pattern's persistence is noise, not a verdict. */
-const MIN_FIRINGS = 20;
 
 /** How many of an item's last buckets one measured day reads. */
 const WINDOW_BUCKETS = 40;
@@ -101,7 +95,6 @@ interface Options {
 /** What one pattern did at one set of bars. */
 interface PatternStat {
   findings: number;
-  samples: PersistenceSample[];
   held: Array<Array<boolean | null>>;
   retentions: number[];
   reversions: number[];
@@ -255,15 +248,6 @@ function pricedAvgs(buckets: TradeBucket[]): number[] {
   return avgs;
 }
 
-/** The item's first observed average after the day, or null when the history ends there. */
-function nextObservation(series: TradeBucket[], end: number): number | null {
-  for (const bucket of series) {
-    if (bucket.bucketAt.getTime() < end) continue;
-    if (bucket.avg !== null && bucket.avg > 0) return bucket.avg;
-  }
-  return null;
-}
-
 /**
  * What each item contributes to the market index of the day.
  *
@@ -298,18 +282,9 @@ function marketRows(
 function newStats(): Map<PricePattern, PatternStat> {
   const stats = new Map<PricePattern, PatternStat>();
   for (const pattern of PATTERNS) {
-    stats.set(pattern, { findings: 0, samples: [], held: [], retentions: [], reversions: [] });
+    stats.set(pattern, { findings: 0, held: [], retentions: [], reversions: [] });
   }
   return stats;
-}
-
-/** The item's first feature built after this day, or null when the replay ends first. */
-function featureAfter(passes: DayPass[], index: number, itemId: number): FeatureRow | null {
-  for (let later = index + 1; later < passes.length; later += 1) {
-    const feature = passes[later].features.get(itemId);
-    if (feature !== undefined) return feature;
-  }
-  return null;
 }
 
 /**
@@ -331,37 +306,6 @@ function laterFeatures(
     later.push(pass === undefined ? null : (pass.features.get(itemId) ?? null));
   }
   return later;
-}
-
-/**
- * What a claim is measured against at its next observation.
- *
- * A price claim is measured against the next price; a move claim against the
- * same move on the next day, because a price and a residual share no scale. A
- * run of days reduces both sides to a direction: the count has nothing to
- * halve, and the claim is that the run went on.
- */
-function sampleFor(
-  claim: Claim,
-  feature: FeatureRow,
-  later: FeatureRow | null,
-  nextPrice: number | null,
-  window: number[],
-): PersistenceSample {
-  const kind = claim.kind;
-  if (kind === 'streak') {
-    return {
-      kind,
-      value: Math.sign(feature.ret ?? 0),
-      next: later?.ret == null ? null : Math.sign(later.ret),
-      window,
-    };
-  }
-  if (kind === 'isolated')
-    return { kind, value: claim.value, next: later?.residual ?? null, window };
-  if (kind === 'volume')
-    return { kind, value: claim.value, next: later?.unitsPerHour ?? null, window };
-  return { kind, value: claim.value, next: nextPrice, window };
 }
 
 /**
@@ -489,8 +433,6 @@ function measureThreshold(
 
       const window = pass.windows.get(itemId) ?? [];
       const windowAvgs = pricedAvgs(window);
-      const nextPrice = nextObservation(byItem.get(itemId) ?? [], pass.end);
-      const later = featureAfter(replay.passes, index, itemId);
       const after = laterFeatures(replay.passes, index, itemId, LATER_OBSERVATIONS);
 
       // The price the claim is about is the price of the day it was made on;
@@ -507,8 +449,6 @@ function measureThreshold(
         const stat = stats.get(claim.pattern);
         if (stat === undefined) continue;
         stat.findings += 1;
-        stat.samples.push(sampleFor(claim.claim, feature, later, nextPrice, windowAvgs));
-
         const laterValues = after.map((entry) =>
           entry === null ? null : quantityOf(claim.claim.kind, entry),
         );
@@ -537,21 +477,37 @@ function measureThreshold(
   return { stats, cardsPerDay };
 }
 
-/** The gate a pattern is held to, by the shape of its claim. */
-function gateOf(pattern: PricePattern): number {
-  return STATE_PATTERNS.has(pattern) ? GATE.state : GATE.event;
+/** The median of a sample, or null when it holds nothing. */
+function medianOrNull(values: number[]): number | null {
+  return values.length === 0 ? null : median(values);
 }
 
-/** A pattern's verdict against its gate, as the cell of the table reads it. */
-function gateCell(pattern: PricePattern, stat: PatternStat): string {
-  if (stat.findings < MIN_FIRINGS) {
-    return `too few firings (${stat.findings}<${MIN_FIRINGS})`;
+/** A pattern's verdict, as the cell of the table reads it. */
+function gateCell(pattern: PricePattern, stat: PatternStat, lift: number | null): string {
+  const at3 = heldShare(stat.held, 2).share;
+  const gave = medianOrNull(stat.reversions);
+  const kept = medianOrNull(stat.retentions);
+  const call = verdict(pattern, {
+    findings: stat.findings,
+    lift,
+    heldAt3: at3,
+    reversion3: gave,
+    retention: kept,
+  });
+
+  if (call === 'unmeasured') {
+    return `too few firings (${stat.findings}<${FLOORS.minFindings})`;
   }
 
-  const gate = gateOf(pattern);
-  const held = persistence(stat.samples);
-  const passed = held >= gate;
-  return `${passed ? 'PASS' : 'FAIL'} (${held.toFixed(2)}${passed ? '>=' : '<'}${gate.toFixed(2)})`;
+  const detail = LEVEL_PATTERNS.has(pattern)
+    ? `lift ${lift === null ? 'n/a' : `${lift.toFixed(1)}x`}, held@3 ${shareText(at3)}`
+    : `rev@3 ${num2(gave)}, ret ${num2(kept)}`;
+  return `${call === 'pass' ? 'PASS' : 'FAIL'} (${detail})`;
+}
+
+/** A share as it was written, so 0.05 and 0.005 keep their own labels. */
+function exactShare(share: number): string {
+  return String(Number(share.toFixed(4)));
 }
 
 /** A share as a whole percent. */
@@ -603,7 +559,7 @@ function printThreshold(
   const history = stat.stats.get('history_position');
   const historyFires = measurableDays === 0 ? 0 : (history?.findings ?? 0) / measurableDays;
 
-  console.log(`extreme ${extreme.toFixed(2)} · history_position ${historyFires.toFixed(1)} f/day`);
+  console.log(`extreme ${exactShare(extreme)} · history_position ${historyFires.toFixed(1)} f/day`);
   console.log(
     `  cards/day median ${median(stat.cardsPerDay)} · max ${maxOf(stat.cardsPerDay)} · ` +
       `${stat.cardsPerDay.filter((count) => count === 0).length} of ${replay.days.length} days produced 0 cards`,
@@ -627,7 +583,6 @@ function printThreshold(
   for (const pattern of PATTERNS) {
     const patternStat = stat.stats.get(pattern) ?? {
       findings: 0,
-      samples: [],
       held: [],
       retentions: [],
       reversions: [],
@@ -655,7 +610,7 @@ function printThreshold(
         num2(patternStat.reversions.length === 0 ? null : median(patternStat.reversions)).padStart(
           19,
         ) +
-        `  ${gateCell(pattern, patternStat)}`,
+        `  ${gateCell(pattern, patternStat, lift)}`,
     );
   }
 
@@ -675,7 +630,6 @@ function printThreshold(
   for (const pattern of PATTERNS) {
     const patternStat = stat.stats.get(pattern) ?? {
       findings: 0,
-      samples: [],
       held: [],
       retentions: [],
       reversions: [],
