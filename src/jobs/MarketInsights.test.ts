@@ -2,7 +2,6 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import type { Client } from 'discord.js';
 
 const {
-  runMock,
   produceMock,
   expireMock,
   undeliveredMock,
@@ -16,7 +15,6 @@ const {
   buildAllMock,
   canPostMock,
 } = vi.hoisted(() => ({
-  runMock: vi.fn(),
   produceMock: vi.fn(),
   expireMock: vi.fn(),
   undeliveredMock: vi.fn(),
@@ -31,7 +29,6 @@ const {
   canPostMock: vi.fn(),
 }));
 
-vi.mock('../services/BookRollup.js', () => ({ BookRollup: { run: runMock } }));
 vi.mock('../services/InsightStore.js', () => ({
   InsightStore: {
     produce: produceMock,
@@ -129,7 +126,6 @@ function sentPayload(
 beforeEach(() => {
   vi.clearAllMocks();
   canPostMock.mockReturnValue(true);
-  runMock.mockResolvedValue({ done: true, hours: 48 });
   produceMock.mockResolvedValue({ scanned: true, queued: 0 });
   expireMock.mockResolvedValue(0);
   hasFeatureDayMock.mockResolvedValue(true);
@@ -331,7 +327,7 @@ describe('MarketInsights.tick', () => {
   });
 
   it('swallows a failing phase so the scheduler survives', async () => {
-    runMock.mockRejectedValue(new Error('db down'));
+    produceMock.mockRejectedValue(new Error('db down'));
 
     await expect(MarketInsights.tick(clientWith(vi.fn()), NOW)).resolves.toBeUndefined();
   });

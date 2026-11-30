@@ -166,26 +166,6 @@ export class InsightSettings {
     return minutes;
   }
 
-  /** Set the daily card cap of a channel and store it. */
-  static async setMaxCardsPerDay(guildId: string, channelId: string, max: number): Promise<void> {
-    if (!Number.isInteger(max) || max < MIN_CARDS_PER_DAY || max > MAX_CARDS_PER_DAY) {
-      throw new DeeError(
-        `The daily cap must be a whole number between ${MIN_CARDS_PER_DAY} and ${MAX_CARDS_PER_DAY}.`,
-        'E1',
-        ErrCodes.INVALID_INPUT,
-      );
-    }
-
-    const res = await query(
-      'UPDATE insight_channels SET max_cards_per_day = $3 WHERE guild_id = $1 AND channel_id = $2',
-      [guildId, channelId, max],
-    );
-
-    if ((res.rowCount ?? 0) === 0) {
-      throw new DeeError('That channel does not receive insights.', 'E1', ErrCodes.INVALID_INPUT);
-    }
-  }
-
   /** Stamp the moment a post was accepted by Discord. */
   static async markSent(guildId: string, channelId: string): Promise<void> {
     await query(
