@@ -77,7 +77,7 @@ describe('the card text', () => {
   it('renders the pinned range_low card character for character', () => {
     expect(textOf(finding('range_low'), subject())).toBe(
       'Lowest in 30 days · Iron ore\n' +
-        '48g · 8 Nov · 4% of its 30-day range\n' +
+        '48g trade average · 8 Nov · 4% of its 30-day range\n' +
         '30d window · 30 buckets · method v2',
     );
   });

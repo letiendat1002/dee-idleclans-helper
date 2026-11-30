@@ -386,13 +386,13 @@ describe('/insight preview', () => {
     expect(removeChannelMock).not.toHaveBeenCalled();
   });
 
-  it('says so when no item cleared the thresholds', async () => {
+  it('says so when no card was picked', async () => {
     scanMock.mockResolvedValue([]);
     const call = interaction('preview');
 
     await handle(call);
 
-    expect(await repliedText(call)).toContain('No item cleared the thresholds today');
+    expect(await repliedText(call)).toContain('No card today');
     expect(repliedEmbeds(call)).toHaveLength(0);
   });
 

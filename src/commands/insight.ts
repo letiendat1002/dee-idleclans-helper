@@ -106,7 +106,7 @@ export const builder = new SlashCommandBuilder()
   .addSubcommand((sub) =>
     sub
       .setName('preview')
-      .setDescription('Show what the insights would post today')
+      .setDescription('Show the insight cards of the latest built day')
       .addStringOption((opt) =>
         opt
           .setName('item')
@@ -171,7 +171,8 @@ async function handleAdd(interaction: ChatInputCommandInteraction, guild: Guild)
     .setDescription(
       [
         `${ICONS.digest} Insights post in #${cached.name}, at most every ${formatInterval(channel.intervalMin)}. They never push a notification.`,
-        'Silence means nothing crossed its threshold.',
+        'Quiet days mean no claim was strong enough to post, or the cap or cooldown held them.',
+        '/insight list shows whether I can still post here.',
         '',
         `A server can subscribe at most ${countLabel(MAX_CHANNELS)}.`,
       ].join('\n'),
@@ -316,7 +317,7 @@ async function handlePreview(
     const mine = picked.filter((finding) => finding.itemId === itemId);
     if (mine.length === 0) {
       await interaction.editReply({
-        content: `No item cleared the thresholds today for ${item.name}.`,
+        content: `No card for ${item.name} today: no claim was strong enough, or the cap or cooldown held it.`,
       });
       return;
     }
@@ -328,7 +329,9 @@ async function handlePreview(
   }
 
   if (picked.length === 0) {
-    await interaction.editReply({ content: 'No item cleared the thresholds today.' });
+    await interaction.editReply({
+      content: 'No card today: no claim was strong enough, or the cap or cooldown held it.',
+    });
     return;
   }
 

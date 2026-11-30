@@ -205,7 +205,9 @@ function evidence(finding: Finding, subject: InsightSubject): string {
   }
 
   const parts: string[] = [];
-  if (subject.price !== null && !headlineCarriesPrice(kind)) parts.push(gold(subject.price));
+  // The unit travels with the number: a bare 48g under "Lowest in 30 days" reads as an ask.
+  if (subject.price !== null && !headlineCarriesPrice(kind))
+    parts.push(`${gold(subject.price)} trade average`);
   parts.push(date);
 
   if (kind === 'percentile') {

@@ -83,6 +83,7 @@ export async function handle(interaction: ChatInputCommandInteraction): Promise<
             '`/insight add #channel` — subscribe a channel to the market insights',
             '`/insight remove #channel` · `/insight list` — the insight channel of this server',
             '`/insight interval <hours>` — how often insights may post, 1, 2, 4, 6, 12 or 24 hours',
+            '`/insight preview [item]` — the insight cards of the latest built day, without posting them',
             'Access is set in Server Settings > Integrations · one channel per server for each',
           ].join('\n'),
         },
