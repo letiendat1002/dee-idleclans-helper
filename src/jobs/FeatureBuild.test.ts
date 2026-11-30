@@ -8,7 +8,10 @@ const { queryMock, readBucketsMock, readIndexMock, logger } = vi.hoisted(() => (
 }));
 
 vi.mock('../db/pool.js', () => ({ query: queryMock }));
-vi.mock('../services/TradeBuckets.js', () => ({ readBuckets: readBucketsMock }));
+vi.mock('../services/TradeBuckets.js', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../services/TradeBuckets.js')>()),
+  readBuckets: readBucketsMock,
+}));
 vi.mock('../services/MarketIndex.js', () => ({ readIndex: readIndexMock }));
 vi.mock('../utils/logger.js', () => ({ createLogger: () => logger }));
 
