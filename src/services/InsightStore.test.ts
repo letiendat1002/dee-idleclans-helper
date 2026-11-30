@@ -113,6 +113,24 @@ function receivable(): Array<Record<string, unknown>> {
 }
 
 /**
+ * The rows a query about periods may read.
+ *
+ * The fake answers as Postgres would: a query that filters on
+ * `period = ANY($2::text[])` reads the rows whose period it asked about, and a
+ * query that asks about every period reads them all.
+ */
+function rowsOfPeriod(
+  rows: Array<Record<string, unknown>>,
+  sql: string,
+  params: unknown[],
+): Array<Record<string, unknown>> {
+  if (!sql.includes('period = ANY')) return rows;
+
+  const asked = Array.isArray(params[1]) ? (params[1] as string[]) : [];
+  return rows.filter((row) => asked.includes(String(row.period)));
+}
+
+/**
  * Route the store's queries by their SQL.
  *
  * The store issues them concurrently, so a per-call sequence would be fragile;
@@ -121,19 +139,29 @@ function receivable(): Array<Record<string, unknown>> {
 function route(
   options: {
     features?: Array<Record<string, unknown>>;
+    featureDays?: Array<Record<string, unknown>>;
     inserted?: number;
     delivered?: Array<{ item_id: string; last_delivered: string; delivered_today: string }>;
     expired?: number;
   } = {},
 ): void {
-  const { features = [], inserted = 1, delivered = [], expired = 0 } = options;
+  const {
+    features = [],
+    featureDays = [{ day: AS_OF, period: '30d' }],
+    inserted = 1,
+    delivered = [],
+    expired = 0,
+    signals = [],
+  } = options;
 
-  queryMock.mockImplementation((sql: string) => {
+  queryMock.mockImplementation((sql: string, params: unknown[] = []) => {
     if (sql.includes('JOIN items i')) {
-      return Promise.resolve({ rows: features, rowCount: features.length });
+      const rows = rowsOfPeriod(features, sql, params);
+      return Promise.resolve({ rows, rowCount: rows.length });
     }
     if (sql.includes('AS day FROM item_features')) {
-      return Promise.resolve({ rows: [{ day: AS_OF }], rowCount: 1 });
+      const rows = rowsOfPeriod(featureDays, sql, params);
+      return Promise.resolve({ rows, rowCount: rows.length });
     }
     if (sql.includes('INSERT INTO insights')) {
       return Promise.resolve({ rows: [], rowCount: inserted });
@@ -153,6 +181,9 @@ function route(
     }
     if (sql.includes('DELETE FROM insights')) {
       return Promise.resolve({ rows: [], rowCount: expired });
+    }
+    if (sql.includes('FROM alert_cooldowns')) {
+      return Promise.resolve({ rows: signals, rowCount: signals.length });
     }
     if (sql.includes('FROM insight_deliveries d')) {
       return Promise.resolve({ rows: delivered, rowCount: delivered.length });
@@ -188,9 +219,23 @@ describe('InsightStore.produce', () => {
     const featuresSql = sqlOf('JOIN items i');
     expect(featuresSql).toContain('FROM item_features f');
     expect(featuresSql).toContain("f.method_version = 'v2'");
+    expect(featuresSql).toContain('f.period = ANY($2::text[])');
     expect(queryMock.mock.calls.find(([sql]) => String(sql).includes('JOIN items i'))?.[1]).toEqual(
-      [AS_OF],
+      [AS_OF, ['30d']],
     );
+  });
+
+  it('reads only the periods a card may claim about', async () => {
+    route({ features: [featureRow(11), featureRow(12, { period: '1y' })] });
+
+    await InsightStore.produce(NOW);
+
+    const featuresSql = sqlOf('JOIN items i');
+    expect(featuresSql).toContain('f.period = ANY($2::text[])');
+    expect(queryMock.mock.calls.find(([sql]) => String(sql).includes('JOIN items i'))?.[1]).toEqual(
+      [AS_OF, ['30d']],
+    );
+    expect(inserts().map(([, params]) => params[0])).toEqual([11]);
   });
 
   it('stores the claim, its score and the numbers the card prints', async () => {
@@ -386,5 +431,53 @@ describe('InsightStore housekeeping', () => {
     await expect(InsightStore.hasFeatureDay(new Date(`${AS_OF}T00:00:00.000Z`))).resolves.toBe(
       true,
     );
+
+    const call = queryMock.mock.calls.find(([sql]) =>
+      String(sql).includes('AS day FROM item_features'),
+    );
+    expect(String(call?.[0])).toContain('period = ANY($2::text[])');
+    expect(call?.[1]).toEqual([AS_OF, ['30d']]);
+  });
+
+  it('does not call a day built only for the weekly window a feature day', async () => {
+    route({ featureDays: [{ day: AS_OF, period: '1y' }] });
+
+    await expect(InsightStore.hasFeatureDay(new Date(`${AS_OF}T00:00:00.000Z`))).resolves.toBe(
+      false,
+    );
+  });
+});
+
+describe('InsightStore.digestEchoes', () => {
+  it('reads the guild signals of the days the claims describe', async () => {
+    const day = new Date('2026-11-26T00:00:00.000Z');
+    route({
+      signals: [
+        { item_id: 7, direction: 'down', last_signal_at: new Date('2026-11-26T23:00:00.000Z') },
+      ],
+    });
+
+    await expect(InsightStore.digestEchoes('10', [{ itemId: 7, foundAt: day }])).resolves.toEqual([
+      { itemId: 7, direction: 'down', day: new Date('2026-11-26T23:00:00.000Z') },
+    ]);
+
+    const sql = sqlOf('FROM alert_cooldowns');
+    expect(sql).toContain('guild_id = $1::bigint');
+    expect(sql).toContain("direction IN ('up', 'down')");
+    const params = queryMock.mock.calls.find(([text]) =>
+      String(text).includes('FROM alert_cooldowns'),
+    )?.[1] as unknown[];
+    expect(params).toEqual([
+      '10',
+      new Date('2026-11-26T00:00:00.000Z'),
+      new Date('2026-11-27T00:00:00.000Z'),
+    ]);
+  });
+
+  it('asks for nothing when there is no claim to compare', async () => {
+    route({});
+
+    await expect(InsightStore.digestEchoes('10', [])).resolves.toEqual([]);
+    expect(queryMock).not.toHaveBeenCalled();
   });
 });

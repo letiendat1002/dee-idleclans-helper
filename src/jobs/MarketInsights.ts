@@ -13,7 +13,7 @@ import { canPost } from '../ui/channel.js';
 import { BookRollup } from '../services/BookRollup.js';
 import { InsightSettings, type InsightChannel } from '../services/InsightSettings.js';
 import { InsightStore, type QueuedInsight } from '../services/InsightStore.js';
-import { choose } from '../services/insight/select.js';
+import { choose, suppressEchoes } from '../services/insight/select.js';
 import { renderPublic } from '../services/insight/render.js';
 import { lastCompletedDay, utcDay } from '../services/insight/scan.js';
 import { buildAll } from './FeatureBuild.js';
@@ -143,8 +143,18 @@ export class MarketInsights {
     const candidates = await InsightStore.undeliveredFor(subscription.channelId);
     if (candidates.length === 0) return;
 
+    const echoes = await InsightStore.digestEchoes(subscription.guildId, candidates);
+    const fresh = suppressEchoes(candidates, echoes);
+    if (fresh.length < candidates.length) {
+      logger.info('insight claims suppressed by the digest', {
+        channelId: subscription.channelId,
+        dropped: candidates.length - fresh.length,
+      });
+    }
+    if (fresh.length === 0) return;
+
     // `choose` hands back the same objects, so the subject of the card rides along.
-    const picked = choose(candidates, quota, state.lastSentByItem, now) as QueuedInsight[];
+    const picked = choose(fresh, quota, state.lastSentByItem, now) as QueuedInsight[];
 
     let posted = 0;
     for (const finding of picked) {
