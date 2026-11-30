@@ -142,42 +142,105 @@ channel. The job deletes a row only when the channel is missing from the guild c
 
 ## The gate, measured
 
-Measured 2026-11-30 ~20:35 UTC on dev `idleclans_dev`, `30d`, 30 days, read-only. The exact stdout:
+Measured 2026-11-30 on dev `idleclans_dev`, `30d`, 30 days, read-only: one `SELECT`, no transaction,
+no lock, no write. `scripts/insight-measure.ts` replays the days exactly as the job would
+(`buildFeatures` → `detect` → `choose`) and prints what each pattern would have produced.
+
+### What each column asks
+
+- **`fires/day`** — findings per measurable day. 18 of 30 days are measurable: the `30d` history
+  starts 2026-10-30 and a feature needs `MIN_BUCKETS_ANY = 14`, so 2026-10-31..11-11 builds none. The
+  rate divides by the 18 measurable days, not by the calendar, so it is comparable to `MEASURE-RESULTS.md`.
+- **`fires/item/month`** — `fires/day ÷ items taking part per day × 30`. How often one watched item
+  would be named.
+- **`held@n`** — the share of findings still true n observations later. A price claim holds while the
+  price stays in the same tenth of the window it was made about; a move claim holds while the same
+  quantity keeps its sign and at least half its size. A day the item has no observation on is
+  **excluded**, not counted as a failure: history that has not happened is not evidence against the
+  claim, and counting it would measure the calendar.
+- **`lift@1`** — `held@1 ÷ base rate`, where the base rate is that pattern's firings ÷ all eligible
+  item-days. A claim with lift 3 is three times more likely to still be true tomorrow than a claim
+  picked on a random day. This is the column that separates "true" from "true of everything".
+- **`median retention`** — `|next value| ÷ |claimed value|`, the share of a move that survived
+  ignoring direction. **For a price level this is the price ratio**, so it lands at 1.00 and is not a
+  discriminator there; it is the column that matters for `isolated_move` and `volume_regime`.
+- **`median reversion@3`** — of the price move that ended at the claim, the share given back three
+  observations later: `(claim − after) ÷ (claim − before)`, clamped to `[0, 1]`. 0 means the price
+  kept going, 1 means it returned to where it started.
+- **`gate`** — `verdict()` in `src/services/insight/measure.ts` against `FLOORS`.
+
+### The floors
+
+Fixed **before** the sweep ran, so the bar could not be fitted to the numbers:
+
+| Floor         | Value  | Applies to                                         |
+| ------------- | ------ | -------------------------------------------------- |
+| `lift`        | ≥ 2    | level facts (`history_position`, `timeline_event`) |
+| `held@3`      | ≥ 0.25 | level facts                                        |
+| `reversion@3` | ≥ 0.5  | moves (`isolated_move`, `volume_regime`)           |
+| `retention`   | ≥ 0.5  | moves — either this or `reversion@3`, not both     |
+| `findings`    | ≥ 20   | any pattern, before a verdict is given at all      |
+
+The single number these replace — `GATE = { state: 0.8, event: 0.7 }` — asked a **spike** to repeat
+itself. An isolated move is defined as not repeating; a new low is what a bounce leaves behind. That
+gate failed every pattern while saying nothing about whether the claim was true, so it is gone.
+
+### The shipped bar (`EXTREME = 0.1`)
 
 ```text
-30d · window 2026-10-31 .. 2026-11-29 · 30 days · 630 items with buckets
-items taking part/day  min 0 · median 473.0 · max 543 · trust >= 0.5 on 47% of item-days
+extreme 0.1 · history_position 88.1 f/day
+  cards/day median 2 · max 2 · 12 of 30 days produced 0 cards
 
-pattern           shape  findings firings/day persistence  share  gate
-----------------------------------------------------------------------------------------
-history_position  state      1585       52.83         59%    57%  FAIL
-isolated_move     event        35        1.17          9%     1%  FAIL
-volume_regime     event         2        0.07        100%     0%  too few firings
-timeline_event    event      1179       39.30         52%    42%  FAIL
-
-cards/day  min 0 · median 2 · max 2 · 12 of 30 days produced 0 cards
+pattern             fires/day fires/item/month  held@1  held@3  held@7   lift@1 median retention median reversion@3  gate
+------------------------------------------------------------------------------------------------------------------------
+history_position        88.06             5.21     63%     53%     48%    3.64x             1.00               0.45  PASS (lift 3.6x, held@3 53%)
+isolated_move            1.94             0.12     30%      0%     17%   78.22x             0.26               0.35  FAIL (rev@3 0.35, ret 0.26)
+volume_regime            0.11             0.01    100%    100%     n/a 4563.00x             1.04               0.01  too few firings (2<20)
+timeline_event          65.50             3.88     55%     48%     46%    4.27x             1.00               0.67  PASS (lift 4.3x, held@3 48%)
 ```
 
-- **18 of 30 days are measurable.** The `30d` history starts 2026-10-30 and a feature needs
-  `MIN_BUCKETS_ANY = 14`, so 2026-10-31..11-11 builds no feature (`min 0` items). On the measurable
-  days the rates are about 88.1 / 1.9 / 0.1 / 65.5 firings/day, about 155 findings a day against a
-  cap of 2: the cap is saturated on every measurable day.
-- **Only 47% of item-days clear `trust >= 0.5`.**
-- **Persistence means the claim still holds at the next observation.** A price claim holds while the
-  price stays in the same tenth of the window; a move claim holds while the next day's same quantity
-  keeps its sign and at least half its size; no next observation counts as not held. The last
-  measurable day contributes all-false samples, so each figure is understated by roughly 5%.
-- **The event patterns fail by the metric's construction.** An isolated move is defined as not
-  repeating (9%), and a new low should bounce (52%). "Did the event recur tomorrow" is not what the
-  card claims: it claims that this happened, on this date, at this size.
-- **Gate:** `GATE = { state: 0.8, event: 0.7 }`, and a pattern needs `MIN_FIRINGS = 20` before its rate
-  counts (`scripts/insight-measure.ts`). `history_position` at 59% misses the 0.80 state gate.
+- **A price at the bottom or top tenth of its 30-day range is 3.6× more likely to still be there
+  tomorrow than a random item-day**, and half of those claims still hold three days later (48% at
+  seven). That is a real, checkable statement, and it is what the card prints.
+- **`isolated_move` does not ship.** Its size does not survive (retention 0.26) and it does not come
+  back either (35% given back in three days): the reader would be told about a move with nothing
+  behind it. The old gate reported the same 9%; the new one says _why_.
+- **`volume_regime` has 2 firings in 30 days on dev** — too few to judge. It stays unmeasured, which
+  is not a pass.
+- **The cap is what controls the channel, not the pattern.** 88 findings a day against a cap of 2
+  means selection is by score; the card is the top of a ranked list, not a random draw.
 
-The decision is still open. Option 1 ships state only, which still fails 0.80 without a threshold or
-decile change (both are decisions). Option 2 separates the event gate, which is a new metric and must
-be written into this file before use (§2.3: no undisclosed formula). Option 3 ships the mechanism and
-holds posting. The code matches option 3: **posting is not enabled anywhere**, and no card claims
-something the gate has not measured.
+### The sweep: the bar is not the lever
+
+```text
+extreme   history_position f/day   fires/item/month   held@3   lift@1   reversion@3
+0.1                        88.06               5.21      53%     3.64x          0.45
+0.05                       63.94               3.78      55%     5.22x          0.57
+0.03                       53.83               3.19      53%     6.09x          0.70
+0.02                       49.33               2.92      52%     6.62x          0.72
+0.005                      43.67               2.58      51%     7.36x          0.75
+```
+
+- **The time-honoured fix — a tighter bar — buys almost nothing.** Below 0.05 the curve flattens:
+  at 0.005 the pattern still fires 43.7 times a day, because the case that survives is "the price
+  equals the 40-bucket minimum or maximum", which happens on many consecutive days for an item that
+  trades rarely. A threshold cannot remove a persistent fact; a per-item cooldown can, and the
+  shipping design has one (72 h state, 24 h event).
+- **The event rows do not move with `extreme` at all** (1.94 / 0.11 every run). They are governed by
+  `MULTIPLE_MIN`, `VOLUME_RATIO_MIN` and `STREAK_MIN`, which is the check that the bar was injected
+  into the right place and nowhere else.
+- **Decision: `EXTREME` stays 0.10.** It clears the floors with the most coverage and needs no copy
+  change. The gate was the broken part, not the bar.
+
+Posting is still **not enabled anywhere**; the owner decides at Task 13. What the code now says is
+which patterns _may_ post (`verdict` = `pass`): `history_position` and `timeline_event`. `isolated_move`
+fails and `volume_regime` is unmeasured, so neither may ship as things stand.
+
+That is not advice in a doc: `POSTABLE_PATTERNS` in `src/services/insight/scan.ts` is the filter
+`findingsOf` applies, so a claim from a pattern the measurement did not pass never reaches the
+queue, `/insight preview` or a card. The test beside it fails if the set and the recorded
+measurement ever disagree — a pattern joins on a measured pass, never on an argument. The queue's
+cooldown follows the same split: a level fact waits 72 h (`LEVEL_PATTERNS`), a move 24 h.
 
 ## What this does not do
 

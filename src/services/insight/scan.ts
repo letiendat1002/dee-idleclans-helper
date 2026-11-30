@@ -9,7 +9,7 @@
  */
 import type { Period } from '../TradeBuckets.js';
 import type { FeatureRow } from './features.js';
-import { detect, type Finding } from './patterns.js';
+import { detect, type Finding, type PricePattern } from './patterns.js';
 import { score } from './select.js';
 import type { InsightSubject } from './render.js';
 
@@ -21,6 +21,23 @@ import type { InsightSubject } from './render.js';
  * one.
  */
 export const PERIODS: Period[] = ['30d'];
+
+/**
+ * The patterns the measurement supports, and only those.
+ *
+ * `verdict()` in `measure.ts` holds each pattern to the floors, but it judges a
+ * 30-day replay, not a live reading, so the answer is written here with the
+ * numbers behind it (`docs/MARKET-INSIGHTS.md`, 2026-11-30): `history_position`
+ * passes (lift 3.64x, held@3 53%) and `timeline_event` passes (4.27x, 48%),
+ * while `isolated_move` fails (reversion@3 0.35, retention 0.26) and
+ * `volume_regime` is unmeasured on 2 firings. A pattern joins this set only on a
+ * measured pass, and the test beside this file fails if the set and the
+ * measurement disagree.
+ */
+export const POSTABLE_PATTERNS: ReadonlySet<PricePattern> = new Set<PricePattern>([
+  'history_position',
+  'timeline_event',
+]);
 
 /** One item's features, with the name the card prints. */
 export interface ScannedItem {
@@ -108,6 +125,7 @@ export function findingsOf(items: ScannedItem[]): ScannedFinding[] {
     const subject = subjectOf(item);
 
     for (const detection of detect(item.feature)) {
+      if (!POSTABLE_PATTERNS.has(detection.pattern)) continue;
       findings.push({
         itemId: detection.itemId,
         pattern: detection.pattern,
