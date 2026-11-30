@@ -11,7 +11,12 @@
  * "over this many days" needs the days to be there.
  */
 import { query } from '../db/pool.js';
-import { readBuckets, type Period, type TradeBucket } from '../services/TradeBuckets.js';
+import {
+  INGEST_PERIODS,
+  readBuckets,
+  type Period,
+  type TradeBucket,
+} from '../services/TradeBuckets.js';
 import { readIndex } from '../services/MarketIndex.js';
 import { buildFeatures, type FeatureRow } from '../services/insight/features.js';
 import { MIN_BUCKETS_ANY } from '../services/insight/patterns.js';
@@ -20,7 +25,7 @@ import { createLogger } from '../utils/logger.js';
 const logger = createLogger('FEATURE-BUILD');
 
 /** The periods that are built, in the order they are built. */
-const PERIODS: Period[] = ['30d', '1y'];
+const PERIODS: Period[] = INGEST_PERIODS;
 
 /** How many items one batch holds. */
 const ITEM_BATCH = 50;

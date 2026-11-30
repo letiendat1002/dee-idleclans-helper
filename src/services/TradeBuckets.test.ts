@@ -7,6 +7,7 @@ vi.mock('../db/pool.js', () => ({ query: queryMock, pool: { connect: vi.fn() } }
 import {
   readBuckets,
   staleLimitMs,
+  INGEST_PERIODS,
   stalePairs,
   upsertBuckets,
   type TradeBucket,
@@ -319,8 +320,8 @@ describe('stalePairs', () => {
     expect(sql).toContain('i.tradeable');
     expect(sql).toContain('max(bucket_at)');
     expect(sql).toContain('array_position');
-    expect(sql).toContain('LIMIT $2');
-    expect(params).toEqual([NOW, 200, THRESHOLD_MS / 1000]);
+    expect(sql).toContain('LIMIT $3');
+    expect(params).toEqual([NOW, INGEST_PERIODS, 200, THRESHOLD_MS / 1000]);
   });
 
   it('maps a row to the pair it names', async () => {

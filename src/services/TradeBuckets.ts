@@ -104,6 +104,15 @@ export function staleLimitMs(period: Period, thresholdMs: number): number {
   return period === '1y' ? 8 * 86_400_000 : thresholdMs;
 }
 
+/**
+ * The windows the ingest keeps fresh, and the only ones worth the vendor's budget.
+ *
+ * `FeatureBuild` is the only reader of `trade_buckets` and it builds `30d` and
+ * `1y`; `/graph` asks the vendor directly. Fetching `1d` and `7d` as well wrote
+ * rows nothing reads and starved the window that feeds the cards.
+ */
+export const INGEST_PERIODS: Period[] = ['30d', '1y'];
+
 /** One pair of item and period that needs work: the cursor of an ingest run. */
 export interface StalePair {
   itemId: number;
@@ -135,7 +144,7 @@ export async function stalePairs(
   const res = await query<StaleRow>(
     `SELECT i.item_id, w.period
      FROM items i
-     CROSS JOIN (VALUES ('1d'::text), ('30d'), ('7d'), ('1y')) AS w(period)
+     CROSS JOIN unnest($2::text[]) AS w(period)
      LEFT JOIN (
        SELECT item_id, period, max(bucket_at) AS newest
        FROM trade_buckets
@@ -145,11 +154,11 @@ export async function stalePairs(
        AND (n.newest IS NULL
             OR n.newest < $1::timestamptz - CASE
                  WHEN w.period = '1y' THEN interval '8 days'
-                 ELSE make_interval(secs => $3::double precision)
+                 ELSE make_interval(secs => $4::double precision)
                END)
-     ORDER BY array_position(ARRAY['1d','30d','7d','1y'], w.period), i.item_id
-     LIMIT $2`,
-    [now, limit, thresholdMs / 1000],
+     ORDER BY array_position($2::text[], w.period), i.item_id
+     LIMIT $3`,
+    [now, INGEST_PERIODS, limit, thresholdMs / 1000],
   );
 
   return res.rows.map((row) => ({ itemId: Number(row.item_id), period: row.period as Period }));
