@@ -24,7 +24,7 @@ and when it was last checked. If a number is not in this table, the bot must not
 
 | Figure (unused) | Source | Field | Verified | Note |
 |---|---|---|---|---|
-| Traded prices (daily/half-hour) | `GET /PlayerMarket/items/prices/history/{id}?period=1d\|7d\|30d\|1y` | `lowesSellPrice`, `highestSellPrice`, `averagePrice`, `tradeVolume` | 2026-11-21, live | **trades, not listings** — Pine log 23:00–23:30 UTC: vendor 57 / 68 / 63 against our `ask 68 · bid 57`; `averagePrice` tracks the printed `trade avg 1d`; `tradeVolume` is units traded, not `ask_volume`. Reaches back a year, but the bucket widens with the window (30 min / 6 h / 1 day / 1 week) and other `period` values answer 400. **`/graph` reads it**; it may still never backfill `price_daily` (D14), whose open/close/low/high are ask-based |
+| Traded prices (daily/half-hour) | `GET /PlayerMarket/items/prices/history/{id}?period=1d\|7d\|30d\|1y` | `lowesSellPrice`, `highestSellPrice`, `averagePrice`, `tradeVolume` | 2026-11-21, live | **trades, not listings** — Pine log 23:00–23:30 UTC: vendor 57 / 68 / 63 against our `ask 68 · bid 57`; `averagePrice` tracks the printed `trade avg 1d`; `tradeVolume` is units traded, not `ask_volume`. Reaches back a year, but the bucket widens with the window (30 min / 6 h / 1 day / 1 week) and other `period` values answer 400. **`/graph` reads it**; it may still never backfill `price_daily` (D29), whose open/close/low/high are ask-based |
 
 ## 2. Catalogue figures
 

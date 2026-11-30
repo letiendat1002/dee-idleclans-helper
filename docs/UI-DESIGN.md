@@ -1,7 +1,7 @@
 # UI design
 
 Who reads this: an agent touching an embed, a chart card, a DM or a user-facing label — when: before editing any surface, and before choosing a new style, palette or icon.
-Neighbours: [VOICE.md](VOICE.md) · [CHART.md](CHART.md) · [PRODUCT.md](../PRODUCT.md) · [CONVENTIONS.md](CONVENTIONS.md).
+Neighbours: [VOICE.md](VOICE.md) · [CHART.md](CHART.md) · [MARKET-INSIGHTS.md](MARKET-INSIGHTS.md) · [PRODUCT.md](../PRODUCT.md) · [CONVENTIONS.md](CONVENTIONS.md).
 
 This file is the **design system of record** for the bot. Product context (users, positioning,
 constraints, brand commitments) lives in `PRODUCT.md` at the repo root; do not create a second
@@ -139,14 +139,14 @@ last sync, because the reader who was just refused looks for the rule on that ca
   game's own market page, where every label lives in the HTML around the SVG. Geometry is
   measured from that page, not invented: first and last point 8 px in from the edges, price band
   10–190, volume band 231–260, bars 60% of the point spacing. The reader gets the numbers from
-  the card: one subtext names the bucket (`per 30 minutes` / `6 hours` / `1 day` / `1 week`) and
-  says the bars are units traded; a bold meta line states `**+9.0%** over 1 year · traded 99g to
-  190g`; one **fenced block** carries `last` / `low` / `high` / `volume`; a second subtext states
-  how many buckets were drawn and the span they cover (`53 buckets of 1 week · 2025-11-20 →
-  2026-11-19 UTC`). The fence stays because it is the only monospaced surface Discord gives us,
-  and it is safe here and only here: plain text, no custom emoji and no bold. Footer = `Traded
-  prices · 1 week buckets · last 2026-11-19 UTC`. A window with nothing traded turns the card
-  muted; a single bucket draws no image and says so in words. The span and the footer date carry
+  the card: one line names both marks (`Line: average traded price · Bars: units traded`) and a
+  bold meta line states `**+9.0%** over 1 year · traded 99g to 190g`; one **fenced block** carries
+  `last` / `low` / `high` / `volume`; a subtext states how many windows traded and the span they
+  cover (`53 windows with trades · 2025-11-20 → 2026-11-19 UTC`). The fence stays because it is
+  the only monospaced surface Discord gives us, and it is safe here and only here: plain text, no
+  custom emoji and no bold. Footer = `Traded prices · one point per 1 week · last 2026-11-19 UTC`.
+  A window with nothing traded turns the card muted; a single window draws no image and says so in
+  words. The span and the footer date carry
   a year whenever the window is longer than a day: the vendor page prints day-and-month only, so
   its one-year axis reads "20 Nov … 19 Nov", which this card does not copy. No thumbnail: at a
   309px message the avatar column took 80px of roughly 300, and the fence broke to one word per
@@ -163,14 +163,19 @@ last sync, because the reader who was just refused looks for the rule on that ca
   removed on purpose: inside one, `<:name:id>` prints as raw markup and `**bold**` as asterisks,
   so the aligned columns cost the icons and the emphasis. The rows are allowed to sit ragged.
 - **insight post (scheduled)** — brand colour; author line; title `Market Insight — 27 Nov`; one
-  `-#` scope line states what the card is (`Items with no sell orders for 24 hours or more · ranked
-  by market volume · at most every 4 hours`), then up to three findings of two lines each: the bold
-  headline is the fact and the item (`**No sell orders for 92 hours** · Elite hammer`), the `-#`
-  meta line is the last sell order (`last sell order 500,000g · 64 units · 23 Nov, 22:00 UTC`).
-  Duration leads because that is the question a reader has; `Off the board` is the database state
-  name and never reaches the screen. Footer = `Sell prices · hourly book · snapshot 14:24 UTC`:
-  provenance only, because the cadence belongs in the scope line. No thumbnail — three stanzas
+  `-#` scope line (`Nothing on sale for a day or more · items that actually trade`), then up to
+  three findings of two lines each: the bold headline is the fact and the item (`**No sell orders
+  for 3 days** · Elite hammer`), the `-#` meta line is the last sell order (`last sell order
+  500,000g · 64 units · 23 Nov, 22:00 UTC`). Duration leads because that is the question a reader
+  has; `Off the board` is the database state name and never reaches the screen. Footer = `Sell
+  prices · hourly book · at most every 4 hours · snapshot 14:24 UTC`. No thumbnail — three stanzas
   already fill a phone screen.
+  **Replacement (shipped 2026-11-30, posting off):** the card above is the `v1.7.2` book-state
+  shape and is no longer what the code builds. [MARKET-INSIGHTS.md](MARKET-INSIGHTS.md) is the
+  reference: a card is a title (`Market Insights — 29 Nov`), a two-line description — the fact,
+  then the evidence with the price printed once — and a footer of provenance only (`37d window ·
+  37 buckets · method v2`). There is no scope line; the universe count and cadence are not
+  printed. Follow that file, not this paragraph.
 - **alert DM** — title carries direction and item: `Price Alert — <item>` with the icon set in the
   description; the crossing price is the first line in bold; average, range and volume as the
   evidence line; trade averages on their own line; re-arm rule last in italics. Footer =
@@ -196,11 +201,15 @@ last sync, because the reader who was just refused looks for the rule on that ca
   `/vault` and `/insight` siblings.
 - **insight confirmations** — `Insights on — #channel` (success), `Insights off — #channel`
   (success, with a description), `Insights cadence` (brand), `Insight channels` (brand, muted when
-  empty). The add card says `Silence means nothing crossed its threshold.` — silence is the
-  designed answer, not an error. `/insight list` gives each channel its own waiting count
-  (`· 2 findings waiting`, dropped at zero) because delivery is per channel: a finding reaches
-  every subscribed channel, so no server waits on a queue another server already emptied. Unlike
-  `/digest`, the add card carries no "create a channel" ops note.
+  empty). `/insight list` gives each channel its own waiting count (`· 2 findings waiting`,
+  dropped at zero) because delivery is per channel: a finding reaches every subscribed channel,
+  so no server waits on a queue another server already emptied. Unlike `/digest`, the add card
+  carries no "create a channel" ops note. The `v1.7.2` add card's
+  `Silence means nothing crossed its threshold.` was false on four of the five ways the channel can
+  go quiet and implied a threshold the user never set; since 2026-11-30 the add card names the real
+  rule (a claim too weak to post, or the cap or cooldown) and points at `/insight list`,
+  [MARKET-INSIGHTS.md](MARKET-INSIGHTS.md) carries `/insight preview`, and a subscription whose
+  permission was lost is kept and shown `off`, not deleted.
 - **vault confirmations** — `Clan vault on — #channel` (success) states that the channel starts
   with the next entry, not the history, and warns when the game could not be checked at subscribe
   time; `Clan vault off — #channel` (success); `Clan vault channels` (brand, muted when empty);

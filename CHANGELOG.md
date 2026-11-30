@@ -12,6 +12,108 @@ Changes to this repo's docs (GUIDE, UI-DESIGN, VOICE, ROADMAP) are named on a
 `Docs:` line under the version that ships them. The private notes repo is never
 referenced here; it keeps its own history.
 
+## [1.8.0] - 2026-11-30
+
+### Added
+
+- `dih-updates` hears about a deploy and an outage, not only a release: `scripts/deploy.sh` posts
+  when the swap starts and when the version is live (with the seconds the bot was actually offline),
+  and `scripts/watchdog.sh` posts when health flips to unhealthy and when it comes back. Every
+  status line is silent -- no role mention -- so one release still means one ping, and a container
+  that flaps inside 30 minutes stays quiet.
+- Price-history insights: the bot stores the vendor's trade buckets, builds one daily feature row per
+  item and period, and can post at most two evidence-backed cards a day from four patterns. Every
+  card is a trade average about a named item and a completed day. The measured gate is met; posting
+  stays off until the owner subscribes a channel (`docs/MARKET-INSIGHTS.md`).
+
+### Changed
+
+- Insight cards name the unit of every price they print. A state claim used to show `48g` under
+  "Lowest in 30 days", which reads as an ask; it now says `48g trade average`. The copy that claimed
+  a threshold the user never set is gone: quiet days say no claim was strong enough to post, or the
+  cap or cooldown held them, and `/insight list` shows whether the bot can still post there. The
+  same wording replaces "No item cleared the thresholds today", `/insight preview` describes itself
+  as the cards of the latest built day rather than a promise of what the job would post, and `/help`
+  now lists `preview`.
+- The `/graph` picture draws only the series its title promises. The unlabelled low–high ribbon is
+  gone: the traded range is printed as a number, and the ribbon was drawn over the wash, read as
+  data and squeezed the average into a third of the plot. The price axis fits the average alone, the
+  card names both marks (`Line: average traded price · Bars: units traded`), subtext and footer say
+  `windows with trades` and `one point per week` instead of "buckets", and the attachment carries
+  alt text. Docs: CHART.md, UI-DESIGN.md.
+- An insight card no longer repeats a move the market digest already announced about the same UTC
+  day: the pass reads the guild's `alert_cooldowns` window for the days the queue describes and drops
+  those claims before picking.
+- The bot keeps its own trade history current: a scheduler asks which item/window pairs are older
+  than their window allows -- or missing entirely -- and fetches them ten minutes at a time between
+  22:00 and 06:00 UTC, when the vendor's minute budget is not wanted by `/graph`. A pass stops the
+  moment three answers in a row come back empty and resumes on the next one; the work list _is_ the
+  state, so a restart continues where the buckets stop. The production image carries neither
+  `scripts/` nor `tsx`, which is why the manual backfill could never keep up.
+- A manual deploy keeps its own record: `scripts/deploy.sh` copies everything it prints to
+  `deploy.log` in the checkout and stamps each run with the UTC time. The 1.7.2 deploy failed and
+  rolled back on 2026-11-29 and the reason was lost with the terminal.
+- The insight gate asks what a claim leaves behind instead of whether a spike repeats: a level fact
+  must beat its own base rate twice and still hold three days later, a move must give more than half
+  of itself back or keep more than half its size. The single number it replaces (0.80 state, 0.70
+  event) failed every pattern while saying nothing about whether the claim was true. Measured over
+  30 days of dev history, `history_position` (lift 3.6x, held 53% at three days) and `timeline_event`
+  (4.3x, 48%) pass; `isolated_move` fails (35% given back, 26% of its size kept) and `volume_regime`
+  has 2 firings, which is not a verdict. The bar itself is unchanged at `EXTREME = 0.1`: sweeping it
+  from 0.10 down to 0.005 flattens at 43.7 findings a day, so a tighter bar buys nothing
+  (`docs/MARKET-INSIGHTS.md`).
+- That verdict is binding, not advisory: `POSTABLE_PATTERNS` in `scan.ts` filters claims before they
+  are queued, so an `isolated_move` or `volume_regime` claim cannot reach a card, and a test fails if
+  the set ever disagrees with the recorded measurement. The queue cooldown follows the same
+  classification, so a `timeline_event` claim now waits 72 h like the level fact it is.
+- A market-insight card now talks about the market instead of the filter it came through: the scope
+  line reads `Nothing on sale for a day or more · items that actually trade`, and the cadence moved
+  to the footer where provenance lives. It claimed "ranked by market volume" while posting items
+  that sold one unit, because a liquid item never goes a day without a seller — the promise was the
+  opposite of what the pattern can select (`docs/DEFERRED.md` D30).
+- The insight liquidity floor goes from 20 to **1,000 units over seven days**, the top-300 line
+  measured on production. Below it the card described a market nobody is in: the real card of
+  2026-11-29 was `Elite secateurs`, 140 units a week.
+
+### Fixed
+
+- The feature row of a day reads only the buckets that closed before that day: `windowEndingAt` cuts
+  the series at `asOf + 1 day` and keeps the last 40, so a build that runs after the next day's bucket
+  lands -- a rebuild, or the first tick after midnight when the ingest has already fetched it -- cannot
+  put the 30 Nov trades in the row stamped 29 Nov, and a series kept forever cannot grow a "30d" claim
+  into a year. The measurement script now cuts the same window with the same function, so the gate it
+  printed is the window production builds.
+- The picker holds a `timeline_event` claim for 72 h, not 24: `select.cooldownClass` now reads the
+  same `LEVEL_PATTERNS` set as the queue, so one classification decides both the queued cooldown and
+  the picker's. Before, the CHANGELOG sentence above was true at insert and false at pick.
+- A channel no longer receives a finding that fired before the channel subscribed
+  (`InsightStore.undeliveredFor`, G12).
+- A channel the bot can no longer post in keeps its `insight_channels` row: `/insight list` shows
+  `off — I can no longer post there` and `/insight add` replaces it, instead of the row vanishing and
+  hiding the failure.
+- `/insight list` counts only claims the channel can still receive: `InsightStore.pendingCount` now
+  uses the same `fired_at >= channel.created_at` predicate as `undeliveredFor`.
+
+### Removed
+
+- The `1d` and `7d` trade buckets (migration `020`): nothing reads them -- the feature build takes
+  `30d` and `1y`, and `/graph` draws from `price_daily` and the raw snapshots. The vendor still
+  serves both windows, so a later ingest can rebuild them if a reader appears.
+- `BookRollup` and its tests: it rolled `price_snapshots` into `book_hourly` on every insight tick and
+  nothing read the table. `book_hourly` keeps its rows and stops growing.
+- `renderDm` and `renderBody`: the DM transport has had no caller since per-item following was cut;
+  `renderPublic` builds the card from `bodyLines` directly.
+- `stats.theilSen`: read by nothing.
+- `InsightSettings.setMaxCardsPerDay`: no subcommand called it. The cap stays at 2.
+- `SnapshotStore.dailyHistory()` and its eight tests — no caller since the daily card went away.
+  The `price_daily` table stays: `pruneOlderThan` reads it to delete only days already rolled up.
+- The book-state insight detector (`InsightEngine`), its tests, the replay script and the
+  `dry_sell_side` copy. Insights now read trade averages only.
+
+Docs: `docs/DEFERRED.md` ids are unique again (four older closed rows that shared D12, D13, D14 and
+D17 became D25–D29, and the review table marks its back-references with `↳`); `docs/ROADMAP.md` no
+longer points at a maintenance window that is not in `DEFERRED.md`.
+
 ## [1.7.2] - 2026-11-29
 
 ### Added
@@ -81,7 +183,7 @@ the one-channel cap recorded), `docs/ROADMAP.md` row for this release.
   omitted instead of printed as `0g`.
 - Every subscribed channel receives every finding. The queue used to be claimed once, so with
   more than one server the oldest subscription took each finding and the others waited on an
-  empty queue; `/insight list` now shows what is still waiting for *that* channel. A post
+  empty queue; `/insight list` now shows what is still waiting for _that_ channel. A post
   Discord refuses is retried on the next tick instead of being counted as delivered.
 - `/digest remove` answers with an embed like `/vault remove` and `/insight remove`, and the
   `/digest add` and `/insight add` pickers accept only text and announcement channels.
@@ -209,7 +311,6 @@ one `danger` token that no surface drew; `docs/UI-DESIGN.md`, `docs/VOICE.md`, `
   share one function, and a failed build posts to the updates channel like a failed gate.
 - `package-lock.json` no longer drifts behind the manifest: the release guard fails when the three
   version strings disagree.
-
 
 ## [1.5.0] - 2026-11-25
 

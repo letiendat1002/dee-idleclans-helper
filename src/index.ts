@@ -68,7 +68,9 @@ import { MessageHandler } from './events/MessageHandler.js';
 import { AlertDispatcher } from './jobs/AlertDispatcher.js';
 import { MarketDigest } from './jobs/MarketDigest.js';
 import { MarketInsights } from './jobs/MarketInsights.js';
+import { TradeIngestJob } from './jobs/TradeIngest.js';
 import { VaultNotifier } from './jobs/VaultNotifier.js';
+import { getTradeHistoryCached } from './services/IdleClansApi.js';
 import { ItemCatalogue } from './services/ItemCatalogue.js';
 import { DigestSettings } from './services/DigestSettings.js';
 import { InsightSettings } from './services/InsightSettings.js';
@@ -213,6 +215,7 @@ client.once('clientReady', async () => {
     await AlertDispatcher.start(client, 120_000);
     await MarketDigest.start(client, 60_000);
     await MarketInsights.start(client);
+    await TradeIngestJob.start(getTradeHistoryCached, 10 * 60_000);
     await VaultNotifier.start(client);
   } catch (err) {
     logger.error('Job startup failed', { error: err });
@@ -307,6 +310,8 @@ async function shutdown(signal: string): Promise<void> {
   await ItemCatalogue.stop();
   await AlertDispatcher.stop();
   await MarketDigest.stop();
+  await MarketInsights.stop();
+  await TradeIngestJob.stop();
   await VaultNotifier.stop();
   await closePool();
   await redis.quit();

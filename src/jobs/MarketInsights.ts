@@ -1,93 +1,31 @@
 /**
- * Market Insights: the scheduler that produces findings and posts the best
- * three to each subscribed channel.
+ * Market Insights: the scheduler that posts the claims a day makes.
  *
- * Three phases, in order, so a failure in one cannot break the next:
- * roll the closed hours up, run the detectors into the queue, then post to the
- * channels whose rate cap has elapsed. A channel with an empty queue gets no
- * post at all -- silence is a valid answer.
+ * Three phases, in order, so a failure in one cannot break the next: make sure
+ * the features of the last completed day exist, queue the claims those features
+ * make, then post to the channels whose rate cap has elapsed. A day with no
+ * claim posts nothing -- silence is a valid answer.
  */
-import { EmbedBuilder, type Client, type SendableChannels } from 'discord.js';
+import type { Client, SendableChannels } from 'discord.js';
 import { createLogger } from '../utils/logger.js';
 import { canPost } from '../ui/channel.js';
-import {
-  COLORS,
-  brandAuthor,
-  formatMoney,
-  formatNumber,
-  formatUtcClock,
-  formatUtcDateTime,
-  formatUtcDayMonth,
-} from '../ui/theme.js';
-import { SnapshotStore } from '../services/SnapshotStore.js';
-import { BookRollup } from '../services/BookRollup.js';
 import { InsightSettings, type InsightChannel } from '../services/InsightSettings.js';
-import { InsightStore, type Insight } from '../services/InsightStore.js';
+import { InsightStore, type QueuedInsight } from '../services/InsightStore.js';
+import { choose, suppressEchoes } from '../services/insight/select.js';
+import { renderPublic } from '../services/insight/render.js';
+import { lastCompletedDay, utcDay } from '../services/insight/scan.js';
+import { buildAll } from './FeatureBuild.js';
 
 const logger = createLogger('INSIGHTS');
 
 /** How often the scheduler looks at the clock: a post is due within five minutes of its time. */
 const DEFAULT_INTERVAL_MS = 5 * 60_000;
 
-/** How old the newest snapshot may be before a post refuses to claim freshness. */
-const MAX_STALE_MS = 10 * 60_000;
-
 /** `MessageFlags.SuppressNotifications`: insights must never push a notification. */
 const SUPPRESS_NOTIFICATIONS = 4096;
 
-/** The most findings one post carries. */
-const MAX_STANZAS = 3;
-
-/** `1 hour`, `4 hours`, `24 hours`: a footer must not say `1 hours`. */
-function cadence(minutes: number): string {
-  if (minutes < 60) return `${minutes} minutes`;
-  const hours = Math.round(minutes / 60);
-  return `${hours} ${hours === 1 ? 'hour' : 'hours'}`;
-}
-
-/** `25 hours`, `4 days`: a duration the reader does not have to divide. */
-function duration(hours: number): string {
-  if (hours < 48) return `${hours} ${hours === 1 ? 'hour' : 'hours'}`;
-  const days = Math.floor(hours / 24);
-  return `${days} ${days === 1 ? 'day' : 'days'}`;
-}
-
-/** One finding: the fact as its headline, then the item and its last sell order. */
-export function stanza(insight: Insight): string {
-  const body = insight.body;
-  const head = body.hours
-    ? `**No sell orders for ${duration(body.hours)}** · ${body.name}`
-    : `**No sell orders** · ${body.name}`;
-
-  const parts: string[] = [];
-  if (body.ask !== null && body.ask !== undefined)
-    parts.push(`last sell order ${formatMoney(body.ask)}`);
-  if (body.lastOfferVolume) parts.push(`${formatNumber(body.lastOfferVolume)} units`);
-  if (body.lastOfferAt) parts.push(formatUtcDateTime(body.lastOfferAt));
-
-  return parts.length > 0 ? [head, `-# ${parts.join(' · ')}`].join('\n') : head;
-}
-
-/** Build the one embed of a post. */
-export function buildEmbed(
-  insights: Insight[],
-  intervalMin: number,
-  snapshotAt: Date,
-  avatarUrl: string | null,
-): EmbedBuilder {
-  const scope = [
-    'Items with no sell orders for 24 hours or more',
-    'ranked by market volume',
-    `at most every ${cadence(intervalMin)}`,
-  ].join(' · ');
-
-  return new EmbedBuilder()
-    .setColor(COLORS.brand)
-    .setAuthor(brandAuthor(avatarUrl))
-    .setTitle(`Market Insight — ${formatUtcDayMonth(snapshotAt)}`)
-    .setDescription(`-# ${scope}\n\n${insights.map(stanza).join('\n\n')}`)
-    .setFooter({ text: `Sell prices · hourly book · snapshot ${formatUtcClock(snapshotAt)} UTC` });
-}
+/** Minutes in an hour, the unit a rate cap is written in. */
+const MINUTE_MS = 60_000;
 
 export class MarketInsights {
   private static timer: NodeJS.Timeout | null = null;
@@ -115,17 +53,11 @@ export class MarketInsights {
     }
   }
 
-  /** One pass: rollup, produce, expire, post. Never re-entered. */
+  /** One pass: build, produce, expire, post. Never re-entered. */
   static async tick(client: Client, now = new Date()): Promise<void> {
     if (MarketInsights.ticking) return;
     MarketInsights.ticking = true;
     try {
-      await BookRollup.run(now);
-      const produced = await InsightStore.produce(now);
-      await InsightStore.expire();
-      if (produced.queued > 0) {
-        logger.info('insights queued', { queued: produced.queued, hour: now.toISOString() });
-      }
       await MarketInsights.publish(client, now);
     } catch (err) {
       logger.error('market insights pass failed', {
@@ -136,62 +68,119 @@ export class MarketInsights {
     }
   }
 
-  /** Post to every channel whose rate cap has elapsed. */
+  /** Post the day's claims to every channel that wants them. */
   private static async publish(client: Client, now: Date): Promise<void> {
     const subscriptions = await InsightSettings.listSubscriptions();
     if (subscriptions.length === 0) return;
 
-    const snapshotAt = await SnapshotStore.latestSnapshotAt();
-    if (snapshotAt === null || now.getTime() - snapshotAt.getTime() > MAX_STALE_MS) {
-      logger.warn('insights skipped: the snapshot is stale', {
-        capturedAt: snapshotAt?.toISOString() ?? null,
-      });
-      return;
-    }
+    const asOf = lastCompletedDay(now);
+    if (!(await MarketInsights.ensureFeatures(asOf))) return;
 
-    const avatarUrl = client.user?.displayAvatarURL({ size: 128 }) ?? null;
+    const produced = await InsightStore.produce(now);
+    if (produced.queued > 0) {
+      logger.info('insights queued', { queued: produced.queued, day: utcDay(asOf) });
+    }
+    await InsightStore.expire();
 
     for (const subscription of subscriptions) {
-      const due =
-        subscription.lastSentAt === null ||
-        now.getTime() - subscription.lastSentAt.getTime() >= subscription.intervalMin * 60_000;
-      if (!due) continue;
-
-      const channel = await MarketInsights.postableChannel(client, subscription);
-      if (!channel) continue;
-
-      const insights = await InsightStore.undeliveredFor(subscription.channelId, MAX_STANZAS);
-      if (insights.length === 0) continue;
-
-      try {
-        await channel.send({
-          embeds: [buildEmbed(insights, subscription.intervalMin, snapshotAt, avatarUrl)],
-          flags: SUPPRESS_NOTIFICATIONS,
-        });
-      } catch (err) {
-        logger.error('insight post failed for a channel', {
-          channelId: subscription.channelId,
-          error: err instanceof Error ? err.message : String(err),
-        });
-        continue;
-      }
-
-      await InsightStore.markDelivered(
-        subscription.channelId,
-        insights.map((row) => row.id),
-      );
-      await InsightSettings.markSent(subscription.guildId, subscription.channelId);
-      logger.info('insight posted', {
-        channelId: subscription.channelId,
-        posted: insights.length,
-        ids: insights.map((row) => row.id),
-      });
+      await MarketInsights.postToChannel(client, subscription, now);
     }
   }
 
   /**
-   * Resolve a channel the bot may post in, dropping a subscription that can
-   * never fire again.
+   * Make sure the features of the day exist.
+   *
+   * The claims are read from the stored features, so a day that was never built
+   * has no claims to make. The build is the one the feature job runs, so there
+   * is one method and one set of numbers. A build that fails leaves the day
+   * without claims: the job logs it and posts nothing rather than posting half
+   * a day.
+   */
+  private static async ensureFeatures(asOf: Date): Promise<boolean> {
+    if (await InsightStore.hasFeatureDay(asOf)) return true;
+
+    try {
+      const built = await buildAll(asOf);
+      logger.info('insight features built', {
+        day: utcDay(asOf),
+        rows: built.rows,
+        skipped: built.skipped,
+      });
+      return true;
+    } catch (err) {
+      logger.error('insight features could not be built', {
+        day: utcDay(asOf),
+        error: err instanceof Error ? err.message : String(err),
+      });
+      return false;
+    }
+  }
+
+  /** Post the day's claims to one channel. */
+  private static async postToChannel(
+    client: Client,
+    subscription: InsightChannel,
+    now: Date,
+  ): Promise<void> {
+    const due =
+      subscription.lastSentAt === null ||
+      now.getTime() - subscription.lastSentAt.getTime() >= subscription.intervalMin * MINUTE_MS;
+    if (!due) return;
+
+    const channel = await MarketInsights.postableChannel(client, subscription);
+    if (!channel) return;
+
+    const state = await InsightStore.deliveryState(subscription.channelId, now);
+    const quota = subscription.maxCardsPerDay - state.postedToday;
+    if (quota <= 0) {
+      logger.info('insight cards of the day are spent', { channelId: subscription.channelId });
+      return;
+    }
+
+    const candidates = await InsightStore.undeliveredFor(subscription.channelId);
+    if (candidates.length === 0) return;
+
+    const echoes = await InsightStore.digestEchoes(subscription.guildId, candidates);
+    const fresh = suppressEchoes(candidates, echoes);
+    if (fresh.length < candidates.length) {
+      logger.info('insight claims suppressed by the digest', {
+        channelId: subscription.channelId,
+        dropped: candidates.length - fresh.length,
+      });
+    }
+    if (fresh.length === 0) return;
+
+    // `choose` hands back the same objects, so the subject of the card rides along.
+    const picked = choose(fresh, quota, state.lastSentByItem, now) as QueuedInsight[];
+
+    let posted = 0;
+    for (const finding of picked) {
+      const { embeds } = renderPublic(finding, finding.subject);
+      try {
+        await channel.send({ embeds, flags: SUPPRESS_NOTIFICATIONS });
+      } catch (err) {
+        logger.error('insight post failed for a channel', {
+          channelId: subscription.channelId,
+          itemId: finding.itemId,
+          error: err instanceof Error ? err.message : String(err),
+        });
+        break;
+      }
+      await InsightStore.markDelivered(subscription.channelId, [finding.id]);
+      posted += 1;
+    }
+
+    if (posted === 0) return;
+    await InsightSettings.markSent(subscription.guildId, subscription.channelId);
+    logger.info('insight posted', { channelId: subscription.channelId, posted });
+  }
+
+  /**
+   * The channel a subscription may post in, or null when it may not.
+   *
+   * A channel that is gone can never carry a card again, so its row goes with
+   * it. A channel the bot may no longer post in keeps its row: deleting it
+   * would hide the failure, and the owner can replace it with `/insight add`.
    */
   private static async postableChannel(
     client: Client,
@@ -201,14 +190,21 @@ export class MarketInsights {
     if (!guild) return null;
 
     const channel = guild.channels.cache.get(subscription.channelId);
-    const me = guild.members.me;
-    if (!channel || !me) {
+    if (!channel) {
       await InsightSettings.removeChannel(subscription.guildId, subscription.channelId);
       return null;
     }
 
+    // A member cache that is not filled yet says nothing about the permission,
+    // so a cold cache costs one pass instead of a subscription.
+    const me = guild.members.me;
+    if (!me) return null;
+
     if (!canPost(channel, me) || !('send' in channel)) {
-      await InsightSettings.removeChannel(subscription.guildId, subscription.channelId);
+      logger.warn('insight channel kept, the bot can no longer post there', {
+        guildId: subscription.guildId,
+        channelId: subscription.channelId,
+      });
       return null;
     }
 

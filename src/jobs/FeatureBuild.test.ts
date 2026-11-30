@@ -1,0 +1,367 @@
+import { describe, it, expect, vi, beforeEach } from 'vitest';
+
+const { queryMock, readBucketsMock, readIndexMock, logger } = vi.hoisted(() => ({
+  queryMock: vi.fn(),
+  readBucketsMock: vi.fn(),
+  readIndexMock: vi.fn(),
+  logger: { debug: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn() },
+}));
+
+vi.mock('../db/pool.js', () => ({ query: queryMock }));
+vi.mock('../services/TradeBuckets.js', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../services/TradeBuckets.js')>()),
+  readBuckets: readBucketsMock,
+}));
+vi.mock('../services/MarketIndex.js', () => ({ readIndex: readIndexMock }));
+vi.mock('../utils/logger.js', () => ({ createLogger: () => logger }));
+
+import type { Period, TradeBucket } from '../services/TradeBuckets.js';
+import { buildAll } from './FeatureBuild.js';
+
+/** The moment the tests run at. */
+const NOW = new Date('2026-11-30T09:00:00Z');
+
+/** The item ids the catalogue holds, in the order the job reads them. */
+let catalogue: number[] = [];
+
+/** The buckets the fake store holds, keyed by item and period. */
+let store = new Map<string, TradeBucket[]>();
+
+/** The INSERT statements the job sent. */
+let inserts: Array<{ sql: string; params: unknown[] }> = [];
+
+/**
+ * One item's buckets of one period: a day of trade averages per bucket.
+ *
+ * The weekly series starts in August so that all fourteen buckets close before
+ * the day the tests build: a bucket dated after `asOf` is not part of the window
+ * (`windowEndingAt`), and a fixture that ignored that would be measuring a
+ * future that no real series has.
+ */
+function bucketsOf(itemId: number, period: Period, count: number): TradeBucket[] {
+  const buckets: TradeBucket[] = [];
+  const stepDays = period === '1y' ? 7 : 1;
+  const start = period === '1y' ? Date.UTC(2026, 7, 1) : Date.UTC(2026, 9, 1);
+  for (let index = 0; index < count; index += 1) {
+    buckets.push({
+      itemId,
+      period,
+      bucketAt: new Date(start + index * stepDays * 86_400_000),
+      avg: 40 + index,
+      low: 35 + index,
+      high: 45 + index,
+      units: 1200,
+      source: 'vendor',
+    });
+  }
+  return buckets;
+}
+
+/** Put one item's buckets of one period into the fake store. */
+function stock(itemId: number, period: Period, count: number): void {
+  store.set(`${itemId}|${period}`, bucketsOf(itemId, period, count));
+}
+
+/** The rows one INSERT carried, read out of its own column list. */
+function insertedRows(insert: { sql: string; params: unknown[] }): Record<string, unknown>[] {
+  const columns = /INSERT INTO item_features \(([^)]+)\)/
+    .exec(insert.sql)?.[1]
+    ?.split(',')
+    .map((column) => column.trim());
+  if (!columns) throw new Error('the INSERT does not name its columns');
+
+  const rows: Record<string, unknown>[] = [];
+  for (let start = 0; start < insert.params.length; start += columns.length) {
+    const row: Record<string, unknown> = {};
+    columns.forEach((column, index) => {
+      row[column] = insert.params[start + index];
+    });
+    rows.push(row);
+  }
+  return rows;
+}
+
+/** The rows of every INSERT the job sent, in the order it sent them. */
+function allRows(): Record<string, unknown>[] {
+  return inserts.flatMap(insertedRows);
+}
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  catalogue = [];
+  store = new Map();
+  inserts = [];
+
+  queryMock.mockImplementation(async (sql: string, params?: unknown[]) => {
+    if (sql.includes('FROM items')) {
+      return { rows: catalogue.map((item_id) => ({ item_id })), rowCount: catalogue.length };
+    }
+    inserts.push({ sql, params: params ?? [] });
+    return { rows: [], rowCount: 0 };
+  });
+
+  readBucketsMock.mockImplementation(async (itemId: number, period: Period) => {
+    const found = store.get(`${itemId}|${period}`);
+    if (!found) throw new Error(`no buckets for ${itemId}/${period}`);
+    return found;
+  });
+
+  readIndexMock.mockResolvedValue(null);
+});
+
+describe('buildAll', () => {
+  it('stores one row per item and period', async () => {
+    catalogue = [11, 22, 33];
+    for (const itemId of catalogue) {
+      stock(itemId, '30d', 14);
+      stock(itemId, '1y', 14);
+    }
+
+    const result = await buildAll(NOW);
+
+    expect(result).toEqual({ rows: 6, skipped: 0 });
+    expect(inserts).toHaveLength(1);
+    const rows = insertedRows(inserts[0]);
+    expect(rows).toHaveLength(6);
+    expect(rows.map((row) => `${row.item_id}|${row.period}`)).toEqual([
+      '11|30d',
+      '11|1y',
+      '22|30d',
+      '22|1y',
+      '33|30d',
+      '33|1y',
+    ]);
+    expect(rows.every((row) => row.method_version === 'v2')).toBe(true);
+  });
+
+  it('logs one line per batch', async () => {
+    catalogue = [11, 22];
+    for (const itemId of catalogue) {
+      stock(itemId, '30d', 14);
+      stock(itemId, '1y', 14);
+    }
+
+    await buildAll(NOW);
+
+    expect(logger.info).toHaveBeenCalledTimes(1);
+    expect(logger.info).toHaveBeenCalledWith('feature batch built', {
+      items: 2,
+      rows: 4,
+      skipped: 0,
+    });
+  });
+
+  it('stores the same rows again on a second run of the same day', async () => {
+    catalogue = [11, 22, 33];
+    for (const itemId of catalogue) {
+      stock(itemId, '30d', 14);
+      stock(itemId, '1y', 14);
+    }
+
+    const first = await buildAll(NOW);
+    const second = await buildAll(NOW);
+
+    expect(first).toEqual({ rows: 6, skipped: 0 });
+    expect(second).toEqual({ rows: 6, skipped: 0 });
+    expect(inserts).toHaveLength(2);
+    for (const insert of inserts) {
+      expect(insert.sql).toContain('ON CONFLICT (item_id, period, as_of) DO UPDATE SET');
+    }
+  });
+
+  it('skips both windows of an item whose history is too short', async () => {
+    catalogue = [11, 22];
+    stock(11, '30d', 14);
+    stock(11, '1y', 14);
+    stock(22, '30d', 3);
+    stock(22, '1y', 3);
+
+    const result = await buildAll(NOW);
+
+    expect(result).toEqual({ rows: 2, skipped: 2 });
+    expect(allRows().map((row) => `${row.item_id}|${row.period}`)).toEqual(['11|30d', '11|1y']);
+  });
+
+  it('measures only the daily series against the market', async () => {
+    readIndexMock.mockResolvedValue(0.02);
+    catalogue = [11];
+    stock(11, '30d', 14);
+    stock(11, '1y', 14);
+
+    const result = await buildAll(NOW);
+
+    expect(result).toEqual({ rows: 2, skipped: 0 });
+    const rows = allRows();
+    const daily = rows.find((row) => row.period === '30d');
+    const weekly = rows.find((row) => row.period === '1y');
+
+    expect(typeof daily?.beta).toBe('number');
+    expect(typeof daily?.residual).toBe('number');
+
+    expect(weekly?.beta).toBeNull();
+    expect(weekly?.residual).toBeNull();
+    expect(weekly?.multiple).toBeNull();
+    expect(weekly?.fluctuation).toBeNull();
+    expect(typeof weekly?.pct_rank).toBe('number');
+    expect(typeof weekly?.trust).toBe('number');
+  });
+
+  it('stores the daily rows without a beta when the market index is missing', async () => {
+    readIndexMock.mockResolvedValue(null);
+    catalogue = [11];
+    stock(11, '30d', 14);
+    stock(11, '1y', 14);
+
+    const result = await buildAll(NOW);
+
+    expect(result).toEqual({ rows: 2, skipped: 0 });
+    const daily = allRows().find((row) => row.period === '30d');
+    expect(daily?.beta).toBeNull();
+    expect(daily?.residual).toBeNull();
+    expect(typeof daily?.trust).toBe('number');
+  });
+
+  it('stamps every row of a run with the UTC day of the clock', async () => {
+    catalogue = [11];
+    stock(11, '30d', 14);
+    stock(11, '1y', 14);
+
+    await buildAll(new Date('2026-11-30T00:05:00Z'));
+    await buildAll(new Date('2026-11-30T23:55:00Z'));
+
+    const days = inserts.map((insert) => insertedRows(insert)[0].as_of);
+    expect(days).toEqual(['2026-11-30', '2026-11-30']);
+    expect(typeof days[0]).toBe('string');
+  });
+
+  it('stores a row without a price when no bucket carries one', async () => {
+    catalogue = [11];
+    for (const period of ['30d', '1y'] as const) {
+      store.set(
+        `11|${period}`,
+        bucketsOf(11, period, 14).map((bucket) => ({ ...bucket, avg: null, units: null })),
+      );
+    }
+
+    const result = await buildAll(NOW);
+
+    expect(result).toEqual({ rows: 2, skipped: 0 });
+    for (const row of allRows()) {
+      expect(row.price).toBeNull();
+      expect(row.trust).toBe(0);
+    }
+  });
+
+  it('stores nothing when the catalogue holds no tradeable item', async () => {
+    catalogue = [];
+
+    const result = await buildAll(NOW);
+
+    expect(result).toEqual({ rows: 0, skipped: 0 });
+    expect(inserts).toHaveLength(0);
+    expect(readIndexMock).not.toHaveBeenCalled();
+  });
+
+  it('keeps going when one window cannot be read', async () => {
+    catalogue = [11, 22];
+    for (const itemId of catalogue) {
+      stock(itemId, '30d', 14);
+      stock(itemId, '1y', 14);
+    }
+    readBucketsMock.mockImplementation(async (itemId: number, period: Period) => {
+      if (itemId === 22 && period === '30d') throw new Error('the database is down');
+      const found = store.get(`${itemId}|${period}`);
+      if (!found) throw new Error(`no buckets for ${itemId}/${period}`);
+      return found;
+    });
+
+    const result = await buildAll(NOW);
+
+    expect(result).toEqual({ rows: 3, skipped: 1 });
+    expect(allRows().map((row) => `${row.item_id}|${row.period}`)).toEqual([
+      '11|30d',
+      '11|1y',
+      '22|1y',
+    ]);
+    expect(logger.warn).toHaveBeenCalledTimes(1);
+  });
+
+  it('stores the events of a window as JSON', async () => {
+    catalogue = [11];
+    stock(11, '30d', 14);
+    stock(11, '1y', 14);
+
+    await buildAll(NOW);
+
+    const events = JSON.parse(String(allRows()[0].events));
+    expect(events.low).toEqual({ value: 40, at: '2026-10-01T00:00:00.000Z' });
+    expect(events.high).toEqual({ value: 53, at: '2026-10-14T00:00:00.000Z' });
+    expect(events.streak).toBe(13);
+  });
+
+  it('stores the volume, the scale and the span of the window', async () => {
+    catalogue = [11];
+    stock(11, '30d', 14);
+    stock(11, '1y', 14);
+
+    await buildAll(NOW);
+
+    const daily = allRows().find((row) => row.period === '30d');
+    const weekly = allRows().find((row) => row.period === '1y');
+
+    expect(typeof daily?.volume_ratio).toBe('number');
+    expect(typeof daily?.scale).toBe('number');
+    expect(daily?.span_days).toBe(13);
+    expect(weekly?.span_days).toBe(91);
+  });
+
+  it('ignores a bucket that closed after the day it names', async () => {
+    catalogue = [11];
+    const buckets = bucketsOf(11, '30d', 14);
+    buckets.push({
+      ...buckets[13]!,
+      bucketAt: new Date('2026-12-01T00:00:00Z'),
+      avg: 999,
+      low: 999,
+      high: 999,
+    });
+    store.set('11|30d', buckets);
+
+    await buildAll(NOW);
+
+    const daily = allRows().find((row) => row.period === '30d');
+
+    expect(daily?.price).toBe(53);
+    expect(daily?.buckets).toBe(14);
+  });
+
+  it('walks the catalogue in batches and reads ten windows at a time', async () => {
+    catalogue = Array.from({ length: 51 }, (_, index) => index + 1);
+    for (const itemId of catalogue) {
+      stock(itemId, '30d', 14);
+      stock(itemId, '1y', 14);
+    }
+
+    let inflight = 0;
+    let peak = 0;
+    readBucketsMock.mockImplementation(async (itemId: number, period: Period) => {
+      inflight += 1;
+      peak = Math.max(peak, inflight);
+      await Promise.resolve();
+      inflight -= 1;
+      const found = store.get(`${itemId}|${period}`);
+      if (!found) throw new Error(`no buckets for ${itemId}/${period}`);
+      return found;
+    });
+
+    const result = await buildAll(NOW);
+
+    expect(result).toEqual({ rows: 102, skipped: 0 });
+    expect(inserts).toHaveLength(2);
+    expect(inserts.map((insert) => insertedRows(insert).length)).toEqual([100, 2]);
+    expect(readBucketsMock).toHaveBeenCalledTimes(102);
+    expect(peak).toBeLessThanOrEqual(10);
+    expect(peak).toBeGreaterThan(1);
+    expect(logger.info).toHaveBeenCalledTimes(2);
+  });
+});

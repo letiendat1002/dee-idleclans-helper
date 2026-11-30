@@ -183,8 +183,9 @@ describe('/graph item', () => {
 
     await handle(interaction);
 
-    expect(lastEmbed(editReply).description).toContain('Average traded price per 30 minutes');
-    expect(lastEmbed(editReply).description).toContain('the bars are units traded');
+    expect(lastEmbed(editReply).description).toContain(
+      'Line: average traded price · Bars: units traded',
+    );
   });
 
   it('prints the last bucket, the traded range and the units in a fence', async () => {
@@ -236,13 +237,13 @@ describe('/graph item', () => {
     expect(payload?.files?.[0].attachment?.subarray(0, 8)).toEqual(PNG_SIGNATURE);
   });
 
-  it('counts the buckets it drew and the span they cover', async () => {
+  it('counts the windows it drew and the span they cover', async () => {
     const { interaction, editReply } = fakeHandle();
 
     await handle(interaction);
 
     expect(lastEmbed(editReply).description).toContain(
-      '3 buckets of 30 minutes · 2026-11-22 09:00 → 2026-11-22 10:00 UTC',
+      '3 windows with trades · 2026-11-22 09:00 → 2026-11-22 10:00 UTC',
     );
   });
 
@@ -252,7 +253,7 @@ describe('/graph item', () => {
 
     await handle(interaction);
 
-    expect(lastEmbed(editReply).description).toContain('2 buckets of 30 minutes');
+    expect(lastEmbed(editReply).description).toContain('2 windows with trades');
   });
 
   it('draws the buckets in time order even when the game answers out of order', async () => {
@@ -272,7 +273,7 @@ describe('/graph item', () => {
 
     await handle(interaction);
 
-    expect(lastEmbed(editReply).description).toContain('Only one bucket has a traded price');
+    expect(lastEmbed(editReply).description).toContain('Only one window has a traded price');
     expect(editReply.mock.calls.at(-1)?.[0].files).toBeUndefined();
   });
 
@@ -334,8 +335,8 @@ describe('/graph item', () => {
     await handle(interaction);
 
     const embed = lastEmbed(editReply);
-    expect(embed.description).toContain('buckets of 1 week');
-    expect(embed.footer?.text).toBe('Traded prices · 1 week buckets · last 2025-11-27 UTC');
+    expect(embed.description).toContain('2 windows with trades');
+    expect(embed.footer?.text).toBe('Traded prices · one point per 1 week · last 2025-11-27 UTC');
   });
 
   it('asks the user to pick from the list when the item is unknown', async () => {

@@ -15,6 +15,22 @@ SERVICES=${SERVICES:-"bot collector"}
 
 cd "$REPO_DIR"
 
+# The channel hears about a flip and nothing else. "Still healthy" is not news,
+# and a container that flaps must not produce a line per minute: `last_post_at`
+# holds the cooldown across outages, `announced_at` pairs a recovery with an
+# outage the channel was actually told about.
+STATE_FILE=${STATE_FILE:-$REPO_DIR/.watchdog-state}
+STATUS_COOLDOWN_S=${STATUS_COOLDOWN_S:-1800}
+told=healthy
+last_post_at=0
+announced_at=0
+if [ -r "$STATE_FILE" ]; then
+  read -r told last_post_at announced_at <"$STATE_FILE" || true
+  last_post_at=${last_post_at:-0}
+  announced_at=${announced_at:-0}
+fi
+
+down=
 for service in $SERVICES; do
   container=$(docker compose ps -q "$service")
   if [ -z "$container" ]; then
@@ -24,10 +40,35 @@ for service in $SERVICES; do
 
   state=$(docker inspect -f '{{if .State.Health}}{{.State.Health.Status}}{{else}}none{{end}}' "$container")
   if [ "$state" = unhealthy ]; then
+    down="$down $service"
     echo "$(date -Is) $service is unhealthy, restarting"
     docker compose restart "$service"
   fi
 done
+
+now=$(date +%s)
+if [ -n "$down" ] && [ "$told" != unhealthy ]; then
+  announced_at=0
+  if [ $((now - last_post_at)) -ge "$STATUS_COOLDOWN_S" ]; then
+    bash "$REPO_DIR/scripts/notify-status.sh" degraded \
+      "**Restarting the bot** —${down} stopped answering health checks at $(date -u +%H:%MZ); commands may fail for a moment." \
+      || echo "$(date -Is) WARN status notice failed to post"
+    last_post_at=$now
+    announced_at=$now
+  fi
+  told=unhealthy
+  printf '%s %s %s\n' "$told" "$last_post_at" "$announced_at" >"$STATE_FILE"
+elif [ -z "$down" ] && [ "$told" = unhealthy ]; then
+  if [ "$announced_at" -ne 0 ]; then
+    bash "$REPO_DIR/scripts/notify-status.sh" recovered \
+      "**Bot back up** — health checks answered again after $(( (now - announced_at) / 60 ))m." \
+      || echo "$(date -Is) WARN status notice failed to post"
+    last_post_at=$now
+  fi
+  told=healthy
+  announced_at=0
+  printf '%s %s %s\n' "$told" "$last_post_at" "$announced_at" >"$STATE_FILE"
+fi
 
 BACKUP_DIR=${BACKUP_DIR:-$HOME/backups/idleclans}
 MAX_AGE_H=${MAX_AGE_H:-3}

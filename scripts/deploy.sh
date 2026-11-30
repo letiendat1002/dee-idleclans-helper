@@ -19,6 +19,13 @@ SERVICE=${SERVICE:-bot}
 SERVICES=${SERVICES:-"bot collector"}
 SHA_FILE="$REPO_DIR/.deployed-sha"
 
+# Keep a copy of what a run printed. The 1.7.2 deploy failed at 06:05Z on
+# 2026-11-29 and rolled back, and the reason was lost with the terminal.
+# shortcut: deploy.log grows unbounded, truncate it by hand past a few MB.
+LOG_FILE="$REPO_DIR/deploy.log"
+exec > >(tee -a "$LOG_FILE") 2>&1
+printf '=== %s deploy %s ===\n' "$(date -u +%FT%TZ)" "$BRANCH"
+
 cd "$REPO_DIR"
 
 # Each release gets its own image tag, so a restart can only ever start the build
@@ -41,6 +48,13 @@ notify_failure() {
   curl -fsS -m 10 -o /dev/null -H 'Content-Type: application/json' \
     --data @/tmp/dih-deploy-notify.json "$hook" || log 'release notification failed to post'
   rm -f /tmp/dih-deploy-notify.json
+}
+
+# Status notices (a deploy starting, a deploy finished) go to the same webhook
+# but never ping: the release role is for releases, and a deploy that runs twice
+# a day must not turn into two pings. A failed notice is not a failed deploy.
+notify_status() {
+  bash "$REPO_DIR/scripts/notify-status.sh" "$@" || log "status notice failed to post"
 }
 
 # A cron line and the systemd timer can overlap on a slow build (docker compose
@@ -75,6 +89,7 @@ rollback() {
   build_at "$current" || true
   # shellcheck disable=SC2086  # two services, word splitting is the point
   docker compose up -d --wait $SERVICES || true
+  notify_status deploy-done "**Rolled back** to \`${current:0:8}\` — the bot is on the previous version."
   log "rollback finished; inspect the stack before the next attempt"
   exit 1
 }
@@ -109,6 +124,7 @@ if [ ! -f "$REPO_DIR/.env" ]; then
 fi
 
 log "deploying ${target:0:8} (was ${current:0:8}) as image $(image_tag "$target")"
+notify_status deploy-start "**Deploying** \`${target:0:8}\` — the bot may be offline for about a minute."
 
 # A migration is the only step that can destroy data, so the backup runs first
 # and a failed backup aborts the deploy.
@@ -120,8 +136,12 @@ fi
 
 build_at "$target" || rollback "the build failed"
 
+# The swap is the only stretch the bot is actually gone for, so the gap between
+# `up -d` and a healthy stack is the downtime the channel gets told about.
+swap_start=$(date +%s)
 # shellcheck disable=SC2086  # two services, word splitting is the point
 if docker compose up -d --wait $SERVICES; then
+  downtime=$(( $(date +%s) - swap_start ))
   # The healthcheck only proves the process is alive, and the bot tolerates a
   # failed migration (it logs and keeps polling), so a healthy container says
   # nothing about the schema. Ask the database itself before recording the
@@ -142,6 +162,8 @@ if docker compose up -d --wait $SERVICES; then
     fi
     printf '%s\n' "$target" > "$SHA_FILE"
     log "deployed ${target:0:8}"
+    version=$(node -p "require('${REPO_DIR}/package.json').version" 2>/dev/null || echo unknown)
+    notify_status deploy-done "**v${version} live** · \`${target:0:8}\` — the bot was offline ${downtime}s."
     exit 0
   fi
 

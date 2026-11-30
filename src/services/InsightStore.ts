@@ -1,62 +1,98 @@
 /**
- * The `insights` queue: produce findings from the hourly book, then hand the
- * best ones to a channel.
+ * The `insights` queue: the price claims of a day, and the delivery of them.
  *
- * The producer never posts and the consumer never computes, so a Discord outage
- * cannot lose a finding and a vendor outage cannot break a post. Everything the
- * formatter prints was scored here and stored in `body`.
+ * The producer reads the features of the last completed day and queues the
+ * claims those features make; the consumer hands the queued claims to the
+ * channels that want them and records what each channel received. The producer
+ * never posts and the consumer never computes, so a Discord outage cannot lose
+ * a claim and a database outage cannot break a post.
+ *
+ * Every claim is a fact about a trade average: an ask never enters it
+ * (`docs/CONVENTIONS.md` §2.2), and the numbers the card prints are stored with
+ * the claim, so a card can always be checked against the data it came from.
  */
 import { query } from '../db/pool.js';
 import {
-  detectDrySellSide,
-  pickDiverse,
-  toFinding,
-  type BookHour,
-  type Finding,
-  type InsightBody,
-} from './InsightEngine.js';
-
-/** The hourly history every book detector may read: today plus six baseline days. */
-const WINDOW_MS = 7 * 24 * 3_600_000;
-
-/** One hour, in milliseconds. */
-const HOUR_MS = 3_600_000;
-
-/** How long an item stays quiet after being reported for one pattern. */
-const COOLDOWN_MS = 72 * 3_600_000;
-
-/** A queued finding that never earned a slot in a day is not news any more. */
-const QUEUE_TTL = '24 hours';
-
-/** How many queued rows one claim considers before the diversity pick. */
-const MAX_CANDIDATES = 30;
-
-/** The fewest snapshots an item needs in 24h to be eligible. */
-const MIN_SAMPLES = 30;
-
-/** The fewest hours with data an item needs in 24h to be eligible. */
-const MIN_HOURS = 12;
+  findingsOf,
+  lastCompletedDay,
+  utcDay,
+  PERIODS,
+  type ScannedFinding,
+  type ScannedItem,
+} from './insight/scan.js';
+import type { FeatureRow } from './insight/features.js';
+import { cooldownMs } from './insight/select.js';
+import type { Claim, PricePattern } from './insight/patterns.js';
+import type { InsightSubject } from './insight/render.js';
+import type { Period } from './TradeBuckets.js';
 
 /**
- * The fewest units offered over the whole window for a card to be worth posting.
+ * How long a sent claim is kept, so the cooldown that reads it still finds it.
  *
- * Measured on eight days of production book: without it 1.38 cards a day, a third
- * of them items offering two or six units in a week; with it at 20, 0.63 a day and
- * every posted finding still held 92% of the time.
+ * The longest window of the picker (`insight/select.ts`), which is the one a
+ * level fact waits.
  */
-const MIN_ASK_VOLUME = 20;
+const SENT_RETENTION_MS = cooldownMs('history_position');
 
-/** A row of `book_hourly` as Postgres returns it. */
-interface HourRow {
-  item_id: number;
-  hour: Date | string;
-  ask: string | number | null;
-  ask_low: string | number | null;
-  ask_high: string | number | null;
-  bid: string | number | null;
-  ask_volume: string | number;
-  bid_volume: string | number;
-  samples: number;
+/** A queued claim that never earned a slot in a day is not news any more. */
+const QUEUE_TTL = '24 hours';
+
+/**
+ * The claims a channel has not received yet, as a WHERE fragment on `insights i`.
+ *
+ * `$1` is the channel id. A claim older than the channel itself is skipped, so a
+ * server that subscribes at noon never receives the market state of the previous
+ * evening. A post that fails is retried: the delivery table records success.
+ */
+const UNDELIVERED = `i.fired_at > NOW() - INTERVAL '${QUEUE_TTL}'
+         AND i.fired_at >= (
+           SELECT ic.created_at FROM insight_channels ic WHERE ic.channel_id = $1::bigint
+         )
+         AND NOT EXISTS (
+           SELECT 1 FROM insight_deliveries d
+           WHERE d.insight_id = i.id AND d.channel_id = $1
+         )`;
+/** What a queued row carries: the numbers the renderer prints and the claim it makes. */
+interface InsightBody {
+  subject: InsightSubject;
+  claim: Claim;
+  significance: number;
+}
+
+/** A queued claim with its row id. */
+export interface QueuedInsight extends ScannedFinding {
+  id: string;
+}
+
+/** A row of `item_features` as Postgres returns it: numeric columns come back as strings. */
+interface FeatureDbRow {
+  item_id: string | number;
+  period: string;
+  as_of: Date | string;
+  buckets: string | number;
+  price: string | number | null;
+  pct_rank: string | number | null;
+  range_pos: string | number | null;
+  robust_z: string | number | null;
+  ret: string | number | null;
+  beta: string | number | null;
+  residual: string | number | null;
+  fluctuation: string | number | null;
+  multiple: string | number | null;
+  units_per_hour: string | number | null;
+  volume_ratio: string | number | null;
+  scale: string | number | null;
+  span_days: string | number | null;
+  trust: string | number;
+  events: EventsBody | string;
+  name: string;
+}
+
+/** The `events` column: the extremes of the window and the run of moves. */
+interface EventsBody {
+  low: { value: number; at: string } | null;
+  high: { value: number; at: string } | null;
+  streak: number;
 }
 
 /** A queued row as Postgres returns it. */
@@ -64,132 +100,178 @@ interface QueuedRow {
   id: string | number;
   item_id: string | number;
   pattern: string;
-  state: string | null;
   score: string | number;
   body: InsightBody | string;
   fired_at: Date | string;
-  window_end: Date | string;
 }
 
-/** A queued finding with its row id. */
-export interface Insight extends Finding {
-  id: string;
-}
-
-/** Numbers arrive as strings from pg for numeric/bigint columns. */
-function num(value: string | number | null): number | null {
+/** Numbers arrive as strings from pg for numeric columns. */
+function num(value: string | number | null | undefined): number | null {
   return value === null || value === undefined ? null : Number(value);
 }
 
-/** Turn a queued row into the finding the formatter reads. */
-function toInsight(row: QueuedRow): Insight {
-  const body = typeof row.body === 'string' ? (JSON.parse(row.body) as InsightBody) : row.body;
+/** The events of a row, whether Postgres handed them over as an object or as text. */
+function toEvents(raw: EventsBody | string): EventsBody {
+  return typeof raw === 'string' ? (JSON.parse(raw) as EventsBody) : raw;
+}
+
+/** One extreme of the window, with the day it was reached. */
+function toExtreme(raw: { value: number; at: string } | null): { value: number; at: Date } | null {
+  if (raw === null) return null;
+  return { value: Number(raw.value), at: new Date(raw.at) };
+}
+
+/** Turn a stored row into the features the patterns read. */
+function toFeature(row: FeatureDbRow): FeatureRow {
+  const events = toEvents(row.events);
+
   return {
-    id: String(row.id),
     itemId: Number(row.item_id),
-    pattern: row.pattern as Insight['pattern'],
-    state: row.state,
-    score: Number(row.score),
-    body,
-    firedAt: new Date(row.fired_at as string | Date),
-    windowEnd: new Date(row.window_end as string | Date),
+    period: row.period as Period,
+    asOf: new Date(row.as_of as string | Date),
+    buckets: Number(row.buckets),
+    price: num(row.price),
+    pctRank: num(row.pct_rank),
+    rangePos: num(row.range_pos),
+    robustZ: num(row.robust_z),
+    ret: num(row.ret),
+    beta: num(row.beta),
+    residual: num(row.residual),
+    fluctuation: num(row.fluctuation),
+    multiple: num(row.multiple),
+    unitsPerHour: num(row.units_per_hour),
+    volumeRatio: num(row.volume_ratio),
+    scale: num(row.scale) ?? 0,
+    spanDays: num(row.span_days) ?? 0,
+    trust: Number(row.trust),
+    events: {
+      low: toExtreme(events.low),
+      high: toExtreme(events.high),
+      streak: Number(events.streak),
+    },
+    methodVersion: 'v2',
   };
 }
 
+/** Turn a queued row into the claim the renderer prints. */
+function toQueued(row: QueuedRow): QueuedInsight {
+  const body = typeof row.body === 'string' ? (JSON.parse(row.body) as InsightBody) : row.body;
+
+  return {
+    id: String(row.id),
+    itemId: Number(row.item_id),
+    pattern: row.pattern as PricePattern,
+    significance: body.significance,
+    claim: body.claim,
+    foundAt: new Date(row.fired_at as string | Date),
+    score: Number(row.score),
+    subject: body.subject,
+  };
+}
+
+/** The first moment of the UTC day a moment falls on. */
+function startOfUtcDay(now: Date): Date {
+  return new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()));
+}
+
 export class InsightStore {
-  /** The newest hour already scanned by this process, so a 5-minute tick does not rescan an hour. */
-  private static scannedHour: string | null = null;
+  /** The newest day this process has already queued, so a tick does not queue it twice. */
+  private static scannedDay: string | null = null;
 
   /**
-   * Run the book detectors over the newest closed hour and queue what fired.
+   * Queue the claims the features of the last completed day make.
    *
-   * Returns `{ scanned: false }` when this process already scanned that hour:
-   * the book only changes when an hour closes, so rescanning it would rewrite
-   * the same findings twelve times.
+   * The day is the newest one whose numbers are all in: today is still
+   * running, so a claim about it would describe a market in motion. A day
+   * this process already queued is skipped -- the queue holds one claim per
+   * item and pattern, so a second pass would find nothing to add.
+   *
+   * Returns `{ scanned: false }` when the day was already queued.
    */
   static async produce(now = new Date()): Promise<{ scanned: boolean; queued: number }> {
-    const newest =
-      (await query<{ hour: Date | null }>('SELECT max(hour) AS hour FROM book_hourly')).rows[0]
-        ?.hour ?? null;
-    if (newest === null) return { scanned: false, queued: 0 };
+    const asOf = lastCompletedDay(now);
+    const day = utcDay(asOf);
+    if (InsightStore.scannedDay === day) return { scanned: false, queued: 0 };
+    InsightStore.scannedDay = day;
 
-    const newestKey = new Date(newest).toISOString();
-    if (InsightStore.scannedHour === newestKey) return { scanned: false, queued: 0 };
-    InsightStore.scannedHour = newestKey;
-
-    const from = new Date(now.getTime() - WINDOW_MS);
-    const [hours, names] = await Promise.all([
-      query<HourRow>(
-        `SELECT item_id, hour, ask, ask_low, ask_high, bid, ask_volume, bid_volume, samples
-         FROM book_hourly WHERE hour >= $1 ORDER BY item_id, hour`,
-        [from],
-      ),
-      query<{ item_id: number; name: string }>('SELECT item_id, name FROM items WHERE tradeable'),
-    ]);
-
-    const nameById = new Map(names.rows.map((row) => [Number(row.item_id), row.name]));
-    const seriesById = new Map<number, BookHour[]>();
-    for (const row of hours.rows) {
-      const itemId = Number(row.item_id);
-      const hour: BookHour = {
-        hour: new Date(row.hour as string | Date),
-        ask: num(row.ask),
-        askLow: num(row.ask_low),
-        askHigh: num(row.ask_high),
-        bid: num(row.bid),
-        askVolume: Number(row.ask_volume),
-        bidVolume: Number(row.bid_volume),
-        samples: Number(row.samples),
-      };
-      const series = seriesById.get(itemId);
-      if (series) series.push(hour);
-      else seriesById.set(itemId, [hour]);
-    }
-
-    // Eligibility and impact share one pass: an item is eligible when it has
-    // enough coverage in 24h, and its impact is its volume rank among peers.
-    const dayAgo = now.getTime() - 24 * HOUR_MS;
-    const eligible: Array<{ itemId: number; series: BookHour[]; volume: number; impact: number }> =
-      [];
-    for (const [itemId, series] of seriesById) {
-      if (!nameById.has(itemId)) continue;
-      const recent = series.filter((hour) => hour.hour.getTime() >= dayAgo);
-      if (recent.length < MIN_HOURS) continue;
-      const samples = recent.reduce((sum, hour) => sum + hour.samples, 0);
-      if (samples < MIN_SAMPLES) continue;
-      // Weight comes from the whole window, not the last 24h: a dry item has zero
-      // ask volume there by construction, which would score every finding zero.
-      const volume = series.reduce((sum, hour) => sum + hour.askVolume, 0);
-      if (volume < MIN_ASK_VOLUME) continue;
-      eligible.push({ itemId, series, volume, impact: 0 });
-    }
-
-    const ranked = [...eligible].sort((a, b) => b.volume - a.volume);
-    const denominator = Math.max(1, ranked.length - 1);
-    ranked.forEach((entry, index) => {
-      entry.impact = (denominator - index) / denominator;
-    });
+    const findings = await InsightStore.scan(asOf);
 
     let queued = 0;
-    for (const entry of eligible) {
-      const name = nameById.get(entry.itemId) ?? '';
-      const match = detectDrySellSide(entry.series);
-      if (match === null) continue;
-
-      const finding = toFinding(match, entry.itemId, entry.impact, name, now);
-      if (await InsightStore.insert(finding)) queued += 1;
+    for (const finding of findings) {
+      if (await InsightStore.insert(finding, now)) queued += 1;
     }
 
     return { scanned: true, queued };
   }
 
   /**
-   * Queue one finding unless the item is still cooling down for this pattern.
+   * The claims the features of a day make, without queueing any of them.
    *
-   * The partial unique index keeps one pending row per item and pattern; the
-   * cooldown keeps a reported item out of the feed for three days.
+   * This is the read-only half of `produce`: the preview runs it to show what
+   * the channel would post, and it writes nothing.
    */
-  private static async insert(finding: Finding): Promise<boolean> {
+  static async scan(asOf: Date): Promise<ScannedFinding[]> {
+    const items = await InsightStore.featuresFor(asOf);
+    if (items.length === 0) return [];
+    return findingsOf(items);
+  }
+
+  /**
+   * The features of one day, with the name of every item they belong to.
+   *
+   * Only the periods a card may claim about are read. A weekly row carries a
+   * window and a span of its own, so a claim built from it describes a series
+   * the daily queue never saw.
+   */
+  private static async featuresFor(
+    asOf: Date,
+    periods: Period[] = PERIODS,
+  ): Promise<ScannedItem[]> {
+    const res = await query<FeatureDbRow>(
+      `SELECT f.item_id, f.period, f.as_of, f.buckets, f.price, f.pct_rank, f.range_pos,
+              f.robust_z, f.ret, f.beta, f.residual, f.fluctuation, f.multiple,
+              f.units_per_hour, f.volume_ratio, f.scale, f.span_days, f.trust, f.events,
+              i.name
+       FROM item_features f
+       JOIN items i ON i.item_id = f.item_id
+       WHERE f.as_of = $1 AND f.method_version = 'v2' AND f.period = ANY($2::text[])
+       ORDER BY f.item_id, f.period`,
+      [utcDay(asOf), periods],
+    );
+
+    return res.rows.map((row) => ({ feature: toFeature(row), name: row.name }));
+  }
+
+  /**
+   * Whether the features of one day are stored.
+   *
+   * The day counts as built when it holds a row of a period a card may claim
+   * about: a day that only holds the weekly window has no daily row to read,
+   * so the queue would find nothing where the day is really missing.
+   */
+  static async hasFeatureDay(asOf: Date, periods: Period[] = PERIODS): Promise<boolean> {
+    const res = await query<{ day: string }>(
+      `SELECT 1 AS day FROM item_features
+       WHERE as_of = $1 AND method_version = 'v2' AND period = ANY($2::text[]) LIMIT 1`,
+      [utcDay(asOf), periods],
+    );
+    return res.rows.length > 0;
+  }
+
+  /**
+   * Queue one claim unless the item is still cooling down for this pattern.
+   *
+   * The partial unique index keeps one pending row per item and pattern, and
+   * the cooldown keeps a claim that was already posted out of the queue while
+   * it is still fresh.
+   */
+  private static async insert(finding: ScannedFinding, now: Date): Promise<boolean> {
+    const body: InsightBody = {
+      subject: finding.subject,
+      claim: finding.claim,
+      significance: finding.significance,
+    };
+
     const res = await query(
       `INSERT INTO insights (item_id, pattern, state, score, body, fired_at, window_end)
        SELECT $1, $2, $3, $4, $5::jsonb, $6, $7
@@ -202,48 +284,71 @@ export class InsightStore {
       [
         finding.itemId,
         finding.pattern,
-        finding.state,
+        finding.claim.kind,
         finding.score,
-        JSON.stringify(finding.body),
-        finding.firedAt,
-        finding.windowEnd,
-        COOLDOWN_MS,
+        JSON.stringify(body),
+        now,
+        finding.foundAt,
+        cooldownMs(finding.pattern),
       ],
     );
     return (res.rowCount ?? 0) > 0;
   }
 
-  /**
-   * Claim the best few queued findings for one channel.
-   *
-   * The rows are marked sent before the post, so two channels can never post
-   * the same finding; a failed post loses it, which is better than a duplicate.
-   */
-  static async undeliveredFor(channelId: string, limit = 3): Promise<Insight[]> {
-    // A finding reaches every channel that asked for insights: the queue is shared
-    // by subscription, not owned by whichever channel polls first.
+  /** The claims this channel has not received yet (`UNDELIVERED`). */
+  static async undeliveredFor(channelId: string): Promise<QueuedInsight[]> {
     const res = await query<QueuedRow>(
-      `SELECT i.id, i.item_id, i.pattern, i.state, i.score, i.body, i.fired_at, i.window_end
+      `SELECT i.id, i.item_id, i.pattern, i.score, i.body, i.fired_at
        FROM insights i
-       WHERE i.fired_at > NOW() - INTERVAL '${QUEUE_TTL}'
-         AND NOT EXISTS (
-           SELECT 1 FROM insight_deliveries d
-           WHERE d.insight_id = i.id AND d.channel_id = $1
-         )
-       ORDER BY i.score DESC, i.fired_at
-       LIMIT ${MAX_CANDIDATES}`,
+       WHERE ${UNDELIVERED}
+       ORDER BY i.score DESC, i.fired_at`,
       [channelId],
     );
 
-    return pickDiverse(res.rows.map(toInsight), limit);
+    return res.rows.map(toQueued);
   }
 
   /**
-   * Record that a channel accepted these findings, so its next tick skips them.
+   * The digest signals of a guild that landed on the days these claims describe.
+   *
+   * The digest and the insight channel share a reader, so a card must not repeat
+   * a move the digest announced about the same day. The window is exactly the
+   * UTC days of the claims: a signal from another day describes another day.
+   */
+  static async digestEchoes(
+    guildId: string,
+    findings: Array<{ itemId: number; foundAt: Date }>,
+  ): Promise<Array<{ itemId: number; direction: 'up' | 'down'; day: Date }>> {
+    if (findings.length === 0) return [];
+
+    const DAY = 24 * 60 * 60 * 1000;
+    const days = findings.map((finding) => {
+      const at = finding.foundAt;
+      return Date.UTC(at.getUTCFullYear(), at.getUTCMonth(), at.getUTCDate());
+    });
+    const from = new Date(Math.min(...days));
+    const to = new Date(Math.max(...days) + DAY);
+
+    const res = await query<{ item_id: number; direction: 'up' | 'down'; last_signal_at: Date }>(
+      `SELECT item_id, direction, last_signal_at FROM alert_cooldowns
+       WHERE guild_id = $1::bigint AND direction IN ('up', 'down')
+         AND last_signal_at >= $2 AND last_signal_at < $3`,
+      [guildId, from, to],
+    );
+
+    return res.rows.map((row) => ({
+      itemId: row.item_id,
+      direction: row.direction,
+      day: row.last_signal_at,
+    }));
+  }
+
+  /**
+   * Record that a channel accepted these claims, so its next tick skips them.
    *
    * Written after a successful post, like `vault_deliveries`: a refused post is
-   * retried instead of lost. `status` flips on the first delivery, which keeps one
-   * pending row per item and pattern and keeps the three-day cooldown honest.
+   * retried instead of lost. `status` flips on the first delivery, which keeps
+   * one pending row per item and pattern and keeps the cooldown honest.
    */
   static async markDelivered(channelId: string, ids: string[]): Promise<void> {
     if (ids.length === 0) return;
@@ -262,7 +367,45 @@ export class InsightStore {
   }
 
   /**
-   * Drop findings past the news horizon, and sent rows once the cooldown that
+   * What this channel has received: when it last heard about an item, and how
+   * many cards it already has today.
+   *
+   * The first map is the cooldown of every item: the picker holds a claim back
+   * while the item is still fresh. The count is the day's quota already spent,
+   * so the second card of the day does not become a third.
+   */
+  static async deliveryState(
+    channelId: string,
+    now: Date,
+  ): Promise<{ lastSentByItem: Map<number, Date>; postedToday: number }> {
+    const res = await query<{
+      item_id: string | number;
+      last_delivered: Date | string;
+      delivered_today: string | number;
+    }>(
+      `SELECT i.item_id,
+              max(d.delivered_at) AS last_delivered,
+              count(*) FILTER (WHERE d.delivered_at >= $2) AS delivered_today
+       FROM insight_deliveries d
+       JOIN insights i ON i.id = d.insight_id
+       WHERE d.channel_id = $1
+       GROUP BY i.item_id`,
+      [channelId, startOfUtcDay(now)],
+    );
+
+    const lastSentByItem = new Map<number, Date>();
+    let postedToday = 0;
+
+    for (const row of res.rows) {
+      lastSentByItem.set(Number(row.item_id), new Date(row.last_delivered));
+      postedToday += Number(row.delivered_today);
+    }
+
+    return { lastSentByItem, postedToday };
+  }
+
+  /**
+   * Drop claims past the news horizon, and sent rows once the cooldown that
    * reads them has passed. Their deliveries go with them.
    */
   static async expire(): Promise<number> {
@@ -270,20 +413,16 @@ export class InsightStore {
       `DELETE FROM insights WHERE status = 'queued' AND fired_at < NOW() - INTERVAL '${QUEUE_TTL}'`,
     );
     const sent = await query(
-      `DELETE FROM insights WHERE status = 'sent' AND sent_at < NOW() - make_interval(secs => ${COOLDOWN_MS / 1000})`,
+      `DELETE FROM insights WHERE status = 'sent' AND sent_at < NOW() - make_interval(secs => ${SENT_RETENTION_MS / 1000})`,
     );
     return (queued.rowCount ?? 0) + (sent.rowCount ?? 0);
   }
 
-  /** Findings this channel has not received yet, for its list line. */
+  /** How many of them there are, for the channel's list line (`UNDELIVERED`). */
   static async pendingCount(channelId: string): Promise<number> {
     const res = await query<{ count: string }>(
       `SELECT count(*) AS count FROM insights i
-       WHERE i.fired_at > NOW() - INTERVAL '${QUEUE_TTL}'
-         AND NOT EXISTS (
-           SELECT 1 FROM insight_deliveries d
-           WHERE d.insight_id = i.id AND d.channel_id = $1
-         )`,
+       WHERE ${UNDELIVERED}`,
       [channelId],
     );
     return Number(res.rows[0]?.count ?? 0);

@@ -13,6 +13,7 @@ const SUBSCRIBED = {
   channel_id: '20',
   created_by: '30',
   interval_min: '240',
+  max_cards_per_day: '2',
   created_at: null,
   last_sent_at: null,
 };
@@ -92,6 +93,7 @@ describe('InsightSettings reads', () => {
     expect(channel.guildId).toBe('10');
     expect(channel.channelId).toBe('20');
     expect(channel.intervalMin).toBe(240);
+    expect(channel.maxCardsPerDay).toBe(2);
     expect(channel.createdAt?.toISOString()).toBe('2026-11-21T10:00:00.000Z');
     expect(channel.lastSentAt?.toISOString()).toBe('2026-11-27T04:05:00.000Z');
   });
@@ -146,6 +148,7 @@ describe('InsightSettings writes', () => {
       channelId: '21',
       createdBy: '30',
       intervalMin: 240,
+      maxCardsPerDay: 2,
       createdAt: null,
       lastSentAt: null,
     });
