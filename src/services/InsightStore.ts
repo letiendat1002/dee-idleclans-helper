@@ -20,6 +20,7 @@ import {
   type ScannedItem,
 } from './insight/scan.js';
 import type { FeatureRow } from './insight/features.js';
+import { LEVEL_PATTERNS } from './insight/measure.js';
 import type { Claim, PricePattern } from './insight/patterns.js';
 import type { InsightSubject } from './insight/render.js';
 import type { Period } from './TradeBuckets.js';
@@ -39,9 +40,15 @@ const EVENT_COOLDOWN_MS = 24 * 3_600_000;
 /** A queued claim that never earned a slot in a day is not news any more. */
 const QUEUE_TTL = '24 hours';
 
-/** The claim about a state, and the claim about a one-off move. */
-function cooldownMs(pattern: PricePattern): number {
-  return pattern === 'history_position' ? STATE_COOLDOWN_MS : EVENT_COOLDOWN_MS;
+/**
+ * The claim about a level fact, and the claim about a one-off move.
+ *
+ * A level fact is one the measurement showed can still be true three days
+ * later (`LEVEL_PATTERNS`, `docs/MARKET-INSIGHTS.md`), so it waits the long
+ * window; a move is news for a day.
+ */
+export function cooldownMs(pattern: PricePattern): number {
+  return LEVEL_PATTERNS.has(pattern) ? STATE_COOLDOWN_MS : EVENT_COOLDOWN_MS;
 }
 
 /** What a queued row carries: the numbers the renderer prints and the claim it makes. */
