@@ -522,3 +522,24 @@ button per direction:
 
 A card drawn before this change keeps working: its button carries no direction, so the form opens
 with the old typed `Direction: below or above` row (`price.test.ts` pins both shapes).
+
+## 7.10 Release 1.8.0 driven live on production (2026-11-30)
+
+The deploy at `88954e5` was driven in the HORDE server (`1150269874514440294`) as the owner, so
+this pass checks the shipped build rather than a dev rebuild. Chart v4 draws the average line
+alone, and `/insight` has its own vocabulary.
+
+| Check | How | Observed |
+|---|---|---|
+| 30d chart | `/graph item: Coal ore`, range `30 days` | `Coal ore — average traded price, last 30 days`, legend line `Line: average traded price · Bars: units traded`, `-0.7% over 30 days · traded 142g to 151g`, fence `last 145g / low 142g / high 151g / volume 428.30m units`, `31 windows with trades · 2026-10-31 → 2026-11-30 UTC`, footer `Traded prices · one point per 1 day · last 2026-11-30 UTC`, PNG 512×148, alt text `Average traded price of Coal ore over the last 30 days; bars are units traded.` |
+| price card | `/price item: Coal ore` | `Sell price 147g · 9,461 units`, `Buy order 144g · 296,610 units`, `trade avg 1d 144g · 7d 145g · 30d 146g · 15,504,136 traded (1d)`, `Sell prices · snapshot 13:52 UTC`, buttons `Watch below` / `Watch above` / `Post to channel` |
+| help | `/help` | `/insight preview [item] — the insight cards of the latest built day, without posting them` is listed |
+| subscribe | `/insight add channel:#「💡」idle-market-insight` | `Insights on — #「💡」idle-market-insight`, `Insights post in #「💡」idle-market-insight, at most every 4 hours. They never push a notification.`, `Quiet days mean no claim was strong enough to post, or the cap or cooldown held them.`, `/insight list shows whether I can still post here.`, `A server can subscribe at most 1 channel.`; `insight_channels` gains one row, `interval_min 240`, `max_cards_per_day 2` |
+| list | `/insight list` | `1 channel subscribed.`, `#「💡」idle-market-insight — every 4 hours · no insight sent yet` |
+| cadence | `/insight interval hours:6`, then `4` | `Insights post at most every 6 hours in this server.`, then `… at most every 4 hours …`; the choice list is `1, 2, 4, 6, 12, 24`, so 5 is not offered |
+| preview on unbuilt features | `/insight preview` | `The features of 29 Nov are not built yet, so there is nothing to show.` — expected: `item_features` and `trade_buckets` were empty at release, since the trade pass runs 22:00–06:00 UTC only and production had been 72 commits behind |
+| stale gateway | any command | `The application did not respond` in the client, `WARN [REPLY] … {"error":"Unknown interaction"}` in the container log and `ERR_CONNECTION_CLOSED` in the tab; a page reload cleared it. Not a handler fault |
+
+Two driver notes. A command with no options needs **two** Enters: the first completes the name into
+the composer, the second sends it. And an inline ephemeral reply stays in the transcript, so read
+the newest article rather than the first match.
