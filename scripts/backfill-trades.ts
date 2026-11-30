@@ -24,7 +24,7 @@ import { redis } from '../src/cache/CacheService.js';
 import { closePool, query } from '../src/db/pool.js';
 import { ingestSlice, planSlices, type TradeSlice } from '../src/jobs/TradeIngest.js';
 import { getTradeHistory, type TradeHistoryRow } from '../src/services/IdleClansApi.js';
-import type { Period } from '../src/services/TradeBuckets.js';
+import { staleLimitMs, type Period } from '../src/services/TradeBuckets.js';
 import { createLogger } from '../src/utils/logger.js';
 
 const logger = createLogger('BACKFILL');
@@ -145,16 +145,6 @@ async function newestBuckets(): Promise<Map<string, Date>> {
     newest.set(`${row.item_id}|${row.period}`, new Date(row.newest));
   }
   return newest;
-}
-
-/**
- * How old a period's newest bucket may be before that period counts as stale.
- *
- * A weekly window only gets a new bucket once a week, so holding it to the
- * daily threshold would call every run stale and page the owner for nothing.
- */
-function staleLimitMs(period: Period, thresholdMs: number): number {
-  return period === '1y' ? 8 * 86_400_000 : thresholdMs;
 }
 
 /**
