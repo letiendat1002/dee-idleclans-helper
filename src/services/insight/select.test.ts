@@ -144,6 +144,13 @@ describe('choose', () => {
       expect(choose([event], 5, new Map([[1, sentAt]]), hoursAfter(25))).toHaveLength(1);
     });
 
+    it('holds a timeline_event like the level fact it is', () => {
+      const event = finding({ itemId: 1, pattern: 'timeline_event' });
+
+      expect(choose([event], 5, new Map([[1, sentAt]]), hoursAfter(48))).toEqual([]);
+      expect(choose([event], 5, new Map([[1, sentAt]]), hoursAfter(73))).toHaveLength(1);
+    });
+
     it('keeps a claim inside its window when the cooldown is overridden to zero', () => {
       const state = finding({ itemId: 1, pattern: 'history_position' });
       const picked = choose([state], 5, new Map([[1, sentAt]]), hoursAfter(1), {

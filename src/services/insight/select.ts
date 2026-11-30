@@ -9,6 +9,7 @@
  * The module is pure: no clock, no database, no network. `now` is an argument
  * and `lastSentByItem` is a map the caller read from the delivery table.
  */
+import { LEVEL_PATTERNS } from './measure.js';
 import type { Finding, PricePattern } from './patterns.js';
 
 /** One hour in milliseconds -- the unit a cooldown is written in. */
@@ -21,7 +22,7 @@ const HOUR_MS = 3_600_000;
  * still sitting at the bottom of its range is the same fact tomorrow, while a
  * move that already happened is news only once.
  */
-const DEFAULT_COOLDOWN_MS = { state: 72 * HOUR_MS, event: 24 * HOUR_MS };
+const COOLDOWN_MS = { state: 72 * HOUR_MS, event: 24 * HOUR_MS };
 
 /** The patterns in the order the picker takes one from each. */
 const PATTERN_ORDER: PricePattern[] = [
@@ -31,9 +32,19 @@ const PATTERN_ORDER: PricePattern[] = [
   'timeline_event',
 ];
 
-/** The shape of a claim: `history_position` is a state, the rest are events. */
+/**
+ * The shape of a claim: a level fact is a state, a one-off move is an event.
+ *
+ * The queue classifies with the same set (`LEVEL_PATTERNS`), so a claim cannot
+ * wait one window in the picker and another in `insight_claims`.
+ */
 function cooldownClass(pattern: PricePattern): 'state' | 'event' {
-  return pattern === 'history_position' ? 'state' : 'event';
+  return LEVEL_PATTERNS.has(pattern) ? 'state' : 'event';
+}
+
+/** How long a claim of this pattern is held back after a card, in milliseconds. */
+export function cooldownMs(pattern: PricePattern): number {
+  return COOLDOWN_MS[cooldownClass(pattern)];
 }
 
 /**
@@ -92,7 +103,7 @@ export function choose(
   max: number,
   lastSentByItem: Map<number, Date>,
   now: Date,
-  cooldownMs: { state: number; event: number } = DEFAULT_COOLDOWN_MS,
+  cooldownMs: { state: number; event: number } = COOLDOWN_MS,
 ): Finding[] {
   if (max <= 0) return [];
 

@@ -69,6 +69,9 @@ referenced here; it keeps its own history.
   30 Nov trades (376 of the dev rows did) and a series kept forever cannot grow a "30d" claim into a
   year. The measurement script now cuts the same window with the same function, so the gate it
   printed is the window production builds.
+- The picker holds a `timeline_event` claim for 72 h, not 24: `select.cooldownClass` now reads the
+  same `LEVEL_PATTERNS` set as the queue, so one classification decides both the queued cooldown and
+  the picker's. Before, the CHANGELOG sentence above was true at insert and false at pick.
 - A channel no longer receives a finding that fired before the channel subscribed
   (`InsightStore.undeliveredFor`, G12).
 - A channel the bot can no longer post in keeps its `insight_channels` row: `/insight list` shows

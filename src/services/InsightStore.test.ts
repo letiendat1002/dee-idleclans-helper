@@ -4,7 +4,8 @@ const { queryMock } = vi.hoisted(() => ({ queryMock: vi.fn() }));
 
 vi.mock('../db/pool.js', () => ({ query: queryMock, pool: { connect: vi.fn() } }));
 
-import { InsightStore, cooldownMs } from './InsightStore.js';
+import { InsightStore } from './InsightStore.js';
+import { cooldownMs } from './insight/select.js';
 
 const NOW = new Date('2026-11-27T07:42:00Z');
 
@@ -271,6 +272,7 @@ describe('InsightStore.produce', () => {
   it('keeps a move on a one-day cooldown, ready for the day one passes', () => {
     expect(cooldownMs('isolated_move')).toBe(24 * 3_600_000);
     expect(cooldownMs('volume_regime')).toBe(24 * 3_600_000);
+    expect(cooldownMs('timeline_event')).toBe(72 * 3_600_000);
   });
 
   it('does not queue the same day twice', async () => {
