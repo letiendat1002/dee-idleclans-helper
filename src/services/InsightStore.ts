@@ -16,6 +16,7 @@ import {
   findingsOf,
   lastCompletedDay,
   utcDay,
+  PERIODS,
   type ScannedFinding,
   type ScannedItem,
 } from './insight/scan.js';
@@ -215,8 +216,17 @@ export class InsightStore {
     return findingsOf(items);
   }
 
-  /** The features of one day, with the name of every item they belong to. */
-  private static async featuresFor(asOf: Date): Promise<ScannedItem[]> {
+  /**
+   * The features of one day, with the name of every item they belong to.
+   *
+   * Only the periods a card may claim about are read. A weekly row carries a
+   * window and a span of its own, so a claim built from it describes a series
+   * the daily queue never saw.
+   */
+  private static async featuresFor(
+    asOf: Date,
+    periods: Period[] = PERIODS,
+  ): Promise<ScannedItem[]> {
     const res = await query<FeatureDbRow>(
       `SELECT f.item_id, f.period, f.as_of, f.buckets, f.price, f.pct_rank, f.range_pos,
               f.robust_z, f.ret, f.beta, f.residual, f.fluctuation, f.multiple,
@@ -224,20 +234,26 @@ export class InsightStore {
               i.name
        FROM item_features f
        JOIN items i ON i.item_id = f.item_id
-       WHERE f.as_of = $1 AND f.method_version = 'v2'
+       WHERE f.as_of = $1 AND f.method_version = 'v2' AND f.period = ANY($2::text[])
        ORDER BY f.item_id, f.period`,
-      [utcDay(asOf)],
+      [utcDay(asOf), periods],
     );
 
     return res.rows.map((row) => ({ feature: toFeature(row), name: row.name }));
   }
 
-  /** Whether the features of one day are stored. */
-  static async hasFeatureDay(asOf: Date): Promise<boolean> {
+  /**
+   * Whether the features of one day are stored.
+   *
+   * The day counts as built when it holds a row of a period a card may claim
+   * about: a day that only holds the weekly window has no daily row to read,
+   * so the queue would find nothing where the day is really missing.
+   */
+  static async hasFeatureDay(asOf: Date, periods: Period[] = PERIODS): Promise<boolean> {
     const res = await query<{ day: string }>(
       `SELECT 1 AS day FROM item_features
-       WHERE as_of = $1 AND method_version = 'v2' LIMIT 1`,
-      [utcDay(asOf)],
+       WHERE as_of = $1 AND method_version = 'v2' AND period = ANY($2::text[]) LIMIT 1`,
+      [utcDay(asOf), periods],
     );
     return res.rows.length > 0;
   }
