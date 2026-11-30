@@ -42,10 +42,12 @@ dropping a missing or non-positive price and anything with `trust < MIN_TRUST = 
 `30d` only: `marketReturnFor` returns `null` for `1y`.
 
 `item_features` is built for `PERIODS = ['30d', '1y']`, and a window below `MIN_BUCKETS_ANY = 14`
-stores no row. `scan.ts` names `PERIODS: Period[] = ['30d']` as the claim window. A `1y` row has no
-market return, so its `beta`, `residual`, `multiple` and `fluctuation` are null and `isolated_move`
-cannot fire from it. The job's feature query loads every stored period for the day; the `30d`
-constant is not applied as a query filter in `InsightStore.featuresFor`.
+stores no row. `scan.ts` names `PERIODS: Period[] = ['30d']` as the claim window, and the queue read
+enforces it: `InsightStore.featuresFor`/`hasFeatureDay` take the periods as an argument and filter
+`period = ANY($2::text[])`, so a `1y` row can never reach the detector. A `1y` row also has no market
+return, so its `beta`, `residual`, `multiple` and `fluctuation` are null and `isolated_move` cannot
+fire from it. The `1y` render branch stays for rows queued before that filter landed, which expire
+with the queue.
 
 ## The four patterns and the eight claim kinds
 
