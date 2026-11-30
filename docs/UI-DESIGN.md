@@ -139,14 +139,14 @@ last sync, because the reader who was just refused looks for the rule on that ca
   game's own market page, where every label lives in the HTML around the SVG. Geometry is
   measured from that page, not invented: first and last point 8 px in from the edges, price band
   10–190, volume band 231–260, bars 60% of the point spacing. The reader gets the numbers from
-  the card: one subtext names the bucket (`per 30 minutes` / `6 hours` / `1 day` / `1 week`) and
-  says the bars are units traded; a bold meta line states `**+9.0%** over 1 year · traded 99g to
-  190g`; one **fenced block** carries `last` / `low` / `high` / `volume`; a second subtext states
-  how many buckets were drawn and the span they cover (`53 buckets of 1 week · 2025-11-20 →
-  2026-11-19 UTC`). The fence stays because it is the only monospaced surface Discord gives us,
-  and it is safe here and only here: plain text, no custom emoji and no bold. Footer = `Traded
-  prices · 1 week buckets · last 2026-11-19 UTC`. A window with nothing traded turns the card
-  muted; a single bucket draws no image and says so in words. The span and the footer date carry
+  the card: one line names both marks (`Line: average traded price · Bars: units traded`) and a
+  bold meta line states `**+9.0%** over 1 year · traded 99g to 190g`; one **fenced block** carries
+  `last` / `low` / `high` / `volume`; a subtext states how many windows traded and the span they
+  cover (`53 windows with trades · 2025-11-20 → 2026-11-19 UTC`). The fence stays because it is
+  the only monospaced surface Discord gives us, and it is safe here and only here: plain text, no
+  custom emoji and no bold. Footer = `Traded prices · one point per 1 week · last 2026-11-19 UTC`.
+  A window with nothing traded turns the card muted; a single window draws no image and says so in
+  words. The span and the footer date carry
   a year whenever the window is longer than a day: the vendor page prints day-and-month only, so
   its one-year axis reads "20 Nov … 19 Nov", which this card does not copy. No thumbnail: at a
   309px message the avatar column took 80px of roughly 300, and the fence broke to one word per

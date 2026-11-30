@@ -18,7 +18,7 @@ data can support, and every decision that shaped it. Read it before changing a s
 | `volume` | units traded across the window |
 | second subtext | how many buckets were drawn, and the span they cover |
 | footer | the series, the bucket, and the newest bucket |
-| image | 900×260 PNG: the average traded price as a line with a wash under it, each bucket's low–high as a dim ribbon behind the line, volume bars below |
+| image | 900×260 PNG: the average traded price as a line with a wash under it, volume bars below |
 
 ## The series is the game's, not ours
 
@@ -61,6 +61,7 @@ network call, no rate limit, no dependency, and the same bytes every time.
 
 | Date | Decision | Why |
 |---|---|---|
+| 2026-11-30 | The low–high ribbon is gone; the range is a number only | it was a second, unlabeled encoding of a range the meta line already prints, drawn over the wash so it read as data and squeezed the line the title promises. The price scale now fits the average alone |
 | 2026-11-29 | Each bucket's low–high is a dim ribbon behind the average | the caption already prints the traded range; the ribbon shows where in the window it happened. Not candlesticks — no open or close — and the price scale now includes the buckets' lows and highs, so a ribbon cannot fall outside the plot |
 | 2026-11-22 | Series moved from our own `price_snapshots` / `price_daily` to the game's trade history | our tables start 2026-11-12, so a year view was impossible; the game publishes a year, at weekly resolution |
 | 2026-11-22 | The QuickChart render is gone; one in-process raster draws every range | the vendor chart has no in-image text, so the renderer's only advantage disappeared, and with it a network dependency and its failure mode |

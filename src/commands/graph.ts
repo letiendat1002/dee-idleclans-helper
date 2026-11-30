@@ -183,7 +183,8 @@ async function renderCard(
   const totalVolume = points.reduce((sum, point) => sum + point.volume, 0);
   const span = `${stamp(points[0].at, range)} → ${stamp(last.at, range)}`;
 
-  const lines: string[] = [`-# Average traded price per ${bucket}; the bars are units traded.`];
+  // Every mark in the picture is named here: the picture carries no text.
+  const lines: string[] = ['Line: average traded price · Bars: units traded'];
 
   if (change !== null && traded !== null) {
     lines.push(
@@ -196,16 +197,20 @@ async function renderCard(
     summary.push(['low', formatMoney(traded.low)], ['high', formatMoney(traded.high)]);
   summary.push(['volume', `${formatUnits(totalVolume)} units`]);
   lines.push('```', ...summary.map(([label, value]) => `${label.padEnd(6)} ${value}`), '```');
-  lines.push(`-# ${points.length} buckets of ${bucket} · ${span} UTC`);
+  lines.push(
+    `-# ${points.length} ${points.length === 1 ? 'window' : 'windows'} with trades · ${span} UTC`,
+  );
 
   const embed = base
     .setColor(COLORS.brand)
     .setDescription(lines.join('\n'))
-    .setFooter({ text: `Traded prices · ${bucket} buckets · last ${stamp(last.at, range)} UTC` });
+    .setFooter({
+      text: `Traded prices · one point per ${bucket} · last ${stamp(last.at, range)} UTC`,
+    });
 
   const png = renderHistoryPng(points);
   if (png === null) {
-    lines.push('-# Only one bucket has a traded price, so there is nothing to draw yet.');
+    lines.push('-# Only one window has a traded price, so there is nothing to draw yet.');
     embed.setDescription(lines.join('\n'));
     return { embeds: [embed] };
   }
@@ -213,7 +218,12 @@ async function renderCard(
   embed.setImage('attachment://chart.png');
   return {
     embeds: [embed],
-    files: [new AttachmentBuilder(png, { name: 'chart.png' })],
+    files: [
+      new AttachmentBuilder(png, {
+        name: 'chart.png',
+        description: `Average traded price of ${item.name} over the last ${RANGE_LABEL[range]}; bars are units traded.`,
+      }),
+    ],
   };
 }
 

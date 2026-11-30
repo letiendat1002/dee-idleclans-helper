@@ -28,6 +28,19 @@ referenced here; it keeps its own history.
 
 ### Changed
 
+- Insight cards name the unit of every price they print. A state claim used to show `48g` under
+  "Lowest in 30 days", which reads as an ask; it now says `48g trade average`. The copy that claimed
+  a threshold the user never set is gone: quiet days say no claim was strong enough to post, or the
+  cap or cooldown held them, and `/insight list` shows whether the bot can still post there. The
+  same wording replaces "No item cleared the thresholds today", `/insight preview` describes itself
+  as the cards of the latest built day rather than a promise of what the job would post, and `/help`
+  now lists `preview`.
+- The `/graph` picture draws only the series its title promises. The unlabelled low–high ribbon is
+  gone: the traded range is printed as a number, and the ribbon was drawn over the wash, read as
+  data and squeezed the average into a third of the plot. The price axis fits the average alone, the
+  card names both marks (`Line: average traded price · Bars: units traded`), subtext and footer say
+  `windows with trades` and `one point per week` instead of "buckets", and the attachment carries
+  alt text. Docs: CHART.md, UI-DESIGN.md.
 - An insight card no longer repeats a move the market digest already announced about the same UTC
   day: the pass reads the guild's `alert_cooldowns` window for the days the queue describes and drops
   those claims before picking.

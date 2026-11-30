@@ -13,7 +13,6 @@ const PANEL = [0x0b, 0x16, 0x22];
 const ACCENT = [0xf0, 0xb4, 0x29];
 const AREA = [38, 41, 35];
 const BAR = [68, 81, 92];
-const BAND = [34, 46, 57];
 
 function series(rows: Array<Partial<HistoryPoint>>): HistoryPoint[] {
   const start = Date.parse('2026-11-22T09:00:00Z');
@@ -155,19 +154,27 @@ describe('renderHistoryPng', () => {
     expect([top[0], top[1], top[2]]).toEqual(PANEL);
   });
 
-  it("draws each bucket's low-high range as a dim band behind the average", () => {
+  it('draws no low-high ribbon: the range is a number in the card, not a mark', () => {
     const png = renderHistoryPng(
       series([
-        { avg: 100, low: 90, high: 130 },
-        { avg: 100, low: 90, high: 130 },
+        { avg: 100, low: 10, high: 1_000 },
+        { avg: 100, low: 10, high: 1_000 },
       ]),
     ) as Buffer;
-    const bandRows = rowsOf(png, BAND);
-    const strokeRows = rowsOf(png, ACCENT);
 
-    expect(columnsOf(png, BAND).length).toBeGreaterThan(800);
-    expect(bandRows[0]).toBeLessThan(strokeRows[0]);
-    expect(bandRows[bandRows.length - 1]).toBeGreaterThan(strokeRows[strokeRows.length - 1]);
+    expect(columnsOf(png, [34, 46, 57])).toHaveLength(0);
+  });
+
+  it('scales to the average only, so a wide low-high cannot flatten the line', () => {
+    const png = renderHistoryPng(
+      series([
+        { avg: 100, low: 10, high: 1_000 },
+        { avg: 100, low: 10, high: 1_000 },
+      ]),
+    ) as Buffer;
+
+    // A flat 100 series sits mid-plot; scaling to 10..1000 would push it to the floor.
+    expect(rowsOf(png, ACCENT)[0]).toBeLessThan(120);
   });
 
   it('draws a flat series as a horizontal line instead of failing on a zero span', () => {
