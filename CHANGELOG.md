@@ -28,6 +28,12 @@ referenced here; it keeps its own history.
 
 ### Changed
 
+- The `/graph` picture draws only the series its title promises. The unlabelled low–high ribbon is
+  gone: the traded range is printed as a number, and the ribbon was drawn over the wash, read as
+  data and squeezed the average into a third of the plot. The price axis fits the average alone, the
+  card names both marks (`Line: average traded price · Bars: units traded`), subtext and footer say
+  `windows with trades` and `one point per week` instead of "buckets", and the attachment carries
+  alt text. Docs: CHART.md, UI-DESIGN.md.
 - An insight card no longer repeats a move the market digest already announced about the same UTC
   day: the pass reads the guild's `alert_cooldowns` window for the days the queue describes and drops
   those claims before picking.
