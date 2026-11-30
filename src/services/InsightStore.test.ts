@@ -4,7 +4,7 @@ const { queryMock } = vi.hoisted(() => ({ queryMock: vi.fn() }));
 
 vi.mock('../db/pool.js', () => ({ query: queryMock, pool: { connect: vi.fn() } }));
 
-import { InsightStore } from './InsightStore.js';
+import { InsightStore, cooldownMs } from './InsightStore.js';
 
 const NOW = new Date('2026-11-27T07:42:00Z');
 
@@ -213,23 +213,19 @@ describe('InsightStore.produce', () => {
     );
   });
 
-  it('holds a claim about a state back for three days and a one-off move for a day', async () => {
-    route({
-      features: [
-        featureRow(11),
-        featureRow(12, {
-          range_pos: '0.50',
-          multiple: '2.50',
-          residual: '-0.20',
-        }),
-      ],
-    });
+  it('holds a level claim back for three days', async () => {
+    route({ features: [featureRow(11), featureRow(12, { price: '40' })] });
 
     await InsightStore.produce(NOW);
 
     const byPattern = new Map(inserts().map(([, params]) => [params[1], params[7]]));
     expect(byPattern.get('history_position')).toBe(72 * 3_600_000);
-    expect(byPattern.get('isolated_move')).toBe(24 * 3_600_000);
+    expect(byPattern.get('timeline_event')).toBe(72 * 3_600_000);
+  });
+
+  it('keeps a move on a one-day cooldown, ready for the day one passes', () => {
+    expect(cooldownMs('isolated_move')).toBe(24 * 3_600_000);
+    expect(cooldownMs('volume_regime')).toBe(24 * 3_600_000);
   });
 
   it('does not queue the same day twice', async () => {

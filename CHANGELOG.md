@@ -40,6 +40,10 @@ referenced here; it keeps its own history.
   has 2 firings, which is not a verdict. The bar itself is unchanged at `EXTREME = 0.1`: sweeping it
   from 0.10 down to 0.005 flattens at 43.7 findings a day, so a tighter bar buys nothing
   (`docs/MARKET-INSIGHTS.md`).
+- That verdict is binding, not advisory: `POSTABLE_PATTERNS` in `scan.ts` filters claims before they
+  are queued, so an `isolated_move` or `volume_regime` claim cannot reach a card, and a test fails if
+  the set ever disagrees with the recorded measurement. The queue cooldown follows the same
+  classification, so a `timeline_event` claim now waits 72 h like the level fact it is.
 
 ### Changed
 

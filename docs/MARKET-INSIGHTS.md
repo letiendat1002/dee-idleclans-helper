@@ -236,6 +236,12 @@ Posting is still **not enabled anywhere**; the owner decides at Task 13. What th
 which patterns _may_ post (`verdict` = `pass`): `history_position` and `timeline_event`. `isolated_move`
 fails and `volume_regime` is unmeasured, so neither may ship as things stand.
 
+That is not advice in a doc: `POSTABLE_PATTERNS` in `src/services/insight/scan.ts` is the filter
+`findingsOf` applies, so a claim from a pattern the measurement did not pass never reaches the
+queue, `/insight preview` or a card. The test beside it fails if the set and the recorded
+measurement ever disagree — a pattern joins on a measured pass, never on an argument. The queue's
+cooldown follows the same split: a level fact waits 72 h (`LEVEL_PATTERNS`), a move 24 h.
+
 ## What this does not do
 
 - **`1y` claims are not measured or gated.** `marketReturnFor` returns `null` for `1y`, so the event
