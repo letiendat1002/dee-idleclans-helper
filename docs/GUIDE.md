@@ -183,10 +183,11 @@ showcase (what the bot answers, the invite, the community server), not the comma
 
 ## 5. Data and privacy
 
-Stored: server id, channel id, user id, item ids, your alert thresholds and the
-digest, vault and insight subscriptions. Not stored: message content, usernames, inventories
-or anything about your game account. Price data is public market data. Removing a
-subscription deletes its row; alerts are deleted by `/unwatch`.
+Stored: server id, channel id, user id, item ids, your alert thresholds, the
+digest, vault and insight subscriptions, and the in-game member names, items and
+quantities copied from the clan log (kept 14 days). Not stored: Discord message
+content, Discord usernames, inventories or game login details. Price data is public
+market data. Removing a subscription deletes its row; alerts are deleted by `/unwatch`.
 
 ---
 

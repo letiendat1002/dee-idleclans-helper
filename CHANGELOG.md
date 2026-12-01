@@ -14,6 +14,24 @@ referenced here; it keeps its own history.
 
 ## [Unreleased]
 
+### Changed
+
+- The privacy policy now lists the insight subscription, its delivery rows and the digest
+  cooldown, and describes the backups as hourly gzip copies on the operator's server with the
+  newest copied to Backblaze, replacing the "nightly and encrypted" sentence the scripts never
+  implemented. `/insight remove` is named among the deletion commands.
+
+Docs: GUIDE section 5 states the in-game names, items and quantities copied from the clan log, kept 14 days.
+
+### Fixed
+
+- Item autocomplete spends a per-user budget, so typing cannot drive a catalogue scan on every
+  keystroke while the handler sits outside the command rate limit.
+- Insight rows expire even when no guild subscribes any more, and removing a guild's digest
+  channel deletes its cadence and per-item cooldown rows instead of leaving them in place forever.
+- `Post to channel` refuses when the member who clicks cannot send messages in that channel, so a
+  read-only member can no longer speak through the bot.
+
 ## [1.8.1] - 2026-12-01
 
 ### Fixed
