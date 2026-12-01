@@ -14,6 +14,8 @@ referenced here; it keeps its own history.
 
 ## [Unreleased]
 
+## [1.8.2] - 2026-12-01
+
 ### Changed
 - `scripts/deploy.sh` takes `ROLLBACK_DRILL=1` to rehearse the rollback on the release already
   deployed: the rebuild and the compose swap run for real, the version cannot change, no notice is
@@ -30,7 +32,6 @@ referenced here; it keeps its own history.
   snapshots in batches of 50 000, replacing one whole-table delete and 522 ms per rolled-up day.
 - The chart renderer writes one 32-bit word per pixel and skips the four-sample average where a
   block is one colour: a 900×260 render drops from 32 ms to 18 ms with the same pixels.
-
 - The privacy policy now lists the insight subscription, its delivery rows and the digest
   cooldown, and describes the backups as hourly gzip copies on the operator's server with the
   newest copied to Backblaze, replacing the "nightly and encrypted" sentence the scripts never
