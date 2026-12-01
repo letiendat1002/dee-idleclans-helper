@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="docs/assets/dih-icon.png" width="100" height="100" alt="Dee IdleClans Helper icon">
+</p>
+
 <h1 align="center">Dee IdleClans Helper</h1>
 
 <p align="center">
