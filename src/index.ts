@@ -77,6 +77,7 @@ import { DigestSettings } from './services/DigestSettings.js';
 import { InsightSettings } from './services/InsightSettings.js';
 import { VaultLog } from './services/VaultLog.js';
 import { beat } from './utils/heartbeat.js';
+import { loginWithRetry } from './utils/login.js';
 
 const logger = createLogger('BOT');
 
@@ -348,4 +349,11 @@ process.on('unhandledRejection', (reason: unknown) => {
   logger.error('Unhandled rejection', { error: reason });
 });
 
-client.login(TOKEN);
+// A reboot can start this before DNS answers; retry, then exit so the restart
+// policy tries again instead of leaving the bot online-less but "healthy".
+loginWithRetry(() => client.login(TOKEN)).catch((err: unknown) => {
+  logger.error('discord login failed', {
+    error: err instanceof Error ? err.message : String(err),
+  });
+  process.exit(1);
+});
