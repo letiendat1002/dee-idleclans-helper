@@ -15,6 +15,9 @@ Last updated: 2026-11-25.
 | Your Discord user ID, the item you watch, `below`/`above`, your threshold, the arm state and the last time an alert fired | send you a DM when the price crosses your threshold | until you remove it with `/unwatch` |
 | Guild ID, channel ID, the ID of the member who added it, the digest cadence | post the market digest to a channel on your cadence | until it is removed with `/digest` |
 | Guild ID, channel ID, clan name, the ID of the member who added it | post a clan vault log to a channel | until it is removed with `/vault` |
+| Guild ID, channel ID, the ID of the member who added it, the insight interval and the cards-per-day cap | post market insight cards to a channel | until it is removed with `/insight` |
+| Channel ID, the insight each channel received and when | avoid repeating a card and enforce the daily cap | 72 hours |
+| Guild ID, item and direction of the last digest signal | avoid repeating the same move in the digest | until the digest is removed with `/digest` |
 | Clan log lines: in-game member names, item names, quantities, timestamps | de-duplicate vault posts | 14 days |
 | Market prices and the item catalogue | price, chart, digest and alert answers | price samples 30 days; daily rollups kept |
 
@@ -23,9 +26,11 @@ not request Discord's Message Content or Server Members intents.
 
 ## Where the data lives
 
-A PostgreSQL database and a Redis cache on the operator's own server. Nightly database dumps are
-encrypted and uploaded to Backblaze B2: daily dumps are deleted after 30 days, one table-only dump
-per month is kept as a long-term restore point.
+A PostgreSQL database and a Redis cache on the operator's own server. Database dumps are taken
+hourly into one file per UTC day, compressed with gzip and kept in the backup directory on that
+server; the newest is also uploaded to a private Backblaze B2 bucket. Local daily copies are
+deleted after 7 days and remote ones after 30; one table-only dump per month is kept as a
+long-term restore point.
 
 ## Who else sees it
 
@@ -38,7 +43,8 @@ No analytics, no advertising, no selling or sharing of data with anyone else.
 
 ## Your choices
 
-`/unwatch`, `/watchlist`, `/vault remove` and `/digest remove` delete what they name, immediately.
+`/unwatch`, `/watchlist`, `/vault remove`, `/digest remove` and `/insight remove` delete what
+they name, immediately.
 For anything else — including a full deletion of every row tied to your Discord ID — open an issue
 on the repository or ask in the support server. We answer within 30 days.
 

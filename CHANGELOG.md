@@ -14,6 +14,15 @@ referenced here; it keeps its own history.
 
 ## [Unreleased]
 
+### Changed
+
+- The privacy policy now lists the insight subscription, its delivery rows and the digest
+  cooldown, and describes the backups as hourly gzip copies on the operator's server with the
+  newest copied to Backblaze, replacing the "nightly and encrypted" sentence the scripts never
+  implemented. `/insight remove` is named among the deletion commands.
+
+Docs: GUIDE section 5 states the in-game names, items and quantities copied from the clan log, kept 14 days.
+
 ## [1.8.1] - 2026-12-01
 
 ### Fixed
