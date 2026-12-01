@@ -20,13 +20,12 @@ import type { Finding } from './patterns.js';
  * What the renderer may print about the item a finding is about.
  *
  * `rangePos` and `pctRank` are optional because a caller that only has the
- * eight fields the plan lists can still render every line; without them the
+ * fields the plan lists can still render every line; without them the
  * range and percentile shares are left out rather than invented.
  */
 export interface InsightSubject {
   name: string;
   period: Period;
-  buckets: number;
   windowDays: number;
   price: number | null;
   ret: number | null;
