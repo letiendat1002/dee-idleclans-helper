@@ -190,13 +190,15 @@ quota in one second. Copy of record: `MARKET-INSIGHTS.md`; `VOICE.md` and `UI-DE
 | --- | --- | --- |
 | quoted items per poll | 632 (2026-11-21) | `SELECT ... GROUP BY captured_at` |
 | snapshot write rate | ~455 k rows/day (632 × 720); **453 458 rows in the 24 h to 2026-11-25 03:08Z** on the host | 1 085 777 rows / 1 718 polls; live query on `dee` |
-| database size | **337 MB** (`price_snapshots` 328 MB, 2.25 M rows; `price_daily` 6 310; `items` 1 009) | `pg_database_size`, 2026-11-25 |
+| database size | **786 MB** (`price_snapshots` 5 079 611 rows; `price_daily` 10 077; `items` 1 009) — grown from 337 MB on 2026-11-25 | live query on `dee`, 2026-12-01 |
 | bytes per snapshot row | ~153 B (heap + indexes) | 328 MB / 2.25 M rows, 2026-11-25 |
 | upstream limits | 50 req/min/IP, 500 max limit on clan log | `DATA-PROVENANCE.md` |
 | guilds, commands | **1 guild (HORDE), 8 global slash commands**; the dev app is a separate application | Discord API 2026-11-25 |
-| tests | **404 across 32 files** | `npm test`, 2026-11-25 |
+| tests | **824 across 48 files**; coverage 89.51 / 79.19 / 91.48 / 90.73 | `npm run coverage`, 2026-12-01 |
 | trade-average cache | 5 min TTL; miss 2 942 ms, hit 1 ms; 20/min budget, 21st = `null` in 1 ms | in-container probe 2026-11-21 |
 | 24 h window coverage | **453 458 rows over 24.0 h; 0 gaps > 20 min, largest gap 6 min (the 1.3.0 deploy)** | live query on `dee`, 2026-11-25 |
+| newest-poll read | `DISTINCT ON` over 5.08 M rows **963 ms** → `WHERE captured_at = (SELECT MAX(captured_at) …)` **2.98 ms** | psql on `dee`, 2026-12-01 |
+| chart render | 900×260 device buffer, 49 buckets: **32 ms → 18 ms** after the word-per-pixel rewrite | `/tmp` bench, 2026-12-01 |
 | staleness caps | alerts and digest both refuse a snapshot older than 10 min | `AlertDispatcher.ts`, `MarketDigest.ts` |
 
 ## 3. Verified host and repo facts
@@ -228,18 +230,30 @@ the code is MIT. Read the private legal note on donations before touching anythi
 money — it holds the only **verified** list of rails a Vietnamese individual can actually withdraw
 from, and the wording that keeps a tip a gift instead of a charity campaign.
 
-Every track T1–T11 is closed except **T11b** (design approved, not built; `docs/MARKET-INSIGHTS.md`). **T11 shipped as `v1.7.0`** (2026-11-27): `/insight` plus the
-five-minute job, migration `015`, deployed as `b212b2e5` and live on production — only the dry sell
-side cleared the 90% gate; the flip and the range edge are parked in `docs/DEFERRED.md` (D21), and
-the trade side was measured and closed (D22: volume spike 45%, price move 66% persistence). The
-queued work is otherwise the trigger list in `docs/DEFERRED.md` (D15 at 1 GB, D1 for a second process). If a restored todo list disagrees
-with this file, this file wins.
+Every track T1–T11 is closed. **T11b (Market Insights v2) shipped**: `v1.8.0` (price-history
+patterns, `trade_buckets`/`item_features`, migrations 017–020, `/insight preview`), `v1.8.1` (card
+shape: `{item} — {date of the data}`, one card per due tick) and `v1.8.2` (performance + audit fixes).
+Posting is on at HORDE on the owner's decision — the gate was re-based rather than raised
+(`FLOORS` in `src/services/insight/measure.ts`, D31), `dry_sell_side` is retired (D30 records why the
+pattern could only be true for items nobody trades), and `isolated_move` stays unbuildable until the
+market index exists (D32).
+
+**Next thing owed is a release, not code:** `v1.8.3` carries `loginWithRetry` (PR #198) so a boot
+whose DNS is not up yet cannot leave the bot online-less but healthy — measured 2026-12-01 after the
+power cut, six minutes offline. Production currently runs `22acfbc` = `v1.8.2`.
+
+Open on purpose in `docs/DEFERRED.md`: D1 (one process), D5 (three `.env` copies), D30 (`/insight`
+scope after the dry-sell-side measurement), D32 (no residual/market index). If a restored todo list
+disagrees with this file, this file wins.
 
 ## 5. Progress log
 
 | Date | What landed | Evidence |
 | --- | --- | --- |
 | 2026-12-01 | **Áp dụng advice của audit run-1 — docs khớp dữ liệu lưu, bốn lỗi biên đóng**: `GUIDE` §5 nêu đúng vault lưu tên nhân vật, item, số lượng (14 ngày) và "usernames" là Discord username; `site/privacy.md` thêm `insight_channels`, `insight_deliveries` (72h), `alert_cooldowns`, tả backup đúng script (hourly gzip, 7 bản local, 30 ngày remote, archive tháng, không claim mã hoá) thay câu "nightly and encrypted", thêm `/insight remove` vào danh sách xoá; autocomplete có budget 120/phút/user ngay tại dispatch trong `src/index.ts` nên phủ mọi command (bị chặn trả danh sách rỗng); `InsightStore.expire()` chạy trước guard không-subscriber; `DigestSettings.removeChannel` xoá `guild_settings` + `alert_cooldowns` khi channel cuối bị bỏ; `postToChannel` từ chối member thiếu Send Messages | PR #186 (merge `4ae1a2d`), 820/820 test, typecheck/lint/prettier 0, CI `check`+`scan`+CodeQL+GitGuardian xanh; audit run-1 để lại 16 record (3 confirmed / 8 needs_validation / 5 rejected) trong `run-1/` của notes repo |
+| 2026-12-01 | **App Directory bật discoverability — app vào danh sách công khai của Discord**: portal `discovery/status` all-green (slash commands, verified, 2FA owner, community support server `HORDE [Hordian]`, summary + expanded description + tag + locale, install URL, ToS + Privacy links), owner bấm `Enable Discovery`; portal xác nhận `Your changes were saved!` + `You're already in!` và nút đổi thành `Disable Discovery`. Kiểm lại ngay: `discord.com/discovery/applications/1569644838012325968` trả **200** (trước đó 401) với `<title>Dee IdleClans Helper | Discord App Directory</title>` và summary đúng | không cần code; portal báo tối đa 24 h để lan ra mọi discovery surface |
+| 2026-12-01 | **Mất điện thật trên host — reboot-test D11 tự xảy ra, và lộ một lỗi boot**: cúp điện, host boot 14:53:24Z, Docker lên, 4/4 container healthy lúc 14:54:06 (**~41 s**), Postgres crash recovery xong (`database system is ready to accept connections`), dữ liệu nguyên: 5 179 202 snapshot / 10 077 `price_daily` / 1 009 item / schema `020`, `.deployed-sha` vẫn `22acfbc`; gap dữ liệu thực tế **3 phút 54 s** (14:50:11 → 14:54:05); timer backup/drill/watchdog + `tg-listen` active, `systemctl --failed` rỗng, dump 14:00 (71 MB) có trước khi mất điện. **Lỗi lộ ra:** bot login lúc 14:54:11 fail `EAI_AGAIN discord.com` (DNS chưa sẵn sàng), không retry ⇒ process sống nhưng **không có gateway session 6 phút**, healthcheck (heartbeat event-loop) vẫn báo healthy nên watchdog không restart; sửa: restart tay 15:00 bot online lại, và `loginWithRetry` (5 lần, 5/10/15/20 s, hết thì `exit(1)` để `unless-stopped` thử lại) | PR #198 (merge `29b00d9`), 827/827 test, coverage 89,49/79,15/91,18/90,74; fix **chưa release** nên prod vẫn là `v1.8.2` |
+| 2026-12-01 | **Release `v1.8.2` — perf + audit fixes + README lên production**: PR #194 (bump 1.8.2, lockfile, ledger #193) → `develop` `f22de53`, PR #195 `develop`→`production` merge `22acfbc`; deploy lần 1 **fail** ở `npm ci` trong build với `ERR_SSL_CIPHER_OPERATION_FAILED` (TLS transient, không phải code) ⇒ `rollback` chạy **thật** lần đầu: stack ở lại `98fae8e`, `.deployed-sha` không đổi, notice `Deploy failed` có trong `dih-updates`; retry cùng commit **pass** (schema + Discord smoke + health gate), `.deployed-sha`=`22acfbc`, image `sha-22acfbce`, 4/4 healthy, log `Logged in as … #7997` + `boot identity {"applicationId":"1569644838012325968","database":"postgres/idleclans"}`, version `1.8.2`; tag `v1.8.2` push một lần ⇒ `version guard` + `release notify` xanh, `pages` build lại từ `production` nên site + README công khai là bản mới; drill rollback sau deploy (`ROLLBACK_DRILL=1`, cùng sha) rc=0, `.deployed-sha` không đổi, `up -d` no-op vì image trùng (0 restart), không post notice; merge-back #196 `94eb552` |
 | 2026-12-01 | **Rollback drill an toàn + boot identity cho D5**: `deploy.sh` nhận `ROLLBACK_DRILL=1`, chỉ chạy khi `origin/production` bằng đúng `.deployed-sha` nên `build_at` + `compose up -d --wait` chạy thật mà version không đổi; `notify_failure`/`notify_status` bị chặn trong drill, `rollback` nhận exit code nên drill trả 0; thêm 2 case vào `deploy.failure.test.sh` (drill chạy + drill từ chối khi branch đã đi). `src/index.ts` log `boot identity` (application id + `DATABASE_URL` host/db) sau login để lệch `.env` giữa 3 bản hiện ngay trong `docker logs`. Verify App Directory: app đã listed (`/discovery/applications/1569644838012325968` render đủ Add App, 5 lệnh, category Games, ToS/Privacy) — còn thiếu short description và Support Server link (field portal của owner) | PR #193 (merge `f2e522f`), 824/824 test, coverage 89,51/79,19/91,48/90,73, lint/prettier 0 |
 | 2026-12-01 | **Bốn bước hiệu năng sau review đo đạc — đọc market một lần mỗi tick, rollup/prune có mốc, chart typed array**: `latestQuotes()` đọc đúng poll mới nhất (`WHERE captured_at = (SELECT MAX(captured_at) …)`) thay `DISTINCT ON` toàn bảng (4,85 s → 2,97 ms trên 3,6 M dòng); `MarketDigest` dựng `DigestMarket` (snapshotAt, eligible, signals) một lần trong `tick()` rồi chia cho mọi guild đến hạn, guild chỉ còn đọc cooldown + channel; `rollupCompleteDays` bỏ ngày đã có trong `price_daily` (`offset >= 2`, hôm qua luôn đọc lại), `pruneOlderThan` xoá theo lô 50 000 (`ctid IN … LIMIT`) thay một lệnh 13 M dòng; `renderHistoryPng` ghi 1 word/pixel qua `Uint32Array` + `wordOf` endian-safe, downsample bỏ trung bình 4 mẫu khi cả khối cùng màu (32 ms → 18 ms, ảnh không đổi) | PR #190 (merge `e5822ad`), 824/824 test, typecheck/lint/prettier 0, CI `check`+`scan`+CodeQL+GitGuardian xanh; `cache` PNG theo `(item, range)` cố ý bỏ — `CacheService` chỉ JSON, ~55 KB base64 cho ~8 ms render; đo lại trên prod qua SSH (`docker exec … psql`, SELECT only): 5,08 M dòng / 786 MB (≈11 ngày, trần 30 ngày ~13,6 M), câu `DISTINCT ON` cũ 963 ms → câu mới 2,98 ms, `idx_snapshots_item_time` đỡ câu cũ nên 7 ngày log không có timeout/`digest failed` — rủi ro digest timeout không xảy ra trên prod hiện tại |
 | 2026-12-01 | **README thành mặt tiền: hero icon, nút invite, hàng badge, bảng lệnh**: icon crop từ app card (`docs/assets/dih-icon.png`, 100px, bo góc), `Add to Discord` + `Website` (for-the-badge), badge tests/release/Node ≥22/MIT, bảng lệnh đổi sang "câu hỏi nó trả lời", thêm Installing/Self-hosting/Contributing/Support/License; bỏ header nội bộ "Who reads this / Neighbours" khỏi file công khai; repo homepage set `https://letiendat1002.github.io/dee-idleclans-helper/` | PR #187 (`16cbc6c`), PR #188 (`ee7f428`); render qua GitHub Markdown API, 6/6 badge 200 SVG (release `v1.8.1`, tests `passing`), mọi link tương đối tồn tại; trang công khai vẫn là bản cũ vì default branch `production` |
