@@ -99,11 +99,15 @@ function stubPool(
     deleted?: number;
     rolledUp?: number;
     pollSize?: number;
+    dayRows?: number;
   } = {},
 ): void {
   queryMock.mockImplementation(async (sql: string) => {
     if (sql.includes('count(*)::int AS size')) {
       return { rows: [{ size: rows.pollSize ?? 0 }], rowCount: 1 };
+    }
+    if (sql.trimStart().startsWith('SELECT 1 FROM price_daily')) {
+      return { rows: rows.dayRows ? [{}] : [], rowCount: rows.dayRows ?? 0 };
     }
     if (sql.includes('INSERT INTO price_daily')) {
       return { rows: [], rowCount: rows.rolledUp ?? 0 };
@@ -114,7 +118,7 @@ function stubPool(
     if (sql.includes('DELETE FROM price_snapshots')) {
       return { rows: [], rowCount: rows.deleted ?? 0 };
     }
-    if (sql.includes('DISTINCT ON')) {
+    if (sql.includes('WHERE captured_at = (SELECT MAX(captured_at)')) {
       return { rows: rows.latest ?? [], rowCount: (rows.latest ?? []).length };
     }
     if (sql.includes('FROM price_snapshots') && sql.includes('ask')) {
@@ -382,7 +386,7 @@ describe('SnapshotStore.latestQuotes', () => {
     stubPool();
   });
 
-  it('returns the newest quote of every item', async () => {
+  it('returns the quotes of the newest poll', async () => {
     stubPool({
       latest: [
         PREVIOUS_ROW,
@@ -400,7 +404,7 @@ describe('SnapshotStore.latestQuotes', () => {
       askVolume: 0,
       bidVolume: null,
     });
-    expect(sqlCalls()[0].sql).toContain('DISTINCT ON (item_id)');
+    expect(sqlCalls()[0].sql).toContain('WHERE captured_at = (SELECT MAX(captured_at)');
   });
 });
 
@@ -439,6 +443,37 @@ describe('SnapshotStore.latestQuotesFor', () => {
   });
 });
 
+describe('SnapshotStore.rollupCompleteDays', () => {
+  beforeEach(() => {
+    vi.resetAllMocks();
+    stubPool();
+  });
+
+  it('skips the days price_daily already holds and re-reads only yesterday', async () => {
+    stubPool({ dayRows: 1 });
+
+    await SnapshotStore.rollupCompleteDays(30);
+
+    const checks = sqlCalls().filter((call) =>
+      call.sql.trimStart().startsWith('SELECT 1 FROM price_daily'),
+    );
+    expect(checks).toHaveLength(29);
+    const rollups = sqlCalls().filter((call) => call.sql.includes('INSERT INTO price_daily'));
+    expect(rollups).toHaveLength(1);
+    const [from, to] = rollups[0]!.params as [Date, Date];
+    expect(to.getTime() - from.getTime()).toBe(86_400_000);
+  });
+
+  it('still reads the day when price_daily has no row for it', async () => {
+    stubPool({ dayRows: 0 });
+
+    await SnapshotStore.rollupCompleteDays(3);
+
+    const rollups = sqlCalls().filter((call) => call.sql.includes('INSERT INTO price_daily'));
+    expect(rollups).toHaveLength(3);
+  });
+});
+
 describe('SnapshotStore.pruneOlderThan', () => {
   beforeEach(() => {
     vi.resetAllMocks();
@@ -455,7 +490,19 @@ describe('SnapshotStore.pruneOlderThan', () => {
     const { sql, params } = sqlCalls()[0];
     expect(sql).toContain('DELETE FROM price_snapshots');
     expect(sql).toContain('captured_at < $1');
-    expect(params).toEqual([cutoff]);
+    expect(params).toEqual([cutoff, 50_000]);
+  });
+
+  it('deletes in batches and stops at the short one', async () => {
+    queryMock
+      .mockResolvedValueOnce({ rows: [], rowCount: 50_000 })
+      .mockResolvedValueOnce({ rows: [], rowCount: 12_000 });
+
+    const deleted = await SnapshotStore.pruneOlderThan(new Date('2026-11-04T00:00:00Z'));
+
+    expect(deleted).toBe(62_000);
+    const batches = sqlCalls().filter((call) => call.sql.includes('DELETE FROM price_snapshots'));
+    expect(batches).toHaveLength(2);
   });
 
   it('only deletes a raw row once its day has reached the archive', async () => {
@@ -572,7 +619,7 @@ describe('MarketService.start', () => {
 
     const deletes = sqlCalls().filter((call) => call.sql.includes('DELETE FROM price_snapshots'));
     expect(deletes).toHaveLength(1);
-    expect(deletes[0]?.params).toEqual([new Date(Date.now() - 30 * DAY_MS)]);
+    expect(deletes[0]?.params).toEqual([new Date(Date.now() - 30 * DAY_MS), 50_000]);
   });
 
   it('prunes again a day later', async () => {

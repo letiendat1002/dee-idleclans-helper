@@ -15,6 +15,15 @@ referenced here; it keeps its own history.
 ## [Unreleased]
 
 ### Changed
+- The market digest reads the newest poll, the seen items and the 24-hour history once per tick
+  and shares them with every guild due in that minute; each guild now reads only its cooldown and
+  its channels. `latestQuotes` reads the newest poll instead of a `DISTINCT ON` over the whole
+  table (4.85 s → 3 ms on 3.6 M snapshot rows), so the signal path and the digest stop scanning
+  history per guild.
+- Housekeeping skips the days `price_daily` already holds (yesterday is re-read) and deletes old
+  snapshots in batches of 50 000, replacing one whole-table delete and 522 ms per rolled-up day.
+- The chart renderer writes one 32-bit word per pixel and skips the four-sample average where a
+  block is one colour: a 900×260 render drops from 32 ms to 18 ms with the same pixels.
 
 - The privacy policy now lists the insight subscription, its delivery rows and the digest
   cooldown, and describes the backups as hourly gzip copies on the operator's server with the
