@@ -14,6 +14,12 @@ referenced here; it keeps its own history.
 
 ## [Unreleased]
 
+### Fixed
+- A reboot that starts the bot before its DNS answers no longer leaves it online-less: the login
+  retries five times with a growing pause, then exits so `unless-stopped` tries again. Measured after
+  the host lost power on 2026-12-01: containers were up at 14:54, the bot had no gateway session
+  until a manual restart at 15:00, and the heartbeat healthcheck could not see it.
+
 ## [1.8.2] - 2026-12-01
 
 ### Changed
