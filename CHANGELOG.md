@@ -15,6 +15,12 @@ referenced here; it keeps its own history.
 ## [Unreleased]
 
 ### Changed
+- `scripts/deploy.sh` takes `ROLLBACK_DRILL=1` to rehearse the rollback on the release already
+  deployed: the rebuild and the compose swap run for real, the version cannot change, no notice is
+  posted, and the drill refuses when the branch has moved so it can never downgrade a host. The
+  failure harness covers the drill and the refusal.
+- The bot logs `boot identity` (application id and database host/name) after login, so a stack
+  pointed at the wrong `.env` is visible in `docker logs` instead of being guessed from behaviour.
 - The market digest reads the newest poll, the seen items and the 24-hour history once per tick
   and shares them with every guild due in that minute; each guild now reads only its cooldown and
   its channels. `latestQuotes` reads the newest poll instead of a `DISTINCT ON` over the whole
