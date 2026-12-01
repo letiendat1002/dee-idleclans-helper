@@ -1,21 +1,32 @@
-# Dee IdleClans Helper
+<h1 align="center">Dee IdleClans Helper</h1>
 
-Who reads this: a visitor deciding whether to install or self-host — when: first arrival, before the invite.
-Neighbours: [docs/GUIDE.md](docs/GUIDE.md) · [docs/SETUP.md](docs/SETUP.md) · [CONTRIBUTING.md](CONTRIBUTING.md).
+<p align="center">
+  Sell prices, buy orders, charts and price alerts for Idle Clans, inside Discord.
+</p>
 
-Market intel for Idle Clans. Ask about an item and get the numbers the game
-shows: the **sell price** a buyer pays, the **buy order** a seller receives, the
-24-hour trend, and what its materials cost.
+<p align="center">
+  <a href="https://discord.com/oauth2/authorize?client_id=1569644838012325968&permissions=2147535872&scope=bot%20applications.commands"><img src="https://img.shields.io/badge/Add_to_Discord-5865F2?style=for-the-badge&logo=discord&logoColor=white" alt="Add the bot to a server"></a>
+  <a href="https://letiendat1002.github.io/dee-idleclans-helper/"><img src="https://img.shields.io/badge/Website-0B1622?style=for-the-badge" alt="Website"></a>
+</p>
 
-[Privacy Policy](https://letiendat1002.github.io/dee-idleclans-helper/privacy.html) ·
-[Terms of Service](https://letiendat1002.github.io/dee-idleclans-helper/terms.html)
+<p align="center">
+  <a href="https://github.com/letiendat1002/dee-idleclans-helper/actions/workflows/tests.yml"><img src="https://github.com/letiendat1002/dee-idleclans-helper/actions/workflows/tests.yml/badge.svg" alt="Tests"></a>
+  <a href="https://github.com/letiendat1002/dee-idleclans-helper/releases"><img src="https://img.shields.io/github/v/release/letiendat1002/dee-idleclans-helper?label=release" alt="Latest release"></a>
+  <img src="https://img.shields.io/badge/node-%3E%3D22-339933?logo=nodedotjs&logoColor=white" alt="Node 22 or newer">
+  <a href="LICENSE"><img src="https://img.shields.io/github/license/letiendat1002/dee-idleclans-helper" alt="MIT license"></a>
+</p>
 
-## What it answers
+Ask about an item and the bot answers with the numbers the game shows: the **sell price** a buyer
+pays, the **buy order** a seller receives, the 24-hour trend, and what the item's materials cost.
 
-| Command | The question |
+Every answer comes from the same 2-minute snapshot, so two players comparing notes in the same
+minute see the same price. Nothing is a forecast: every number is a market fact, or arithmetic over
+market facts.
+
+| Command | The question it answers |
 | --- | --- |
-| `/price` | what does this item cost right now, with depth and trade averages? |
-| `/graph` | the average traded price over the last 24 hours, 7 days, 30 days or 1 year |
+| `/price` | what does this item cost right now, with listed depth and trade averages? |
+| `/graph` | what did it trade at over the last 24 hours, 7 days, 30 days or 1 year? |
 | `/watch`, `/unwatch`, `/watchlist` | DM me when the sell price crosses my threshold |
 | `/digest` | post the market summary to a channel on a cadence |
 | `/insight` | post an item whose sell side has been empty for a day or more |
@@ -23,47 +34,46 @@ shows: the **sell price** a buyer pays, the **buy order** a seller receives, the
 | `/help` | the summary, in one message |
 
 The `/price` and `/graph` cards carry a `Post to channel` button, and `/graph` a range menu, so a
-chart can change window or be posted without retyping a command.
+chart can change window or be shared without retyping a command.
+
+## Installing
+
+Click **Add to Discord** above. Keep **View Channel**, **Send Messages** and **Embed Links** checked
+on the authorize screen.
+
+Afterwards, `Server Settings > Integrations > Manage` decides which roles and channels may use which
+command, and `Server Settings > Roles` (or a channel overwrite) decides where the bot may post. The
+bot does not build its own permission screen: when Discord refuses a post, the reply names the
+missing permission.
 
 Server owners: [docs/GUIDE.md](docs/GUIDE.md) walks from the invite to every command, with the
 permission set, per-server limits and troubleshooting in one page.
 
-## Facts, not forecasts
-
-Every number is a market fact or arithmetic over market facts. There is no profit
-estimate, no advice and no hidden formula — the market is yours to read.
-
-Every answer comes from the same 2-minute snapshot, so two players comparing
-notes in the same minute see the same price.
-
-## Permissions
-
-Discord owns this, not the bot. Keep **View Channel**, **Send Messages** and **Embed Links**
-checked on the authorize screen. Afterwards, `Server Settings > Integrations > Manage` decides
-which roles and channels may use which command, and `Server Settings > Roles` (or a channel
-overwrite) decides where the bot may post. The bot never builds its own permission screen; if a
-post is refused it names the missing permission instead.
-
 ## Self-hosting
 
-- Setup: `docs/SETUP.md`
-- What the bot is and how it is built: `docs/ARCHITECTURE.md`
-- Two stacks on one machine: `docs/ENVIRONMENTS.md`
-- Deploy, backup and release procedures are operator-only and kept outside this
-  repository; `deploy/*.service` are the units they install.
+- Setup: [docs/SETUP.md](docs/SETUP.md)
+- What the bot is and how it is built: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)
+- Two stacks on one machine: [docs/ENVIRONMENTS.md](docs/ENVIRONMENTS.md)
+
+Deploy, backup and release procedures are operator-only and kept outside this repository;
+`deploy/*.service` are the units they install.
 
 ## Contributing
 
-`CONTRIBUTING.md`. Security reports: `SECURITY.md` (private advisory, not an
-issue). Release notes: `CHANGELOG.md`.
+[CONTRIBUTING.md](CONTRIBUTING.md) explains the branch, test and review rules. Security reports go
+through a private advisory as described in [SECURITY.md](SECURITY.md), never an issue. Release notes
+are in [CHANGELOG.md](CHANGELOG.md).
 
 ## Support
 
 The bot is free and has no paid tier: a donation unlocks nothing. If it saves you time,
 [support it on Ko-fi](https://ko-fi.com/letiendat1002) or
-[through GitHub Sponsors](https://github.com/sponsors/letiendat1002).
+[through GitHub Sponsors](https://github.com/sponsors/letiendat1002). Questions and bug reports:
+the [support server](https://discord.gg/fepAZKG2Ss).
 
 ## License
 
-The code is MIT — see `LICENSE`. The game's OpenAPI description is not redistributed here; `docs/DATA-PROVENANCE.md`
-names every endpoint the code uses and what each field means.
+MIT, see [LICENSE](LICENSE). The game's OpenAPI description is not redistributed here;
+[docs/DATA-PROVENANCE.md](docs/DATA-PROVENANCE.md) names every endpoint the code uses and what each
+field means. [Privacy Policy](https://letiendat1002.github.io/dee-idleclans-helper/privacy.html) ·
+[Terms of Service](https://letiendat1002.github.io/dee-idleclans-helper/terms.html)
