@@ -453,8 +453,10 @@ back onto a laptop.
    **disabled**; releases are deliberate, never a side effect of a push.
 3. Check the journal and `.deployed-sha`; the schema gate, the Discord smoke and the health gate
    must all pass, otherwise the script rolls back on its own.
-4. Tag the deployed commit `vX.Y.Z` and push the tag; `version-guard` checks the tag,
-   `package.json` and `CHANGELOG.md` agree before it is accepted.
+4. Tag the deployed commit `vX.Y.Z` and push the tag **once**, lightweight (`git tag vX.Y.Z <sha>`),
+   like every earlier tag; `version-guard` checks the tag, `package.json` and `CHANGELOG.md` agree
+   before it is accepted. The tag also triggers `release-notify`, so a re-push (or a delete and
+   re-tag of the same version) announces the release a second time in `dih-updates`.
 5. PR `production` → `develop` (merge-back), so the next branch starts from the released code.
 
 A `release/<env>/<date>` branch is not used: with one deployed environment, `production` **is** the

@@ -99,6 +99,16 @@ let deleteCalls: string[] = [];
  */
 function stubPool(fixture: PoolFixture = {}): void {
   queryMock.mockImplementation(async (sql: string, params: unknown[] = []) => {
+    if (sql.includes('WHERE captured_at = (SELECT MAX(captured_at)')) {
+      const rows = (fixture.quotes ?? []).map((quote) => ({
+        item_id: quote.itemId,
+        ask: quote.ask,
+        bid: quote.bid,
+        ask_volume: quote.askVolume,
+        bid_volume: quote.bidVolume,
+      }));
+      return { rows, rowCount: rows.length };
+    }
     if (sql.includes('MAX(captured_at)')) {
       const capturedAt = fixture.snapshotAt ?? NOW;
       return { rows: [{ captured_at: capturedAt }], rowCount: 1 };
@@ -138,16 +148,6 @@ function stubPool(fixture: PoolFixture = {}): void {
       const rows = (fixture.seen ?? []).map((item_id) => ({ item_id }));
       return { rows, rowCount: rows.length };
     }
-    if (sql.includes('DISTINCT ON')) {
-      const rows = (fixture.quotes ?? []).map((quote) => ({
-        item_id: quote.itemId,
-        ask: quote.ask,
-        bid: quote.bid,
-        ask_volume: quote.askVolume,
-        bid_volume: quote.bidVolume,
-      }));
-      return { rows, rowCount: rows.length };
-    }
     if (sql.includes('item_id = ANY($1)')) {
       const rows = fixture.histories ?? [];
       return { rows, rowCount: rows.length };
@@ -170,6 +170,7 @@ interface ChannelFixture {
   name?: string;
   canPost?: boolean;
   fail?: boolean;
+  guildId?: string;
 }
 
 /** A client whose guild holds the given channels. */
@@ -178,7 +179,10 @@ function fakeClient(fixtures: ChannelFixture[]): {
   sends: Map<string, ReturnType<typeof vi.fn>>;
 } {
   const sends = new Map<string, ReturnType<typeof vi.fn>>();
-  const channels = new Map<string, unknown>();
+  const guilds = new Map<
+    string,
+    { id: string; members: unknown; channels: { cache: Map<string, unknown> } }
+  >();
 
   for (const fixture of fixtures) {
     const send = vi.fn(async () => {
@@ -186,7 +190,14 @@ function fakeClient(fixtures: ChannelFixture[]): {
       return { id: 'message-1' };
     });
     sends.set(fixture.id, send);
-    channels.set(fixture.id, {
+
+    const guildId = fixture.guildId ?? GUILD;
+    let guild = guilds.get(guildId);
+    if (guild === undefined) {
+      guild = { id: guildId, members: { me: { id: 'bot-1' } }, channels: { cache: new Map() } };
+      guilds.set(guildId, guild);
+    }
+    guild.channels.cache.set(fixture.id, {
       id: fixture.id,
       name: fixture.name ?? fixture.id,
       type: ChannelType.GuildText,
@@ -195,14 +206,9 @@ function fakeClient(fixtures: ChannelFixture[]): {
     });
   }
 
-  const guild = {
-    id: GUILD,
-    members: { me: { id: 'bot-1' } },
-    channels: { cache: channels },
-  };
   const client = {
     user: { displayAvatarURL: () => 'https://cdn.example/avatar.png' },
-    guilds: { cache: new Map([[GUILD, guild]]) },
+    guilds: { cache: guilds },
   } as unknown as Client;
 
   return { client, sends };
@@ -782,6 +788,36 @@ describe('MarketDigest.start', () => {
 
     expect(sends.get(CHANNEL)).toHaveBeenCalledTimes(1);
     expect(markSentCalls).toEqual([CHANNEL]);
+  });
+
+  it('reads the market once when two guilds are due in the same tick', async () => {
+    stubPool({
+      subscriptions: [
+        { guild_id: GUILD, channel_id: CHANNEL, last_sent_at: minutesAgo(120), interval_min: 60 },
+        {
+          guild_id: 'guild-second',
+          channel_id: 'channel-second',
+          last_sent_at: minutesAgo(120),
+          interval_min: 60,
+        },
+      ],
+      quotes: QUOTES,
+      seen: SEEN,
+      histories: [],
+    });
+    const { client, sends } = fakeClient([
+      { id: CHANNEL },
+      { id: 'channel-second', guildId: 'guild-second' },
+    ]);
+    const quotesSpy = vi.spyOn(SnapshotStore, 'latestQuotes');
+
+    await MarketDigest.start(client, 1000);
+    await vi.advanceTimersByTimeAsync(0);
+
+    expect(quotesSpy).toHaveBeenCalledTimes(1);
+    expect(sends.get(CHANNEL)).toHaveBeenCalledTimes(1);
+    expect(sends.get('channel-second')).toHaveBeenCalledTimes(1);
+    quotesSpy.mockRestore();
   });
 
   it('sends nothing to a channel whose last send is inside the interval', async () => {

@@ -40,6 +40,10 @@ log() { printf '%s %s\n' "$(date -Is)" "$*"; }
 # the release note from CI is what tells the channel a version went live.
 notify_failure() {
   local hook text
+  if [ "${ROLLBACK_DRILL:-0}" = 1 ]; then
+    log "drill: a failed deploy would notify '$1'"
+    return 0
+  fi
   hook=$(grep -m1 '^DIH_UPDATES_WEBHOOK=' "$REPO_DIR/.env" 2>/dev/null | cut -d= -f2- || true)
   [ -n "$hook" ] || return 0
   # shellcheck disable=SC2016  # the backticks are Discord markdown, not a substitution
@@ -54,6 +58,10 @@ notify_failure() {
 # but never ping: the release role is for releases, and a deploy that runs twice
 # a day must not turn into two pings. A failed notice is not a failed deploy.
 notify_status() {
+  if [ "${ROLLBACK_DRILL:-0}" = 1 ]; then
+    log "drill: would post a status notice ($1)"
+    return 0
+  fi
   bash "$REPO_DIR/scripts/notify-status.sh" "$@" || log "status notice failed to post"
 }
 
@@ -79,7 +87,8 @@ build_at() {
 # replayed automatically, because the database may have taken writes since it
 # was taken and a dump that old would delete them.
 rollback() {
-  notify_failure "${1:-a gate failed}"
+  local reason=${1:-a gate failed} code=${2:-1}
+  notify_failure "$reason"
   if [ "$current" = none ]; then
     log "no previous release recorded, nothing to roll back to"
     exit 1
@@ -91,14 +100,14 @@ rollback() {
   docker compose up -d --wait $SERVICES || true
   notify_status deploy-done "**Rolled back** to \`${current:0:8}\` — the bot is on the previous version."
   log "rollback finished; inspect the stack before the next attempt"
-  exit 1
+  exit "$code"
 }
 
 git fetch --prune origin "$BRANCH" >/dev/null
 target=$(git rev-parse "origin/$BRANCH")
 current=$(cat "$SHA_FILE" 2>/dev/null || echo none)
 
-if [ "$target" = "$current" ]; then
+if [ "$target" = "$current" ] && [ "${ROLLBACK_DRILL:-0}" != 1 ]; then
   log "nothing to deploy: $BRANCH is at ${target:0:8}"
   exit 0
 fi
@@ -121,6 +130,19 @@ fi
 if [ ! -f "$REPO_DIR/.env" ]; then
   log "refusing to deploy: ${REPO_DIR}/.env is missing"
   exit 1
+fi
+
+# A rollback is the one path a release never rehearses, so the drill runs it
+# against the release already deployed: build_at and the compose swap execute
+# for real, the version cannot change, and nothing is posted. The branch must be
+# on the deployed commit, so a drill can never downgrade a live host.
+if [ "${ROLLBACK_DRILL:-0}" = 1 ]; then
+  if [ "$current" = none ] || [ "$target" != "$current" ]; then
+    log "rollback drill refused: origin/$BRANCH is at ${target:0:8}, the deployed release is ${current:0:8}"
+    exit 1
+  fi
+  log "rollback drill: rolling back onto the deployed release ${current:0:8}"
+  rollback "rollback drill" 0
 fi
 
 log "deploying ${target:0:8} (was ${current:0:8}) as image $(image_tag "$target")"

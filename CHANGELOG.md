@@ -14,6 +14,42 @@ referenced here; it keeps its own history.
 
 ## [Unreleased]
 
+## [1.8.2] - 2026-12-01
+
+### Changed
+- `scripts/deploy.sh` takes `ROLLBACK_DRILL=1` to rehearse the rollback on the release already
+  deployed: the rebuild and the compose swap run for real, the version cannot change, no notice is
+  posted, and the drill refuses when the branch has moved so it can never downgrade a host. The
+  failure harness covers the drill and the refusal.
+- The bot logs `boot identity` (application id and database host/name) after login, so a stack
+  pointed at the wrong `.env` is visible in `docker logs` instead of being guessed from behaviour.
+- The market digest reads the newest poll, the seen items and the 24-hour history once per tick
+  and shares them with every guild due in that minute; each guild now reads only its cooldown and
+  its channels. `latestQuotes` reads the newest poll instead of a `DISTINCT ON` over the whole
+  table (4.85 s → 3 ms on 3.6 M snapshot rows), so the signal path and the digest stop scanning
+  history per guild.
+- Housekeeping skips the days `price_daily` already holds (yesterday is re-read) and deletes old
+  snapshots in batches of 50 000, replacing one whole-table delete and 522 ms per rolled-up day.
+- The chart renderer writes one 32-bit word per pixel and skips the four-sample average where a
+  block is one colour: a 900×260 render drops from 32 ms to 18 ms with the same pixels.
+- The privacy policy now lists the insight subscription, its delivery rows and the digest
+  cooldown, and describes the backups as hourly gzip copies on the operator's server with the
+  newest copied to Backblaze, replacing the "nightly and encrypted" sentence the scripts never
+  implemented. `/insight remove` is named among the deletion commands.
+
+Docs: GUIDE section 5 states the in-game names, items and quantities copied from the clan log, kept 14 days.
+
+Docs: README opens with the bot icon, the invite, the badge row and the command table, then self-hosting, contributing and support.
+
+### Fixed
+
+- Item autocomplete spends a per-user budget, so typing cannot drive a catalogue scan on every
+  keystroke while the handler sits outside the command rate limit.
+- Insight rows expire even when no guild subscribes any more, and removing a guild's digest
+  channel deletes its cadence and per-item cooldown rows instead of leaving them in place forever.
+- `Post to channel` refuses when the member who clicks cannot send messages in that channel, so a
+  read-only member can no longer speak through the bot.
+
 ## [1.8.1] - 2026-12-01
 
 ### Fixed

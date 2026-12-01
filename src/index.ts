@@ -15,6 +15,7 @@ import { closePool } from './db/pool.js';
 import { redis } from './cache/CacheService.js';
 import { DeeError } from './utils/errors.js';
 import { createLogger } from './utils/logger.js';
+import { rateLimiter } from './utils/RateLimiter.js';
 import { registerCommands } from './registerCommands.js';
 import { safeReply } from './ui/reply.js';
 import { ICONS } from './ui/theme.js';
@@ -165,6 +166,21 @@ client.on(Events.ChannelDelete, (channel) => {
 client.once('clientReady', async () => {
   logger.info(`Logged in as ${client.user?.tag}`);
 
+  // What this process actually read: a stack pointed at the wrong .env shows a
+  // different application id or database here, which is the fastest way to tell
+  // the three copies apart (DEFERRED.md D5).
+  let database = 'unparseable DATABASE_URL';
+  try {
+    const parsed = new URL(process.env.DATABASE_URL ?? '');
+    database = `${parsed.hostname}/${parsed.pathname.replace(/^\//, '')}`;
+  } catch {
+    database = 'no DATABASE_URL';
+  }
+  logger.info('boot identity', {
+    applicationId: client.application?.id ?? CLIENT_ID,
+    database,
+  });
+
   // Set bot presence
   client.user?.setPresence({
     activities: [
@@ -227,6 +243,12 @@ client.on('interactionCreate', async (interaction) => {
     const commandName = interaction.commandName;
     const handler = commandMap[commandName];
     if (handler?.autocomplete) {
+      // The choice list is the only answer autocomplete accepts, so a refused
+      // request answers with none rather than the shared error card.
+      if (!(await rateLimiter.allow(interaction.user.id, 'autocomplete'))) {
+        await interaction.respond([]);
+        return;
+      }
       await handler.autocomplete(interaction);
     }
     return;

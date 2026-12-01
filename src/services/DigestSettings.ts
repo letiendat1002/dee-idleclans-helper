@@ -133,8 +133,20 @@ export class DigestSettings {
       guildId,
       channelId,
     ]);
+    const removed = res.rowCount ?? 0;
+    if (removed === 0) return 0;
 
-    return res.rowCount ?? 0;
+    // The digest cadence and its per-item cooldown belong to the guild's digest:
+    // once no channel receives it, both are state nothing can reach.
+    const left = await query('SELECT 1 FROM digest_channels WHERE guild_id = $1 LIMIT 1', [
+      guildId,
+    ]);
+    if ((left.rowCount ?? 0) === 0) {
+      await query('DELETE FROM alert_cooldowns WHERE guild_id = $1', [guildId]);
+      await query('DELETE FROM guild_settings WHERE guild_id = $1', [guildId]);
+    }
+
+    return removed;
   }
 
   /**

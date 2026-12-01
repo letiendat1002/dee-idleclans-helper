@@ -42,6 +42,20 @@ const MAX_ITEMS = 5;
  */
 const MAX_STALE_MS = 10 * 60_000;
 
+/**
+ * The market-wide inputs of one digest tick.
+ *
+ * Every guild due in the same minute reads the same quotes, the same 24-hour
+ * history window and the same signals; only the cooldown and the channels are
+ * per guild. Reading them per guild multiplied two full-table-ish reads by the
+ * number of guilds (latestQuotes alone was 4.85 s on 3.6 M rows, 2026-12-01).
+ */
+interface DigestMarket {
+  snapshotAt: Date | null;
+  eligible: number;
+  signals: PriceSignal[];
+}
+
 /** A per-item cooldown: the same item may not be posted twice for a guild within this time. */
 const COOLDOWN_MS = 6 * 60 * 60 * 1000;
 
@@ -172,6 +186,7 @@ export class MarketDigest {
     client: Client,
     guildId: string,
     subscriptions: DigestSubscription[],
+    market?: DigestMarket,
   ): Promise<DigestResult> {
     const now = new Date();
 
@@ -182,7 +197,9 @@ export class MarketDigest {
     }
     if (targets.length === 0) return { channels: 0, signals: 0 };
 
-    const snapshotAt = await SnapshotStore.latestSnapshotAt();
+    // One tick reads the market once and hands the same inputs to every guild.
+    const shared = market ?? (await MarketDigest.readMarket(now));
+    const snapshotAt = shared.snapshotAt;
     if (snapshotAt === null || now.getTime() - snapshotAt.getTime() > MAX_STALE_MS) {
       logger.warn('market digest skipped: the snapshot is stale', {
         guildId,
@@ -191,7 +208,7 @@ export class MarketDigest {
       return { channels: 0, signals: 0 };
     }
 
-    const digest = await MarketDigest.computeDigest(guildId, now);
+    const digest = await MarketDigest.computeDigest(guildId, now, shared);
     if (digest === null) return { channels: 0, signals: 0 };
 
     const avatarUrl = client.user?.displayAvatarURL({ size: 128 }) ?? null;
@@ -271,9 +288,11 @@ export class MarketDigest {
         else byGuild.set(subscription.guildId, [subscription]);
       }
 
+      const market = byGuild.size > 0 ? await MarketDigest.readMarket(now) : null;
+
       for (const [guildId, guildSubscriptions] of byGuild) {
         try {
-          await MarketDigest.run(client, guildId, guildSubscriptions);
+          await MarketDigest.run(client, guildId, guildSubscriptions, market ?? undefined);
         } catch (err) {
           logger.error('market digest failed for a guild', {
             guildId,
@@ -365,13 +384,22 @@ export class MarketDigest {
   }
 
   /**
-   * Compute the items of the digest of a guild.
+   * Read the market every guild of this tick shares.
    *
-   * Returns null when nothing moved: a digest without an item is not a digest.
+   * Kept out of `computeDigest` so a tick can read once and post to many
+   * guilds, and so each read stays in one place: the newest poll, the items
+   * seen in the last two polls, and one history query for the candidates.
    */
-  private static async computeDigest(guildId: string, now: Date): Promise<GuildDigest | null> {
-    const quotes = await SnapshotStore.latestQuotes();
-    const seen = await SnapshotStore.recentlySeenItemIds();
+  private static async readMarket(now: Date): Promise<DigestMarket> {
+    const snapshotAt = await SnapshotStore.latestSnapshotAt();
+    if (snapshotAt === null || now.getTime() - snapshotAt.getTime() > MAX_STALE_MS) {
+      return { snapshotAt, eligible: 0, signals: [] };
+    }
+
+    const [quotes, seen] = await Promise.all([
+      SnapshotStore.latestQuotes(),
+      SnapshotStore.recentlySeenItemIds(),
+    ]);
 
     const candidates: SignalInput[] = [];
     let eligible = 0;
@@ -397,7 +425,20 @@ export class MarketDigest {
       askHistory: histories.get(candidate.itemId) ?? [],
     }));
 
-    const signals = detectSignals(inputs);
+    return { snapshotAt, eligible, signals: detectSignals(inputs) };
+  }
+
+  /**
+   * Compute the items of the digest of a guild.
+   *
+   * Returns null when nothing moved: a digest without an item is not a digest.
+   */
+  private static async computeDigest(
+    guildId: string,
+    now: Date,
+    market: DigestMarket,
+  ): Promise<GuildDigest | null> {
+    const { signals, eligible } = market;
     const fresh =
       signals.length === 0 ? [] : await MarketDigest.withoutCooldown(guildId, signals, now);
     const shown = fresh.sort((a, b) => Math.abs(b.dev) - Math.abs(a.dev)).slice(0, MAX_ITEMS);

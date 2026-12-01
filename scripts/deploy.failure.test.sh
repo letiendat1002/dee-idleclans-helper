@@ -107,6 +107,55 @@ run_case build 'the build failed' STUB_FAIL=build
 run_case health 'the health gate failed' STUB_FAIL=up
 run_case schema 'the schema gate failed' STUB_SCHEMA=012_vault_deliveries
 
+# The rollback drill rebuilds the deployed release and swaps onto it. It must
+# end with the same version, post nothing, and refuse when origin has moved.
+run_drill() { # <name> <sha-or-ref-to-record> <expected line in the log> <expected rc>
+  local name=$1 sha=$2 expect=$3 want=$4
+  local dir="$work/$name" out="$work/$name.log" hook="$work/$name.hook" rc
+  git clone -q "$origin" "$dir"
+  printf 'DISCORD_TOKEN=stub\nDIH_UPDATES_WEBHOOK=https://example.invalid/hook\n' >"$dir/.env"
+  if [ "$sha" = ADVANCE ]; then
+    git -C "$dir" rev-parse HEAD >"$dir/.deployed-sha"
+    git -C "$dir" -c user.email=t@example.invalid -c user.name=test commit -q --allow-empty -m 'fixture: a release the host has not seen'
+    git -C "$dir" push -q origin HEAD:production
+  else
+    git -C "$dir" rev-parse "$sha" >"$dir/.deployed-sha"
+  fi
+  : >"$hook"
+
+  set +e
+  ( cd "$dir" && env PATH="$stubs:$PATH" TMPDIR="$work/tmp" REPO_DIR="$dir" STUB_CURL_LOG="$hook" \
+      ROLLBACK_DRILL=1 bash scripts/deploy.sh ) >"$out" 2>&1
+  rc=$?
+  set -e
+
+  if [ "$rc" -ne "$want" ]; then
+    echo "FAIL $name: exited $rc, wanted $want"
+    sed 's/^/    /' "$out" | tail -8
+    status=1
+    return
+  fi
+  if ! grep -qF "$expect" "$out"; then
+    echo "FAIL $name: the log never said '$expect'"
+    sed 's/^/    /' "$out" | tail -8
+    status=1
+    return
+  fi
+  if [ -s "$hook" ]; then
+    echo "FAIL $name: posted a notice during a drill"
+    status=1
+    return
+  fi
+  echo "ok   $name: exited $rc, '$expect', nothing posted"
+}
+
+run_drill drill HEAD 'rollback finished' 0
+run_drill drill-refused ADVANCE 'rollback drill refused' 1
+if [ "$(cat "$work/drill/.deployed-sha")" != "$(git -C "$work/drill" rev-parse HEAD)" ]; then
+  echo 'FAIL drill: the recorded release changed'
+  status=1
+fi
+
 # The success path is what tells the channel a release went live. A deploy that
 # posts nothing on success leaves "Deploying" as the last word in the channel.
 success_dir="$work/success"

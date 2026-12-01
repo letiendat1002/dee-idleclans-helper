@@ -22,6 +22,9 @@ let channelRows: ChannelRow[] = [];
 /** The rows of the fake `guild_settings` table. */
 let settingRows: Array<{ guild_id: string; digest_interval_min: number }> = [];
 
+/** The rows of the fake `alert_cooldowns` table, one per guild, item and direction. */
+let cooldownRows: Array<{ guild_id: string; item_id: number; direction: string }> = [];
+
 /** The moment the fake table was created at, so the tests stay deterministic. */
 const CREATED_AT = new Date('2026-11-01T00:00:00Z');
 
@@ -69,6 +72,20 @@ function stubPool(): void {
       const before = channelRows.length;
       channelRows = channelRows.filter((row) => row.channel_id !== channelId);
       return { rows: [], rowCount: before - channelRows.length };
+    }
+
+    if (sql.includes('DELETE FROM alert_cooldowns')) {
+      const [guildId] = params as string[];
+      const before = cooldownRows.length;
+      cooldownRows = cooldownRows.filter((row) => row.guild_id !== guildId);
+      return { rows: [], rowCount: before - cooldownRows.length };
+    }
+
+    if (sql.includes('DELETE FROM guild_settings')) {
+      const [guildId] = params as string[];
+      const before = settingRows.length;
+      settingRows = settingRows.filter((row) => row.guild_id !== guildId);
+      return { rows: [], rowCount: before - settingRows.length };
     }
 
     if (sql.includes('UPDATE digest_channels')) {
@@ -132,6 +149,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   channelRows = [];
   settingRows = [];
+  cooldownRows = [];
   stubPool();
 });
 
@@ -309,5 +327,44 @@ describe('DigestSettings.listChannels', () => {
     expect(
       subscriptions.map((row) => `${row.guildId}/${row.channelId}/${row.intervalMin}`),
     ).toEqual(['guild-1/channel-a/30', 'guild-2/channel-b/60']);
+  });
+});
+
+describe('DigestSettings.removeChannel cleanup', () => {
+  it('drops the guild cadence and digest cooldowns when the last channel goes', async () => {
+    await DigestSettings.setIntervalMinutes('guild-1', 30);
+    await DigestSettings.addChannel('guild-1', 'channel-a', 'user-1');
+    cooldownRows.push({ guild_id: 'guild-1', item_id: 1, direction: 'below' });
+
+    await DigestSettings.removeChannel('guild-1', 'channel-a');
+
+    expect(settingRows).toEqual([]);
+    expect(cooldownRows).toEqual([]);
+  });
+
+  it('keeps them while another channel of the guild still receives the digest', async () => {
+    channelRows.push(
+      {
+        guild_id: 'guild-1',
+        channel_id: 'channel-a',
+        created_by: 'user-1',
+        created_at: CREATED_AT,
+        last_sent_at: null,
+      },
+      {
+        guild_id: 'guild-1',
+        channel_id: 'channel-b',
+        created_by: 'user-1',
+        created_at: CREATED_AT,
+        last_sent_at: null,
+      },
+    );
+    await DigestSettings.setIntervalMinutes('guild-1', 30);
+    cooldownRows.push({ guild_id: 'guild-1', item_id: 1, direction: 'below' });
+
+    await DigestSettings.removeChannel('guild-1', 'channel-a');
+
+    expect(settingRows).toHaveLength(1);
+    expect(cooldownRows).toHaveLength(1);
   });
 });
