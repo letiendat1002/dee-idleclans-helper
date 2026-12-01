@@ -82,6 +82,14 @@ describe('the card text', () => {
     );
   });
 
+  it('names the top of the range when the price sits high in it', () => {
+    expect(textOf(finding('range_high'), subject({ rangePos: 0.96 }))).toBe(
+      'Iron ore — 8 Nov\n' +
+        '**Highest in 30 days**\n' +
+        '**48g** trade average · top 4% of its 30-day range',
+    );
+  });
+
   it('renders the pinned percentile card character for character', () => {
     expect(textOf(finding('percentile'), subject())).toBe(
       'Iron ore — 8 Nov\n' +
