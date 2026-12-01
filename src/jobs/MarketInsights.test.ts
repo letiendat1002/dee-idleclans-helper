@@ -140,7 +140,7 @@ beforeEach(() => {
 });
 
 describe('MarketInsights.tick', () => {
-  it('posts at most the cards of the day and records every one of them', async () => {
+  it('posts one card per tick and records it', async () => {
     const send = vi.fn().mockResolvedValue(undefined);
     listSubscriptionsMock.mockResolvedValue([SUBSCRIPTION]);
     undeliveredMock.mockResolvedValue([
@@ -153,12 +153,37 @@ describe('MarketInsights.tick', () => {
 
     await MarketInsights.tick(clientWith(send, new Map([['20', { send }]])), NOW);
 
-    expect(send).toHaveBeenCalledTimes(2);
-    expect(markDeliveredMock).toHaveBeenCalledTimes(2);
+    expect(send).toHaveBeenCalledTimes(1);
+    expect(markDeliveredMock).toHaveBeenCalledTimes(1);
     expect(markDeliveredMock).toHaveBeenCalledWith('20', ['1']);
-    expect(markDeliveredMock).toHaveBeenCalledWith('20', ['2']);
     expect(markSentMock).toHaveBeenCalledTimes(1);
     expect(markSentMock).toHaveBeenCalledWith('10', '20');
+  });
+
+  it('posts the second card on a later due tick, not the same second', async () => {
+    const send = vi.fn().mockResolvedValue(undefined);
+    listSubscriptionsMock.mockResolvedValue([SUBSCRIPTION]);
+    undeliveredMock.mockResolvedValue([queued('1', 1, 0.9), queued('2', 2, 0.8)]);
+
+    await MarketInsights.tick(clientWith(send, new Map([['20', { send }]])), NOW);
+
+    expect(send).toHaveBeenCalledTimes(1);
+    expect(markDeliveredMock).toHaveBeenCalledWith('20', ['1']);
+
+    listSubscriptionsMock.mockResolvedValue([{ ...SUBSCRIPTION, lastSentAt: NOW }]);
+    undeliveredMock.mockResolvedValue([queued('2', 2, 0.8)]);
+    deliveryStateMock.mockResolvedValue({
+      lastSentByItem: new Map([[1, NOW]]),
+      postedToday: 1,
+    });
+
+    await MarketInsights.tick(
+      clientWith(send, new Map([['20', { send }]])),
+      new Date(NOW.getTime() + 60 * 60_000),
+    );
+
+    expect(send).toHaveBeenCalledTimes(2);
+    expect(markDeliveredMock).toHaveBeenLastCalledWith('20', ['2']);
   });
 
   it('drops a claim the digest announced about the same day', async () => {
@@ -190,7 +215,7 @@ describe('MarketInsights.tick', () => {
     expect(markSentMock).not.toHaveBeenCalled();
   });
 
-  it('posts the card without a notification and names the day it claims about', async () => {
+  it('posts the card without a notification and names the item and its day', async () => {
     const send = vi.fn().mockResolvedValue(undefined);
     listSubscriptionsMock.mockResolvedValue([SUBSCRIPTION]);
     undeliveredMock.mockResolvedValue([queued('1', 1)]);
@@ -199,9 +224,8 @@ describe('MarketInsights.tick', () => {
 
     const payload = sentPayload(send);
     expect(payload.flags).toBe(4096);
-    expect(payload.embeds[0].toJSON().title).toContain('Market Insights');
-    expect(payload.embeds[0].toJSON().title).toContain('26 Nov');
-    expect(payload.embeds[0].toJSON().description).toContain('Lowest in 29 days · Item 1');
+    expect(payload.embeds[0].toJSON().title).toBe('Item 1 — 26 Nov');
+    expect(payload.embeds[0].toJSON().description).toContain('**Lowest in 29 days**');
   });
 
   it('posts nothing on a second tick of the same day', async () => {

@@ -5,6 +5,7 @@ const { queryMock } = vi.hoisted(() => ({ queryMock: vi.fn() }));
 vi.mock('../db/pool.js', () => ({ query: queryMock, pool: { connect: vi.fn() } }));
 
 import { InsightStore } from './InsightStore.js';
+import { renderPublic } from './insight/render.js';
 import { cooldownMs } from './insight/select.js';
 
 const NOW = new Date('2026-11-27T07:42:00Z');
@@ -93,6 +94,7 @@ function queuedRow(
       significance: 0.8,
     }),
     fired_at: firedAt,
+    window_end: '2026-11-25T00:00:00.000Z',
     ...overrides,
   };
 }
@@ -144,6 +146,8 @@ function route(
     inserted?: number;
     delivered?: Array<{ item_id: string; last_delivered: string; delivered_today: string }>;
     expired?: number;
+    queued?: Array<Record<string, unknown>>;
+    signals?: Array<Record<string, unknown>>;
   } = {},
 ): void {
   const {
@@ -153,6 +157,7 @@ function route(
     delivered = [],
     expired = 0,
     signals = [],
+    queued = receivable(),
   } = options;
 
   queryMock.mockImplementation((sql: string, params: unknown[] = []) => {
@@ -171,8 +176,7 @@ function route(
       return Promise.resolve({ rows: [{ count: String(receivable().length) }], rowCount: 1 });
     }
     if (sql.includes('FROM insights i')) {
-      const rows = receivable();
-      return Promise.resolve({ rows, rowCount: rows.length });
+      return Promise.resolve({ rows: queued, rowCount: queued.length });
     }
     if (sql.includes('INSERT INTO insight_deliveries')) {
       return Promise.resolve({ rows: [], rowCount: 1 });
@@ -328,6 +332,18 @@ describe('InsightStore.undeliveredFor', () => {
     expect(queryMock.mock.calls.some(([sql]) => String(sql).includes('UPDATE insights'))).toBe(
       false,
     );
+  });
+
+  it('dates a card by the day its numbers describe, not the moment it was queued', async () => {
+    const row = queuedRow('9', 16, '2026-12-01T00:00:17.000Z', {
+      window_end: '2026-11-30T00:00:00.000Z',
+    });
+    route({ queued: [row] });
+
+    const [claim] = await InsightStore.undeliveredFor('20');
+    const data = renderPublic(claim, claim.subject).embeds[0]!.toJSON();
+
+    expect(data.title).toBe('Item 16 — 30 Nov');
   });
 
   it('never offers a claim older than the channel that would receive it', async () => {

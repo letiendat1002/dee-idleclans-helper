@@ -71,25 +71,27 @@ pattern, in the order below.
 `significance` is `clamp(|robustZ| / 4, 0, 1)`, except `isolated` which uses
 `clamp(|multiple| / 4, 0, 1)` (`SIGNIFICANCE_SCALE = 4`).
 
-The card is a title, a two-line description and a footer. `renderPublic` sets the title
-`Market Insights — <day>`, puts the fact and the evidence in the description, and keeps provenance in
-the footer. A state claim leads with its duration; an event claim leads with the move. A `1y` window would print weeks (`windowUnit`) and
-append ` · weekly buckets` (`bucketUnit`); the gate covers `30d` only.
+The card is a title and a two-line description, with no footer. `renderPublic` sets the title to the
+item and the day its numbers describe (`Iron ore — 29 Nov`), so a channel preview names the card; the
+fact is bold on line one and the evidence on line two. The item name is not repeated in either line,
+and the day appears only in the title. `method_version` lives in the database, not on the card. A
+state claim leads with its duration; an event claim leads with the move. A `1y` window would print
+weeks (`windowUnit`) and append ` · weekly buckets` (`bucketUnit`); the gate covers `30d` only.
 
 State claim (`range_low`, `rangePos = 0.04`):
 
 ```text
-Lowest in 30 days · Iron ore
-48g trade average · 29 Nov · 4% of its 30-day range
-30d window · 30 buckets · method v2
+Iron ore — 29 Nov
+**Lowest in 30 days**
+**48g** trade average · bottom 4% of its 30-day range
 ```
 
 Event claim (`isolated`, `multiple = 2.4`, `ret < 0`):
 
 ```text
-Trade average fell to 48g · Iron ore
-29 Nov · 2.4× its usual move
-30d window · 30 buckets · method v2
+Iron ore — 29 Nov
+**Trade average fell**
+**48g** trade average · 2.4× its usual move
 ```
 
 ## Selection

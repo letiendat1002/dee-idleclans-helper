@@ -12,6 +12,12 @@ Changes to this repo's docs (GUIDE, UI-DESIGN, VOICE, ROADMAP) are named on a
 `Docs:` line under the version that ships them. The private notes repo is never
 referenced here; it keeps its own history.
 
+## [Unreleased]
+
+### Fixed
+
+- The insight card leads with the item and states the day its numbers describe, and its provenance footer is gone.
+
 ## [1.8.0] - 2026-11-30
 
 ### Added

@@ -367,8 +367,8 @@ describe('/insight preview', () => {
 
     const embeds = repliedEmbeds(call);
     expect(embeds).toHaveLength(1);
-    expect(embeds[0].toJSON().title).toContain('Market Insights');
-    expect(embeds[0].toJSON().description).toContain('Lowest in 29 days · Iron ore');
+    expect(embeds[0].toJSON().title).toBe('Iron ore — 26 Nov');
+    expect(embeds[0].toJSON().description).toContain('**Lowest in 29 days**');
     expect(await repliedText(call)).toBe('1 item eligible · 1 card today.');
   });
 
@@ -416,7 +416,7 @@ describe('/insight preview', () => {
 
     const embeds = repliedEmbeds(call);
     expect(embeds).toHaveLength(1);
-    expect(embeds[0].toJSON().description).toContain('Iron ore');
+    expect(embeds[0].toJSON().title).toBe('Iron ore — 26 Nov');
   });
 
   it('says so when the item is unknown', async () => {

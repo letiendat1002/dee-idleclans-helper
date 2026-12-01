@@ -103,6 +103,7 @@ interface QueuedRow {
   score: string | number;
   body: InsightBody | string;
   fired_at: Date | string;
+  window_end: Date | string;
 }
 
 /** Numbers arrive as strings from pg for numeric columns. */
@@ -163,7 +164,7 @@ function toQueued(row: QueuedRow): QueuedInsight {
     pattern: row.pattern as PricePattern,
     significance: body.significance,
     claim: body.claim,
-    foundAt: new Date(row.fired_at as string | Date),
+    foundAt: new Date(row.window_end as string | Date),
     score: Number(row.score),
     subject: body.subject,
   };
@@ -298,7 +299,7 @@ export class InsightStore {
   /** The claims this channel has not received yet (`UNDELIVERED`). */
   static async undeliveredFor(channelId: string): Promise<QueuedInsight[]> {
     const res = await query<QueuedRow>(
-      `SELECT i.id, i.item_id, i.pattern, i.score, i.body, i.fired_at
+      `SELECT i.id, i.item_id, i.pattern, i.score, i.body, i.fired_at, i.window_end
        FROM insights i
        WHERE ${UNDELIVERED}
        ORDER BY i.score DESC, i.fired_at`,
