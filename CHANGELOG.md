@@ -23,7 +23,7 @@ referenced here; it keeps its own history.
 
 Docs: GUIDE section 5 states the in-game names, items and quantities copied from the clan log, kept 14 days.
 
-Docs: README opens with the invite, the badge row and the command table, then self-hosting, contributing and support.
+Docs: README opens with the bot icon, the invite, the badge row and the command table, then self-hosting, contributing and support.
 
 ### Fixed
 
