@@ -12,6 +12,7 @@ import {
   ButtonBuilder,
   ButtonStyle,
   MessageFlags,
+  PermissionFlagsBits,
   type AttachmentBuilder,
   type ButtonInteraction,
   type EmbedBuilder,
@@ -87,6 +88,17 @@ export async function postToChannel(
     const channel = interaction.channel;
     if (channel === null || !channel.isTextBased()) {
       throw userError('I can only post inside a server channel.', ErrCodes.INVALID_INPUT);
+    }
+
+    // The post carries the invoker's request, so the invoker must be able to
+    // post here too; the bot's own permission alone would let a read-only
+    // member speak through it. A DM has no overwrites to consult.
+    const memberPermissions = interaction.memberPermissions;
+    if (memberPermissions != null && !memberPermissions.has(PermissionFlagsBits.SendMessages)) {
+      throw userError(
+        'You need Send Messages in this channel to post there.',
+        ErrCodes.PERMISSION_DENIED,
+      );
     }
 
     const self = interaction.client.user;

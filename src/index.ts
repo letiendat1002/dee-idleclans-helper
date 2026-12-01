@@ -15,6 +15,7 @@ import { closePool } from './db/pool.js';
 import { redis } from './cache/CacheService.js';
 import { DeeError } from './utils/errors.js';
 import { createLogger } from './utils/logger.js';
+import { rateLimiter } from './utils/RateLimiter.js';
 import { registerCommands } from './registerCommands.js';
 import { safeReply } from './ui/reply.js';
 import { ICONS } from './ui/theme.js';
@@ -227,6 +228,12 @@ client.on('interactionCreate', async (interaction) => {
     const commandName = interaction.commandName;
     const handler = commandMap[commandName];
     if (handler?.autocomplete) {
+      // The choice list is the only answer autocomplete accepts, so a refused
+      // request answers with none rather than the shared error card.
+      if (!(await rateLimiter.allow(interaction.user.id, 'autocomplete'))) {
+        await interaction.respond([]);
+        return;
+      }
       await handler.autocomplete(interaction);
     }
     return;

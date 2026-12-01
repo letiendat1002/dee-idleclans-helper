@@ -368,3 +368,14 @@ describe('MarketInsights.tick', () => {
     expect(send).toHaveBeenCalledTimes(1);
   });
 });
+
+describe('MarketInsights retention', () => {
+  it('expires insight rows even when no guild subscribes any more', async () => {
+    listSubscriptionsMock.mockResolvedValue([]);
+
+    await MarketInsights.tick(clientWith(vi.fn()), NOW);
+
+    expect(expireMock).toHaveBeenCalledTimes(1);
+    expect(produceMock).not.toHaveBeenCalled();
+  });
+});
