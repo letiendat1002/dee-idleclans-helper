@@ -63,22 +63,30 @@ function finding(kind: Claim['kind'], overrides: Partial<Finding> = {}): Finding
 }
 
 /**
- * The card's text as one string: the embed description, then its footer.
+ * The card's text as one string: the title, then the description.
  *
  * The embed is the only transport, so the copy assertions read the string a
  * reader sees rather than a second renderer that no longer exists.
  */
 function textOf(found: Finding, item: InsightSubject): string {
   const data = renderPublic(found, item).embeds[0]!.toJSON();
-  return `${data.description}\n${data.footer?.text ?? ''}`;
+  return `${data.title}\n${data.description}`;
 }
 
 describe('the card text', () => {
   it('renders the pinned range_low card character for character', () => {
     expect(textOf(finding('range_low'), subject())).toBe(
-      'Lowest in 30 days · Iron ore\n' +
-        '48g trade average · 8 Nov · 4% of its 30-day range\n' +
-        '30d window · 30 buckets · method v2',
+      'Iron ore — 8 Nov\n' +
+        '**Lowest in 30 days**\n' +
+        '**48g** trade average · bottom 4% of its 30-day range',
+    );
+  });
+
+  it('renders the pinned percentile card character for character', () => {
+    expect(textOf(finding('percentile'), subject())).toBe(
+      'Iron ore — 8 Nov\n' +
+        '**Lowest 10% in 30 days**\n' +
+        '**48g** trade average · 96% of its 30-day prices were higher',
     );
   });
 
@@ -90,33 +98,35 @@ describe('the card text', () => {
     expect(
       textOf(volume, subject({ buckets: 6, windowDays: 6, ret: -0.2, unitsPerHour: 130 })),
     ).toBe(
-      'Trade average fell to 48g · Iron ore\n' +
-        '3,120 a day over the previous six days\n' +
-        '6d window · 6 buckets · method v2',
+      'Iron ore — 8 Nov\n' +
+        '**Trade average fell**\n' +
+        '**48g** trade average · 3,120 a day over the previous six days',
     );
   });
 
-  it('renders exactly three non-empty lines for every claim kind', () => {
+  it('renders three non-empty lines and no footer for every claim kind', () => {
     for (const kind of KINDS) {
       const lines = textOf(finding(kind), subject()).split('\n');
 
       expect(lines).toHaveLength(3);
       expect(lines.every((line) => line.length > 0)).toBe(true);
-      expect(lines[2]).toMatch(/^\d+d window · \d+ buckets · method v2$/);
+      expect(renderPublic(finding(kind), subject()).embeds[0]!.toJSON().footer).toBeUndefined();
     }
   });
 
-  it('renders state kinds with the duration first and event kinds in the past tense', () => {
+  it('states a state claim with its duration and an event claim with its move', () => {
     const STATE: Claim['kind'][] = ['range_low', 'range_high', 'percentile'];
     const EVENT: Claim['kind'][] = ['isolated', 'volume', 'new_low', 'new_high', 'streak'];
 
     for (const kind of STATE) {
-      expect(textOf(finding(kind), subject()).split('\n')[0]).toMatch(/ · Iron ore$/);
-      expect(textOf(finding(kind), subject()).split('\n')[0]).not.toMatch(/^Trade average/);
+      const [, fact] = textOf(finding(kind), subject()).split('\n');
+      expect(fact).toMatch(/^\*\*(Lowest|Highest)/);
+      expect(fact).not.toContain('Iron ore');
     }
     for (const kind of EVENT) {
-      expect(textOf(finding(kind), subject()).split('\n')[0]).toMatch(/^Trade average /);
-      expect(textOf(finding(kind), subject()).split('\n')[0]).toMatch(/ · Iron ore$/);
+      const [, fact] = textOf(finding(kind), subject()).split('\n');
+      expect(fact).toMatch(/^\*\*(Trade average|Reached|Rose|Fell)/);
+      expect(fact).not.toContain('Iron ore');
     }
   });
 
@@ -131,16 +141,18 @@ describe('the card text', () => {
     expect(text).not.toContain('90');
   });
 
-  it('keeps the date on line 2 when the price is unknown, without leaking a null', () => {
+  it('keeps the day in the title and off the evidence, without leaking a null', () => {
     const text = textOf(finding('range_low'), subject({ price: null }));
+    const [, , evidence] = text.split('\n');
 
-    expect(text.split('\n')[1]).toContain('8 Nov');
+    expect(text.split('\n')[0]).toBe('Iron ore — 8 Nov');
+    expect(evidence).not.toContain('Nov');
     expect(text).not.toMatch(/null|NaN|undefined/);
   });
 
   it('leaves the percentile share out when the rank is unknown instead of inventing one', () => {
     const text = textOf(finding('percentile'), subject({ pctRank: undefined }));
-    const [, evidence] = text.split('\n');
+    const [, , evidence] = text.split('\n');
 
     expect(text.split('\n')).toHaveLength(3);
     expect(evidence).not.toContain('%');
@@ -157,7 +169,7 @@ describe('the card text', () => {
 });
 
 describe('renderPublic', () => {
-  it('puts the fact and the evidence in the description and the footer in the footer', () => {
+  it('names the item and the day its numbers describe in the title, with no footer', () => {
     const found = finding('range_low', { foundAt: new Date('2026-11-29T09:00:00Z') });
     const item = subject();
     const { embeds } = renderPublic(found, item);
@@ -167,11 +179,9 @@ describe('renderPublic', () => {
     const data = embeds[0].toJSON();
     const lines = textOf(found, item).split('\n');
 
-    expect(data.title).toBe('Market Insights — 29 Nov');
-    expect(data.description).toContain(lines[0]);
-    expect(data.description).toContain(lines[1]);
-    expect(data.description).not.toContain(lines[2]);
-    expect(data.footer?.text).toBe(lines[2]);
+    expect(data.title).toBe('Iron ore — 29 Nov');
+    expect(data.description).toBe(lines.slice(1).join('\n'));
+    expect(data.footer).toBeUndefined();
   });
 });
 

@@ -3,10 +3,9 @@
  *
  * A finding says what the market did; it carries no price, no item name and no
  * window, so the caller builds an `InsightSubject` from `item_features` and the
- * catalogue and hands it in. The body is always three lines: the fact shaped by
- * the claim, the evidence behind it, and the provenance footer. The public card
- * and the DM both carry that same text, so a reader cannot see one without the
- * other saying the same thing.
+ * catalogue and hands it in. The card is the item and the day its numbers
+ * describe as the title, then two lines: the fact shaped by the claim, and the
+ * evidence behind it.
  *
  * The module is pure: no clock, no database, no network. Every number it prints
  * is one the subject already carries, so no line invents a share or a window.
@@ -15,7 +14,7 @@ import { EmbedBuilder } from 'discord.js';
 
 import { COLORS, brandAuthor, formatUtcDayMonth } from '../../ui/theme.js';
 import type { Period } from '../TradeBuckets.js';
-import type { Claim, Finding } from './patterns.js';
+import type { Finding } from './patterns.js';
 
 /**
  * What the renderer may print about the item a finding is about.
@@ -128,69 +127,41 @@ function bucketUnit(period: Period): string {
 /** Line 1: the fact, shaped by the claim. A state leads with its duration, an event with its move. */
 function headline(finding: Finding, subject: InsightSubject): string {
   const { kind } = finding.claim;
-  const name = subject.name;
   const { count, one, many } = windowUnit(subject);
-  const price = subject.price === null ? null : gold(subject.price);
 
   switch (kind) {
     case 'range_low':
-      return `Lowest in ${countLabel(count, one, many)} · ${name}`;
+      return `**Lowest in ${countLabel(count, one, many)}**`;
     case 'range_high':
-      return `Highest in ${countLabel(count, one, many)} · ${name}`;
+      return `**Highest in ${countLabel(count, one, many)}**`;
     case 'percentile':
-      return `Lowest 10% in ${countLabel(count, one, many)} · ${name}`;
+      return `**Lowest 10% in ${countLabel(count, one, many)}**`;
     case 'new_low':
-      return price === null
-        ? `Trade average reached its ${count}-${one} low · ${name}`
-        : `Trade average reached its ${count}-${one} low of ${price} · ${name}`;
+      return `**Reached its ${count}-${one} low**`;
     case 'new_high':
-      return price === null
-        ? `Trade average reached its ${count}-${one} high · ${name}`
-        : `Trade average reached its ${count}-${one} high of ${price} · ${name}`;
+      return `**Reached its ${count}-${one} high**`;
     case 'streak': {
       const run = Math.abs(Math.round(finding.claim.value));
-      const verb = finding.claim.value < 0 ? 'fell' : 'rose';
-      const tail = `${verb} ${countLabel(run, one, many)} in a row`;
-      return price === null
-        ? `Trade average ${tail} · ${name}`
-        : `Trade average ${tail} to ${price} · ${name}`;
+      const verb = finding.claim.value > 0 ? 'Rose' : 'Fell';
+      return `**${verb} ${countLabel(run, one, many)} in a row**`;
     }
     case 'isolated':
-    case 'volume': {
-      const verb = direction(subject.ret);
-      return price === null
-        ? `Trade average ${verb} · ${name}`
-        : `Trade average ${verb} to ${price} · ${name}`;
-    }
+    case 'volume':
+      return `**Trade average ${direction(subject.ret)}**`;
   }
 }
 
-/** The share of the window's range the price sits above, or null when it is unknown. */
-function rangeShare(subject: InsightSubject): string | null {
-  if (subject.rangePos === null || subject.rangePos === undefined) return null;
-  const { count, one } = windowUnit(subject);
-  return `${percent(subject.rangePos)}% of its ${count}-${one} range`;
-}
-
 /**
- * Whether the headline already printed the price.
- *
- * Every event headline ends in `… to 48g`, so repeating the price on the line
- * below it reads as two facts. The state headlines carry no price at all, and
- * the line below is where the reader first meets it.
- */
-function headlineCarriesPrice(kind: Claim['kind']): boolean {
-  return kind !== 'range_low' && kind !== 'range_high' && kind !== 'percentile';
-}
-
-/**
- * Line 2: the evidence behind the fact -- the price and its date, then the
- * share or multiple, or the volume baseline an event was measured against.
+ * Line 2: the evidence behind the fact -- the price, then the share or
+ * multiple, or the volume baseline an event was measured against.
  */
 function evidence(finding: Finding, subject: InsightSubject): string {
   const { kind } = finding.claim;
-  const date = formatUtcDayMonth(finding.foundAt);
   const { count, one, many } = windowUnit(subject);
+  const parts: string[] = [];
+
+  // The unit travels with the number: a bare 48g under "Lowest in 30 days" reads as an ask.
+  if (subject.price !== null) parts.push(`**${gold(subject.price)}** trade average`);
 
   if (kind === 'volume') {
     const rate =
@@ -198,67 +169,38 @@ function evidence(finding: Finding, subject: InsightSubject): string {
         ? null
         : `${NUMBER.format(subject.unitsPerHour * HOURS_PER_DAY)} a day`;
     const span = `over the previous ${numberWord(count)} ${count === 1 ? one : many}`;
-    return (
-      [rate, span].filter((part): part is string => part !== null).join(' ') +
-      bucketUnit(subject.period)
-    );
-  }
-
-  const parts: string[] = [];
-  // The unit travels with the number: a bare 48g under "Lowest in 30 days" reads as an ask.
-  if (subject.price !== null && !headlineCarriesPrice(kind))
-    parts.push(`${gold(subject.price)} trade average`);
-  parts.push(date);
-
-  if (kind === 'percentile') {
+    const baseline = [rate, span].filter((part): part is string => part !== null).join(' ');
+    if (baseline.length > 0) parts.push(baseline);
+  } else if (kind === 'percentile') {
     if (subject.pctRank !== null && subject.pctRank !== undefined) {
       parts.push(`${percent(1 - subject.pctRank)}% of its ${count}-${one} prices were higher`);
     }
   } else if (kind === 'isolated') {
     if (subject.multiple !== null)
       parts.push(`${MULTIPLE.format(subject.multiple)}× its usual move`);
-  } else {
-    const share = rangeShare(subject);
-    if (share !== null) parts.push(share);
+  } else if (kind === 'range_low' || kind === 'range_high') {
+    if (subject.rangePos !== null && subject.rangePos !== undefined) {
+      const position =
+        subject.rangePos <= 0.5
+          ? `bottom ${percent(subject.rangePos)}% of its ${count}-${one} range`
+          : `top ${percent(1 - subject.rangePos)}% of its ${count}-${one} range`;
+      parts.push(position);
+    }
   }
 
   return parts.join(' · ') + bucketUnit(subject.period);
 }
 
-/** Line 3: provenance only -- the window, its buckets, and the method. */
-function footer(subject: InsightSubject): string {
-  return `${Math.round(subject.windowDays)}d window · ${Math.round(subject.buckets)} buckets · method v2`;
-}
-
-/** The three body lines the one transport prints. */
-function bodyLines(
-  finding: Finding,
-  subject: InsightSubject,
-): {
-  fact: string;
-  evidence: string;
-  footer: string;
-} {
-  return {
-    fact: headline(finding, subject),
-    evidence: evidence(finding, subject),
-    footer: footer(subject),
-  };
-}
-
-/** The finding as one public embed: the fact and its evidence, the footer as provenance. */
+/** The finding as one public embed: the item and day as the title, the fact and its evidence below. */
 export function renderPublic(
   finding: Finding,
   subject: InsightSubject,
 ): { embeds: EmbedBuilder[] } {
-  const lines = bodyLines(finding, subject);
-
   const embed = new EmbedBuilder()
     .setColor(COLORS.brand)
     .setAuthor(brandAuthor(null))
-    .setTitle(`Market Insights — ${formatUtcDayMonth(finding.foundAt)}`)
-    .setDescription(`${lines.fact}\n${lines.evidence}`)
-    .setFooter({ text: lines.footer });
+    .setTitle(`${subject.name} — ${formatUtcDayMonth(finding.foundAt)}`)
+    .setDescription(`${headline(finding, subject)}\n${evidence(finding, subject)}`);
 
   return { embeds: [embed] };
 }

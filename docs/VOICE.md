@@ -25,17 +25,18 @@ as the price you pay when buying, which is the sell price. An average of traded 
 
 A book with nothing on sale is **no sell orders**. `Off the board` is the database state name and
 "last offer" is also avoided: the screen word is **sell order**. The insight card no longer speaks
-this vocabulary: it reads trade averages and prints `Lowest in 37 days` or `Trade average fell to
-48g`; see [MARKET-INSIGHTS.md](MARKET-INSIGHTS.md).
+this vocabulary: it reads trade averages and its title is the item and the day its numbers describe
+(`Iron ore — 29 Nov`); see [MARKET-INSIGHTS.md](MARKET-INSIGHTS.md).
 
 ## State or event
 
-Two kinds of fact, two shapes. A **state** is still true now: lead with how long it has been true,
-then the item (`Lowest in 37 days · Iron ore`, evidence `48g trade average · 29 Nov · 4% of its
-37-day range`).
+Two kinds of fact, two shapes, and the item never repeats in the body. A **state** is still true
+now: line one is how long it has been true (`**Lowest in 30 days**`), line two the evidence
+(`**48g** trade average · bottom 4% of its 30-day range`).
 An **event** is a statement about a closed window: past tense, the move and its size against the
-item's own normal, then the day (`Trade average fell to 48g · Iron ore` / `29 Nov · 2.6× its usual
-move`). Never print a ratio the reader has to divide, and never dress an event as a state.
+item's own normal (`**Trade average fell**` / `**48g** trade average · 2.6× its usual move`). The day
+is the title's, printed once. Never print a ratio the reader has to divide, and never dress an event
+as a state.
 
 **Listed depth is not trade.** `1,000 units for sale` is the depth at the lowest sell price;
 `traded` means units that changed hands, a different unit. Never say "trades" or "traded" about a
