@@ -12,6 +12,23 @@ Changes to this repo's docs (GUIDE, UI-DESIGN, VOICE, ROADMAP) are named on a
 `Docs:` line under the version that ships them. The private notes repo is never
 referenced here; it keeps its own history.
 
+## [Unreleased]
+
+## [1.8.1] - 2026-12-01
+
+### Fixed
+
+- The insight card leads with the item and the day its numbers describe, and its provenance footer
+  is gone: the first two live cards buried the item at the end of line 1, printed the day twice and
+  claimed `1 Dec` for numbers taken on `30 Nov`.
+- A queued insight takes its day from `window_end` rather than `fired_at`, so a card can no longer
+  claim a day its numbers do not cover.
+- A subscribed channel receives one insight per due tick instead of the whole day's quota in the
+  same second.
+
+Docs: the card shape in `MARKET-INSIGHTS.md`, `VOICE.md` and `UI-DESIGN.md`; the `T11b` status in
+`ROADMAP.md`.
+
 ## [1.8.0] - 2026-11-30
 
 ### Added

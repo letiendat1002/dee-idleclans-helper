@@ -150,8 +150,9 @@ export class MarketInsights {
     }
     if (fresh.length === 0) return;
 
+    // One card per tick: the next claim lands on a later due tick, not the same second.
     // `choose` hands back the same objects, so the subject of the card rides along.
-    const picked = choose(fresh, quota, state.lastSentByItem, now) as QueuedInsight[];
+    const picked = choose(fresh, 1, state.lastSentByItem, now) as QueuedInsight[];
 
     let posted = 0;
     for (const finding of picked) {

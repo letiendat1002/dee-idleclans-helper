@@ -170,12 +170,12 @@ last sync, because the reader who was just refused looks for the rule on that ca
   has; `Off the board` is the database state name and never reaches the screen. Footer = `Sell
   prices · hourly book · at most every 4 hours · snapshot 14:24 UTC`. No thumbnail — three stanzas
   already fill a phone screen.
-  **Replacement (shipped 2026-11-30, posting off):** the card above is the `v1.7.2` book-state
+  **Replacement (shipped 2026-11-30; card restructured and posting on 2026-12-01):** the card above is the `v1.7.2` book-state
   shape and is no longer what the code builds. [MARKET-INSIGHTS.md](MARKET-INSIGHTS.md) is the
-  reference: a card is a title (`Market Insights — 29 Nov`), a two-line description — the fact,
-  then the evidence with the price printed once — and a footer of provenance only (`37d window ·
-  37 buckets · method v2`). There is no scope line; the universe count and cadence are not
-  printed. Follow that file, not this paragraph.
+  reference: a card is a title (`Iron ore — 29 Nov`, the item and the day its numbers describe),
+  then a two-line description — the bold fact, then the evidence with the price printed once — and
+  no footer; `method_version` stays in the database. There is no scope line; the universe count and
+  cadence are not printed. Follow that file, not this paragraph.
 - **alert DM** — title carries direction and item: `Price Alert — <item>` with the icon set in the
   description; the crossing price is the first line in bold; average, range and volume as the
   evidence line; trade averages on their own line; re-arm rule last in italics. Footer =
