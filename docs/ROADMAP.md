@@ -154,7 +154,7 @@ tracked copy and the full ledger live in the maintainer's private notes repo
 Open before any code: interval default and floor, retention, the seasonality gate, and whether the
 existing channel is renamed (it keeps its id) or replaced.
 
-### T11b — Market Insights redesign · built 2026-11-30, posting off pending the gate
+### T11b — Market Insights redesign · shipped in v1.8.0 (2026-11-30), posting on 2026-12-01
 
 Goal: make the insight feed say where today sits in an item's own price history, instead of one
 rare book pattern that cannot fire on a liquid item.
@@ -173,8 +173,16 @@ Contract, card copy, pattern registry, calibration gates and the phased build pl
 **Status 2026-11-30.** Tasks 0–12 are merged (PRs #150–#153): trade history storage and backfill,
 the market index, feature rows, four patterns, the picker, the renderer, the measurement replay,
 the posting job and `/insight preview`. The gate was measured on the dev history and **no pattern
-passed** (state 0.59 against 0.80; events 0.09–0.52 against 0.70), so **posting is not enabled**.
-D31 holds the numbers and the open decision.
+passed** (state 0.59 against 0.80; events 0.09–0.52 against 0.70); D31 holds the numbers. The owner
+enabled posting anyway on 2026-12-01 to read the cards on a real channel, which is how the first
+copy defect was found, and `DISCORD-TESTING.md` §7.10 records that live run.
+
+**Status 2026-12-01.** Shipped as `v1.8.0`. The first two live cards buried the item at the end of
+line 1, printed the day twice, claimed `1 Dec` for numbers taken on `30 Nov`, and carried a
+`method v2` footer no reader can use. `v1.8.1` restructures the card: the title is the item and the
+day its numbers describe, the fact and the price are bold, the footer is gone, the day comes from
+`window_end` rather than `fired_at`, and one card goes out per due tick instead of the whole day's
+quota in one second. Copy of record: `MARKET-INSIGHTS.md`; `VOICE.md` and `UI-DESIGN.md` follow it.
 
 ## 2. Measured facts (do not re-measure by guessing)
 

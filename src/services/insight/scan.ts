@@ -97,7 +97,6 @@ function subjectOf(item: ScannedItem): InsightSubject {
   return {
     name: item.name,
     period: feature.period,
-    buckets: feature.buckets,
     windowDays: Math.round(feature.spanDays),
     price: feature.price,
     ret: feature.ret,

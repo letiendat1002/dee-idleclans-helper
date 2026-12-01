@@ -23,7 +23,6 @@ function subject(overrides: Partial<InsightSubject> = {}): InsightSubject {
   return {
     name: 'Iron ore',
     period: '30d',
-    buckets: 30,
     windowDays: 30,
     price: 48,
     ret: -0.05,
@@ -79,6 +78,12 @@ describe('the card text', () => {
       'Iron ore — 8 Nov\n' +
         '**Lowest in 30 days**\n' +
         '**48g** trade average · bottom 4% of its 30-day range',
+    );
+  });
+
+  it('states a streak with its direction and length', () => {
+    expect(textOf(finding('streak'), subject())).toBe(
+      'Iron ore — 8 Nov\n' + '**Rose 4 days in a row**\n' + '**48g** trade average',
     );
   });
 
