@@ -29,6 +29,12 @@ export const LIMITS = {
   insight: { max: 5, windowMs: 60_000 },
   vault: { max: 5, windowMs: 60_000 },
   share: { max: 5, windowMs: 60_000 },
+  /**
+   * Autocomplete fires per keystroke, so its budget is far above a command's:
+   * two requests a second still caps a script by orders of magnitude without
+   * meeting a person who is typing and re-typing a query.
+   */
+  autocomplete: { max: 120, windowMs: 60_000 },
 } as const;
 
 /** A surface with a budget in `LIMITS`. */
@@ -61,6 +67,21 @@ export class RateLimiter {
         true, // ephemeral
       );
     }
+  }
+
+  /**
+   * Whether a user is within a budget, without throwing.
+   *
+   * Autocomplete must answer every keystroke inside Discord's three-second
+   * deadline, so a refusal is an empty choice list rather than an error card.
+   */
+  async allow(userId: string, command: LimitName): Promise<boolean> {
+    const { max, windowMs } = LIMITS[command];
+    const { allowed } = await cacheService.checkRateLimit(userId, command, max, windowMs);
+    if (!allowed) {
+      logger.warn('rate limited', { userId, command, silent: true });
+    }
+    return allowed;
   }
 }
 

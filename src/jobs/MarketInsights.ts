@@ -71,6 +71,9 @@ export class MarketInsights {
   /** Post the day's claims to every channel that wants them. */
   private static async publish(client: Client, now: Date): Promise<void> {
     const subscriptions = await InsightSettings.listSubscriptions();
+    // Retention is a property of the rows, not of the current subscriber list:
+    // a guild that unsubscribes must not leave its rows behind forever.
+    await InsightStore.expire();
     if (subscriptions.length === 0) return;
 
     const asOf = lastCompletedDay(now);
@@ -80,7 +83,6 @@ export class MarketInsights {
     if (produced.queued > 0) {
       logger.info('insights queued', { queued: produced.queued, day: utcDay(asOf) });
     }
-    await InsightStore.expire();
 
     for (const subscription of subscriptions) {
       await MarketInsights.postToChannel(client, subscription, now);

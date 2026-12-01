@@ -63,3 +63,18 @@ describe('RateLimiter', () => {
     expect(error.message).toContain('60s');
   });
 });
+
+describe('RateLimiter.allow', () => {
+  it('spends the autocomplete budget and returns true while within it', async () => {
+    checkRateLimit.mockResolvedValue({ allowed: true, remaining: 119 });
+
+    await expect(limiter.allow('user-1', 'autocomplete')).resolves.toBe(true);
+    expect(checkRateLimit).toHaveBeenCalledWith('user-1', 'autocomplete', 120, 60_000);
+  });
+
+  it('returns false rather than throwing when the autocomplete budget is spent', async () => {
+    checkRateLimit.mockResolvedValue({ allowed: false, remaining: 0 });
+
+    await expect(limiter.allow('user-1', 'autocomplete')).resolves.toBe(false);
+  });
+});
