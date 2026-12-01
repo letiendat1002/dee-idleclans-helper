@@ -230,12 +230,21 @@ the code is MIT. Read the private legal note on donations before touching anythi
 money — it holds the only **verified** list of rails a Vietnamese individual can actually withdraw
 from, and the wording that keeps a tip a gift instead of a charity campaign.
 
-Every track T1–T11 is closed except **T11b** (design approved, not built; `docs/MARKET-INSIGHTS.md`). **T11 shipped as `v1.7.0`** (2026-11-27): `/insight` plus the
-five-minute job, migration `015`, deployed as `b212b2e5` and live on production — only the dry sell
-side cleared the 90% gate; the flip and the range edge are parked in `docs/DEFERRED.md` (D21), and
-the trade side was measured and closed (D22: volume spike 45%, price move 66% persistence). The
-queued work is otherwise the trigger list in `docs/DEFERRED.md` (D15 at 1 GB, D1 for a second process). If a restored todo list disagrees
-with this file, this file wins.
+Every track T1–T11 is closed. **T11b (Market Insights v2) shipped**: `v1.8.0` (price-history
+patterns, `trade_buckets`/`item_features`, migrations 017–020, `/insight preview`), `v1.8.1` (card
+shape: `{item} — {date of the data}`, one card per due tick) and `v1.8.2` (performance + audit fixes).
+Posting is on at HORDE on the owner's decision — the gate was re-based rather than raised
+(`FLOORS` in `src/services/insight/measure.ts`, D31), `dry_sell_side` is retired (D30 records why the
+pattern could only be true for items nobody trades), and `isolated_move` stays unbuildable until the
+market index exists (D32).
+
+**Next thing owed is a release, not code:** `v1.8.3` carries `loginWithRetry` (PR #198) so a boot
+whose DNS is not up yet cannot leave the bot online-less but healthy — measured 2026-12-01 after the
+power cut, six minutes offline. Production currently runs `22acfbc` = `v1.8.2`.
+
+Open on purpose in `docs/DEFERRED.md`: D1 (one process), D5 (three `.env` copies), D30 (`/insight`
+scope after the dry-sell-side measurement), D32 (no residual/market index). If a restored todo list
+disagrees with this file, this file wins.
 
 ## 5. Progress log
 
