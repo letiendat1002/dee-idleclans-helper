@@ -14,6 +14,8 @@ referenced here; it keeps its own history.
 
 ## [Unreleased]
 
+## [1.8.3] - 2026-12-01
+
 ### Fixed
 - A reboot that starts the bot before its DNS answers no longer leaves it online-less: the login
   retries five times with a growing pause, then exits so `unless-stopped` tries again. Measured after
