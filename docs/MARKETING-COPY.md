@@ -27,8 +27,8 @@ community URL in that field.
 
 - Support server: `https://discord.gg/fepAZKG2Ss` -- **the Horde server**, an Idle Clans clan
   server, not a bot support server. The in-game clan is `DeeCorp` today and is due a rename, so no
-  user-facing string names the clan: the showcase button says `Community server` and `/help` says
-  `Horde server`. There is no dedicated DIH server yet; the bot gets a category inside that server.
+  user-facing string names the clan: the showcase button and the `/help` links field both say
+  `Community server`. There is no dedicated DIH server yet; the bot gets a category inside that server.
   Rendered in three places, all from this one fact: the top.gg Support Server field, the
   `Community server` button on the `@mention` showcase (`src/events/MessageHandler.ts`), and the
   `/help` links field (`src/commands/help.ts`)
@@ -67,13 +67,13 @@ Idle Clans prices, one snapshot, in Discord.
 Idle Clans market data in Discord: sell price, buy order, 24h/7d/30d/1y charts and DM price alerts, all from the same 2-minute snapshot. Two players comparing notes in the same minute see the same number, and every snapshot is stored, so past prices stay readable.
 ```
 
-**Setup note (README section / top.gg long-description tail, 366):**
+**Setup note (README section / top.gg long-description tail, 337):**
 
 ```
-Permissions are managed by Discord, not the bot. Keep View Channel, Send Messages and Embed
-Links checked on the authorize screen. Server Settings > Integrations decides which roles and
-channels may use each command; Server Settings > Roles (or a channel overwrite) decides where
-the bot may post.
+Permissions are managed by Discord, not the bot. Keep View Channel, Send Messages, Embed Links,
+Attach Files and Use Application Commands checked on the authorize screen. Server Settings >
+Integrations decides which roles and channels may use each command; Server Settings > Roles (or a
+channel overwrite) decides where the bot may post.
 ```
 
 Why this note and not an "assume owners know": the authorize screen is the one place a user can
@@ -115,7 +115,7 @@ Facts, not forecasts.
 ## Links
 
 - Community server: https://discord.gg/fepAZKG2Ss
-- Invite: https://discord.com/oauth2/authorize?client_id=1569644838012325968&scope=bot+applications.commands&permissions=2147502080
+- Invite: https://discord.com/oauth2/authorize?client_id=1569644838012325968&scope=bot+applications.commands&permissions=2147535872
 ```
 
 ## 4. The evidence the pattern came from
@@ -213,10 +213,10 @@ snapshot) that no competitor description in §4 can claim.
    first release of the PRD and the bot is hosted in the Horde server: an empty listing behind a
    server with no bot category is a worse first impression than none.
 4. The health of the invite link: `scope` must keep `applications.commands`; test it once in a
-   clean server with no roles, and confirm the six commands register within a few minutes.
+   clean server with no roles, and confirm the nine commands register within a few minutes.
 5. ~~Confirm the community server name~~ -- answered 2026-11-17: it is the **Horde** clan server,
    the clan is `DeeCorp` today and will be renamed. Nothing user-facing names the clan any more
-   (`/help` says `Horde server`, the showcase button says `Community server`), so the rename costs
+   (the `/help` links field and the showcase button both say `Community server`), so the rename costs
    no code change. Open instead: the bot category (announcements, feedback) does not exist yet.
 
 ## 8. Phase archive -- resume trigger
@@ -231,7 +231,7 @@ What is **not** done, in the order it becomes possible:
 | # | Item | Blocked on |
 |---|---|---|
 | 1 | top.gg listing (short + long description, Support Server field, tags) | first production release, bot hosted in the Horde server |
-| 2 | Invite-link health test in a clean server (`scope` keeps `applications.commands`, six commands register) | nothing -- can run any time |
+| 2 | Invite-link health test in a clean server (`scope` keeps `applications.commands`, nine commands register) | nothing -- can run any time |
 | 3 | Portal description trim to the 400-char, no-clickable-link shape advised in §6 | owner edit in the Developer Portal |
 | 4 | Showcase screenshot retake (current capture shows a raw OAuth URL twice and a "kick then re-invite" line) | the hosted bot in a clean channel |
 | 5 | Bot category in the Horde server (announcements, feedback) before the listing goes live | owner creates the channels |

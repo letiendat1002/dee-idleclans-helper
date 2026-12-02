@@ -15,10 +15,10 @@ third-party estimate. Secondary: clan members who consume the vault feed and the
 ## Product Purpose
 
 Report Idle Clans market facts inside Discord: what an item costs right now, how it moved today,
-what its materials cost, and when a price crosses a line the player set. Success is mixed and all
-three count — retained week-over-week use of the commands and the watchlist, growth in invites and
-in servers that keep a digest channel configured, and answers that match the in-game market
-exactly (proved by tests and docs, never by assertion).
+how much sits on each side of the book, and when a price crosses a line the player set. Success is
+mixed and all three count — retained week-over-week use of the commands and the watchlist, growth
+in invites and in servers that keep a digest channel configured, and answers that match the in-game
+market exactly (proved by tests and docs, never by assertion).
 
 ## Positioning
 
