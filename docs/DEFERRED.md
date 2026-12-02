@@ -75,6 +75,7 @@ rotate, và không tạo mục riêng cho nó ở đây.
 | ~~D26~~ | ~~Restore drill chưa có lịch~~ | **đóng 2026-11-23** | `deploy/dee-idleclans-drill.{service,timer}` chạy `restore-drill.sh` ngày 1 mỗi tháng (`Persistent=true`); lượt pass ghi `$BACKUP_DIR/.last-drill`, và `watchdog.sh` DM khi marker cũ hơn 45 ngày — drill ngừng chạy cũng bị bắt. Lượt chạy thật qua systemd 2026-11-23 22:08:51: `items=1009 price_snapshots=1568238 schema_migrations=10` |
 | D30 | **`dry_sell_side` không thể vừa hữu ích vừa bền** — đo 2026-11-29, số ở dưới | trung bình | Đo trên `book_hourly` production 8 ngày (638 item, 155 230 giờ-item): pool thanh khoản rank 101–300 theo ask volume 7 ngày (sàn **1 285 unit**) có **9** lần sell side trống ngay sau một giờ có offer, chỉ **1/8 = 12,5%** còn trống sau 6 giờ (gate 90%, cùng kiểu fail như D21); pool top-100 (sàn **2 040 856 unit**) **0** giờ trống trong 17 500 giờ-item. Ngược lại chỉ **17** item có đợt trống ≥24h trong 8 ngày, và chỉ **1** đạt sàn thanh khoản — card thật 2026-11-29 là `Elite secateurs`, **140 unit/tuần**. Kết luận: pattern chỉ bền khi item **không ai mua**. Đã làm: sàn `MIN_ASK_VOLUME` 20 → **1 000** (dòng top-300), copy bỏ "ranked by market volume" và chuyển cadence xuống footer. **Chốt hướng 2026-11-29 (design, chưa code):** giữ `/insight` nhưng đổi **nguồn sự thật sang lịch sử giá** (price-history engine: percentile/range/MAD trên bucket, residual so với chợ) — plan of record: `tasks/market-insights-v2/IMPLEMENTATION_PLAN.md`. Biến thể **book-state feed** (depth hai phía) **đã bị loại** vì nó chỉ mô tả lại `book_hourly`, không phải lịch sử giá, và trùng việc `/graph` đã làm. Các **luật UX** của bản review vẫn áp dụng: universe count trên scope line, state-vs-event, `/insight preview` làm liveness proof, không xoá subscription âm thầm. Mức 3 để sau; nếu replay production fail hết gate thì chuyển Mức 2 (xoá `/insight`). Đo trên dev 2026-11-29 (là lý do đổi): 295 item đạt sàn, **0** item trong số đó khô 24h |
 | D31 | ~~**Gate đo trên lịch sử giá thật: không pattern nào qua**~~ **đóng 2026-11-30** | đóng — quyết định ghi ở `docs/MARKET-INSIGHTS.md` | Gate cũ `0.80/0.70` hỏi "sự kiện có lặp lại không", tức là hỏi sai bản chất: `isolated_move` **định nghĩa** là không lặp, new low thì bật lại. Đã thay bằng `FLOORS` trong `src/services/insight/measure.ts` (`verdict()`): level (`history_position`, `timeline_event`) cần `lift@1 ≥ 2` **và** `held@3 ≥ 0.25`; move (`isolated_move`, `volume_regime`) cần `reversion@3 ≥ 0.5` **hoặc** `retention ≥ 0.5`; dưới 20 firings là `unmeasured`, không phải pass. Đo lại 30 ngày dev: `history_position` lift **3.64x** / held@3 **53%** → **PASS**; `timeline_event` **4.27x** / **48%** → **PASS**; `isolated_move` rev@3 0.35 / ret 0.26 → **FAIL**; `volume_regime` 2 firings → **unmeasured**. Sweep `--extreme 0.10→0.005`: đường cong phẳng dưới 0.05 (88,1 → 43,7 findings/ngày) vì cái còn lại là "giá bằng min/max 40 bucket", thường đúng nhiều ngày liền với item ít giao dịch ⇒ **giữ `EXTREME = 0.1`**, không hạ ngưỡng. Ba lỗ B19–B21 đã đóng (#157, #158, #160) — posting chỉ còn chờ owner bật sau release. Số đầy đủ: `tasks/market-insights-v2/MEASURE-RESULTS.md`. |
+| D33 | **Downtime comms** — release schedule: bỏ; cảnh báo mất điện: còn mở | owner bỏ phần release schedule 2026-12-02; phần host-down chưa chốt | **Đã có, đã chứng minh trên production:** watchdog **trên host** tự restart bot treo rồi post `degraded`/`recovered` vào `dih-updates` — 2026-12-02 15:00Z bot ngừng trả lời health check, watchdog restart, *"Bot back up — health checks answered again after 2m"*. Đó là lỗi thường gặp (event loop treo), **không** phải mất điện: mất điện thì watchdog chết cùng host và không post gì. **Account healthchecks.io đã tồn tại** (`HEALTHCHECK_URL` trong `/etc/dee-idleclans/backup.env`, `backup-db.sh` ping mỗi giờ) — host chết thì biết trong ~1 giờ, hơi trễ nhưng không phải zero. **Quyết định 2026-12-02:** release theo lịch / role báo trước / hẹn giờ deploy **bỏ** — downtime ~1 phút, không đáng thêm process. **Còn mở (rẻ nhất trước):** (a) boot notice ~15 dòng TS — lúc khởi động tính gap từ `price_snapshots` rồi post silent *"Back online · offline 34 min · snapshot cuối 04:28Z"*, trả lời "vì sao im" mà không cần hạ tầng mới; (b) tuỳ chọn — thêm 1 check 5 phút trong **account đã có** cho nhịp tim bot, để cảnh báo host-down nhanh hơn 1 giờ. UPS không giải quyết "không ai biết", chỉ mua shutdown êm |
 | D32 | **Residual/market index chưa được dựng** | mở — chấp nhận (audit 2026-11-30) | `MarketIndex.buildIndex` không có caller: `market_index_daily` rỗng và mọi row `30d` có `beta/residual/multiple` NULL, nên `isolated_move` không thể fire ở prod (đã bị `POSTABLE_PATTERNS` lọc nên không sai số). Nối index phải cắt cửa sổ bằng `windowEndingAt` **và** sửa `fluctuation` (MAD bất biến với dịch chuyển nên số hạng `β × marketRet` hiện bị triệt tiêu). Mở khi: muốn `isolated_move` trở lại (gate đang FAIL) hoặc cần `multiple` thật. |
 
 ### Đã soát 2026-11-25 — quyết định cho từng mục (không làm mục nào trong lượt này)
@@ -112,19 +113,86 @@ mục 2026-11-17 chỉ xoá `dist` trước `tsc` của host, không chạm đư
 `SUPPRESS_NOTIFICATIONS` và nội dung nằm trong embed (Discord không parse mention trong embed) —
 không còn lỗi; autocomplete thiếu gate ghi thành D13.
 
-## 4. Marketing / owner-side (đã archive chi tiết)
+## 4. Marketing — ledger đầy đủ (2026-12-02)
 
-Nguồn: `docs/MARKETING-COPY.md` §7 (câu hỏi mở) và §8 (bảng việc + prompt). Tóm tắt: top.gg listing (App Directory xong 2026-12-01; top.gg vẫn chờ), test invite link trong server sạch, trim Portal description,
-retake ảnh showcase (giữ ngoài repo), tạo category bot.
+Nguồn: `docs/MARKETING-COPY.md` §7–§8 (copy đã chốt), `docs/ROADMAP.md` §6 (trạng thái owner-side),
+và audit 2026-12-02. **Bảng dưới là nguồn sự thật duy nhất** về việc marketing còn lại; §8 của
+`MARKETING-COPY.md` là tập con (copy/listing) và trỏ về đây.
 
-**Monetisation** cũng nằm đây, không phải việc code: ba ghi chú pháp lý (giữ ngoài repo; thanh toán,
-thuế, go/no-go) kết luận **không thu phí ở Phase 1**; mở lại khi có quyết định kinh doanh, và đọc lại
-điều khoản trước khi dựa vào (ghi chú ngày 2026-11-10).
+### 4.1 Blocker — phải xong trước khi đẩy listing
 
-**Đã chốt 2026-11-21:** bỏ hẳn mô hình premium/rate-limit — bot **miễn phí 100%** + donation **không kèm
-quyền lợi**. Phân tích và điều kiện mở lại: ghi chú pháp lý riêng (§2 lý do, §3 thuế, §7 chính
-sách Discord, §8 điều kiện mở lại). Không còn việc code nào cho monetisation; chỉ còn đặt link ủng hộ ở
-`/help`/README khi quyết định công khai.
+| # | Việc | Ai | Vì sao chặn | Chi phí |
+| --- | --- | --- | --- | --- |
+| MK-B1 | **Avatar vẫn là placeholder "DIH"** (đọc như từ tục) — hiện trên App Directory, top.gg, member list, favicon | owner chọn, agent xuất | mọi listing đều hiện avatar; đây là ấn tượng đầu tiên | 1 h (hướng **DeeIH block** đã dựng ở `.impeccable/logo/v4/`) |
+| MK-B2 | **Site công khai chưa có bản mới** — Pages chỉ build từ `production`; `v1.8.4` (2026-12-02) trước cả PR #214 (bỏ disclaimer) | owner go/no-go, agent 30 phút | listing link tới site; copy đang lệch bản đã duyệt | 30 phút (§8.3) |
+| MK-B3 | **top.gg chưa tồn tại** — hoãn 2026-11-17 với điều kiện "release đầu + bot trong Horde"; cả hai nay đã đạt | owner điền form, agent viết copy | kênh phân phối chính của bot Discord | 20 phút |
+| MK-B4 | **Ảnh showcase cũ** còn raw OAuth URL + dòng "kick then re-invite" — là ảnh duy nhất dùng được cho listing/README | agent chụp lại | ảnh là thứ người ta nhìn trước khi đọc | 20 phút |
+
+### 4.2 Gap — chưa biết / chưa chứng minh
+
+| # | Gap | Bằng chứng | Cách đóng |
+| --- | --- | --- | --- |
+| MK-G1 | **Không có phép đo nào**: không biết App Directory/discovery đem lại bao nhiêu install, không có số server, không có lệnh/ngày | `privacy.md` cam kết "No analytics"; repo không có counter | đếm `guildCreate`/`guildDelete` và số lệnh đã chạy (dữ liệu vận hành, **không** phải analytics người dùng) — 1 h |
+| MK-G2 | **Copy listing lệch nguồn**: `MARKETING-COPY.md` §3 giữ bản Portal **261/400**; portal hiện là expanded description **1.168 ký tự** (rewrite 2026-12-02) | đọc lại portal 2026-12-02 | chốt bản nào là chuẩn rồi cập nhật bên kia — 20 phút |
+| MK-G3 | **README không có ảnh**: 0 ảnh, không có screenshot/GIF `/graph` — thứ khác biệt nhất của bot | `grep '!\[' README.md` = 0 | dùng chính ảnh của MK-B4 |
+| MK-G4 | **Invite link chưa test trong server sạch** (`scope` giữ `applications.commands`, 9 lệnh đăng ký) | `MARKETING-COPY.md` §7.4 | 10 phút, chạy được ngay |
+| MK-G5 | **Chưa xác nhận bot có trong Horde** (điều kiện của top.gg) | chỉ có category `DIH`, không có bằng chứng bot ở đó | xem bằng mắt trong server |
+| MK-G6 | **Không có demo động** (GIF/video 10–15 s) cho listing/top.gg | — | sau MK-B4, 30 phút |
+
+### 4.3 Tech debt ảnh hưởng marketing
+
+| # | Debt | Hệ quả |
+| --- | --- | --- |
+| MK-D1 | `MARKETING-COPY.md` §8 rows 1 & 5 vẫn ghi "blocked on release / bot category" — điều kiện đã đạt (release `v1.8.4`; category `DIH` sống từ B3) | người đọc sau tưởng còn chặn; đã sửa trỏ về §4 này |
+| MK-D2 | **Invite link hard-code 5 chỗ** (3 CTA trong `site/index.html`, README, GUIDE) | đổi permissions là phải sửa 5 nơi, dễ lệch như lần `2147502080` |
+| MK-D3 | **Hai tên song song**: `Dee IdleClans Helper` (app/listing) vs `DeeIH` (mark) vs `DIH` (repo, slug) | search và trí nhớ người dùng bị phân mảnh; chọn một tên cho listing |
+| MK-D4 | **`og.png` là ảnh cũ** (chưa regen sau khi bỏ disclaimer) | share link trên Discord/X hiện ảnh cũ |
+
+### 4.4 Câu hỏi cần owner trả lời
+
+| # | Câu hỏi | Vì sao quan trọng |
+| --- | --- | --- |
+| MK-Q1 | Thị trường chính: **global English** (App Directory) hay **cộng đồng Việt** (Horde)? | toàn bộ copy hiện là tiếng Anh; chọn sai thì viết lại |
+| MK-Q2 | Định vị một câu: **market intel** / **price alerts** / **clan tool**? | top.gg chỉ có một dòng mô tả ngắn; ba hướng này dẫn tới ba bộ copy khác nhau |
+| MK-Q3 | Có làm content marketing không (bài trong Horde, Reddit r/IdleClans, server Idle Clans chính thức) và **kênh nào được phép**? | tự đăng ở server game có thể bị coi là spam |
+| MK-Q4 | Ngân sách: đẩy một lần rồi thôi, hay 1 giờ/tuần? | quyết định có làm top.gg + content hay chỉ sửa surface |
+| MK-Q5 | Chấp nhận **đếm guild/lệnh** (dữ liệu vận hành) không, hay giữ "no analytics" tuyệt đối? | không có số thì không biết kênh nào hiệu quả |
+| MK-Q6 | Tên listing: giữ `Dee IdleClans Helper` hay rút `DeeIH`? | ảnh hưởng avatar, tên app, search |
+
+### 4.5 Verify được ngay (rẻ, không cần quyết định)
+
+| # | Việc | Cách |
+| --- | --- | --- |
+| MK-V1 | Portal description hiện tại khớp bản nào | mở Developer Portal → Discovery |
+| MK-V2 | App Directory public còn 200 + đúng copy | `curl -s -o /dev/null -w '%{http_code}'` trang discovery |
+| MK-V3 | Invite link trong server sạch | MK-G4 |
+| MK-V4 | Site live đang ở commit nào | so `.deployed-sha` với Pages |
+| MK-V5 | Bot có trong Horde | xem member list |
+
+### 4.6 Thứ tự đề xuất
+
+1. **MK-B2** release (site khớp copy) — 30 phút, không cần quyết định gì.
+2. **MK-B1** avatar — chặn mọi listing, hướng đã có.
+3. **MK-B4 + MK-G3** một lần chụp, dùng cho cả listing và README.
+4. **MK-G2 + MK-D1** đồng bộ copy (docs ↔ portal) — 20 phút.
+5. **MK-B3** top.gg — sau 1–4.
+6. **MK-G1** đo lường tối thiểu (guild + lệnh/ngày).
+7. **MK-G4, MK-G5, MK-V1–V5** kiểm nhanh, chạy bất cứ lúc nào.
+
+### 4.7 Kết quả verify 2026-12-02
+
+- **MK-V2 ✅** App Directory public trả **200**; URL công khai nay là
+  `https://discord.com/discovery/applications/1569644838012325968` (link
+  `/application-directory/<id>` 301 sang đó).
+- **MK-B2 ✅ chứng minh bằng bằng chứng**: site live vẫn in footer cũ
+  *"Not affiliated with Idle Clans or Discord. Made by HRDDee."* → Pages còn ở commit trước PR #214.
+- **MK-B3 ⚠️ không kết luận được bằng curl**: `top.gg/bot/<id>` trả **403** (Cloudflare chặn curl), nên
+  trạng thái "chưa có listing" vẫn dựa vào repo, không dựa vào HTTP.
+- **MK-V4 ⛔ chặn**: `ssh root@dee` trả `Permission denied (publickey)` — phiên này không đọc được
+  `/opt/apps/dee/dih/.deployed-sha`; dùng bằng chứng site ở trên thay thế.
+
+Monetisation: **không thu phí ở Phase 1** (chốt 2026-11-21) — bot miễn phí 100%, donation không kèm
+quyền lợi; không còn việc code nào. Ghi chú pháp lý (thanh toán/thuế) giữ ngoài repo.
 
 ## 5. Trigger prompts
 
