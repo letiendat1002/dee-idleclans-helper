@@ -14,6 +14,31 @@ no spacing control. The design below works inside those limits.
 Binding rules from `docs/CONVENTIONS.md` still win: no profit advice, no unmodelled formula,
 `0` means "no offer", the UI says sell price and buy order (never ask or bid), and no surface applies a game formula, so none draws an assumptions line.
 
+## The landing page (`site/`)
+
+The public site is a second surface with its own world: **an assay desk**. A dark desk (`#0a0d11`),
+cream security paper (`#f1ead9`) with a faint turbulence grain, intaglio ink (`#191c20`), an indigo
+security print (`#4b4fd2`, ink form `#3438a6`) and a brass seal (`#7a5a1e`). Libre Bodoni carries
+display; Public Sans carries body, labels and tabular numerals; both are self-hosted woff2 with
+`font-display: swap` and only the latin/latin-ext subsets.
+
+Rules that keep it honest and cheap:
+
+- Every number on the page is real production data with its snapshot timestamp printed next to it
+  ("Example data, 2 Dec 2026 04:28 UTC"). Never invent a quote: the page's whole claim is that the
+  bot prints facts.
+- One document per idea, double-rule borders and serials instead of cards; the seal overlaps a sheet
+  edge, it never sits in a corner as an icon.
+- No framework and no CDN: `site/assets/site.css` + ~1 KB `site.js` (tabs, scroll state). Jekyll
+  builds it on push to `production`; first view stays under ~150 KB.
+- Legal pages (`privacy.md`, `terms.md`) use the same sheet through `_layouts/default.html`; the
+  store table stacks into labelled slips at phone width.
+- Interaction floor: skip link, visible focus rings, reduced-motion guard, ARIA tab semantics with
+  arrow keys, honest `#anchor` nav.
+
+Direction brief and the rejected alternatives: `.impeccable/surfaces/site-index-html.md` (local
+tooling, not committed).
+
 ## Assessment of the surfaces before the design system
 
 Snapshot of 2026-11-2x, kept for the reasoning; the sections below are what ships. `/profile` and
