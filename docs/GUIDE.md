@@ -4,7 +4,7 @@ Who reads this: a server owner or player installing and using the bot — when: 
 Neighbours: [SETUP.md](SETUP.md) · [ENVIRONMENTS.md](ENVIRONMENTS.md) · [DISCORD-TESTING.md](DISCORD-TESTING.md) · [ARCHITECTURE.md](ARCHITECTURE.md).
 
 Everything a server owner or player needs, from the invite to every command.
-Written against the shipped bot (**8 commands**, v1.1.0); every output below was
+Written against the shipped bot (**9 commands**, v1.8.3); every output below was
 observed on a real server, not copied from the code.
 
 ---
@@ -35,9 +35,10 @@ minute see the same number.
 https://discord.com/oauth2/authorize?client_id=<APP_ID>&scope=bot+applications.commands&permissions=2147535872
 ```
 
-That permission set is View Channel, Send Messages, Embed Links, Read Message
-History and Use Application Commands — nothing else. The bot cannot create
-channels, delete messages or manage roles.
+That permission set is View Channel, Send Messages, Embed Links, Attach Files and
+Use Application Commands — nothing else. Attach Files is what lets `/graph`
+upload its chart. The bot cannot create channels, read message history, delete
+messages or manage roles.
 
 **Create the channels first.** The bot will not create them for you:
 
@@ -151,6 +152,7 @@ arrive up to about **30 minutes late**. Who can change it is set in
 | `remove channel:<#channel>` | unsubscribe |
 | `list` | show the subscription and interval |
 | `interval hours:<n>` | how often a post may happen: 1, 2, 4, 6, 12 or 24 (default 4) |
+| `preview [item:<name>]` | show the cards the latest built day would post, without posting or queuing anything |
 
 Posts when an item's **sell side has been empty for a day or more**: the last
 sell price and the day the offers stopped. It is a rate cap, not a schedule — no

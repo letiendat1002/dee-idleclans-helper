@@ -14,6 +14,32 @@ referenced here; it keeps its own history.
 
 ## [Unreleased]
 
+## [1.8.4] - 2026-12-02
+
+### Added
+- `/help` now links the site and the source: `Website · commands and FAQ` and `Source on GitHub`
+  sit in the Links field next to Add to server, Community server and Ko-fi.
+
+### Changed
+- The public site is the rebuilt landing page: dark desk, cream sheet, indigo and brass, Libre
+  Bodoni and Public Sans self-hosted, no framework or CDN. The hero quote uses data read from the
+  live market that morning (Cursed flax 128g bid / 121g ask, volumes 372,068 / 109,770, averages
+  1d 128g, 7d 136g, 30d 136g, 24h band 120–140, −8.6%) with its snapshot time, and every legal page
+  reuses the same sheet. On a phone the privacy store table stacks into labelled slips instead of
+  scrolling sideways.
+- Docs: the five invited permissions (View Channel, Send Messages, Embed Links, Attach Files, Use
+  Application Commands) read the same in site, README, GUIDE and marketing copy; GUIDE counts nine
+  commands at v1.8.3 and names `/insight preview`.
+
+### Fixed
+- The long description on top.gg linked an invite without `Attach Files`, so `/graph` failed for
+  anyone who joined through it; the link now asks `2147535872`, the same set `/help` uses.
+- `privacy.md` "Last updated" is 2026-12-01, the day the insight tables were described.
+
+### Docs
+- `docs/UI-DESIGN.md` gains §The landing page; `docs/ROADMAP.md` §5 records the design, the polish
+  pass and the copy reconciliation.
+
 ## [1.8.3] - 2026-12-01
 
 ### Fixed

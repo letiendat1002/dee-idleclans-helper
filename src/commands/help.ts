@@ -22,8 +22,11 @@ const INVITE_PERMISSIONS = 2147535872;
 /** The community server: the same URL the showcase button points at. */
 const COMMUNITY_URL = 'https://discord.gg/fepAZKG2Ss';
 
-/** The published policy pages, the URLs Discord asks for at verification. */
+/** The published site: policy pages, plus the commands and FAQ the site carries. */
 const POLICY_URL = 'https://letiendat1002.github.io/dee-idleclans-helper';
+
+/** The public source. The code is MIT; the site links here as "Source on GitHub". */
+const SOURCE_URL = 'https://github.com/letiendat1002/dee-idleclans-helper';
 
 /**
  * The support page. Ko-fi takes a card or PayPal without an account, which is what
@@ -102,7 +105,9 @@ export async function handle(interaction: ChatInputCommandInteraction): Promise<
           name: `${ICONS.wiki} Links`,
           value: [
             `[Add to your server](${inviteUrl()})`,
+            `[Website · commands and FAQ](${POLICY_URL})`,
             `[Community server](${COMMUNITY_URL})`,
+            `[Source on GitHub](${SOURCE_URL})`,
             `[Support on Ko-fi](${SPONSOR_URL})`,
             '',
             `[Privacy](${POLICY_URL}/privacy.html) · [Terms](${POLICY_URL}/terms.html)`,
