@@ -148,6 +148,35 @@ footer carries `Made by HRDDee · 5 uses per minute per command (except /help) �
 and vault post publicly`, plus ` · catalogue HH:MM UTC` when this process knows the catalogue's
 last sync, because the reader who was just refused looks for the rule on that card.
 
+## The mark
+
+Status: the shipped avatar is a **placeholder** (a cyan "DIH" monogram on a hexagon). No mark has
+been chosen; a change to it is the owner's call.
+
+A mark here is a picture of something in the product's world — never a monogram, never ornament. It
+must name one of three referents, and a player must be able to name that thing at 96 px without a
+caption:
+
+- **market** — gold, an order book (two sides and the spread between them), a price arrow, a tag;
+- **game** — coal ore, a pickaxe, a flax sprig, a log, a fish, a clan banner;
+- **idle** — a clock hand, an hourglass, offline progress.
+
+Rules that keep candidates honest:
+
+- Letterforms alone fail (owner decision D10, `docs/ROADMAP.md` §0). So does an ornament nobody can
+  name: [LOGO.md](LOGO.md) §1 is the test, and it is allowed to fail a candidate.
+- **Ink on paper** is the palette that works on both surfaces: on the cream site the ink reads, and
+  on Discord's dark a paper tile reads. Cream artwork on a cream tile does not — measure the ink,
+  not the tile.
+- Draw at 512 with an SVG source, flat colour, no gradient, no raster, ≤ 400 B of path data. Step
+  down 256 → 128 → 96 → 64 → 40 → 32 → 20 → 16, re-drawing the micro variant rather than scaling:
+  at ≤ 20 px the referent must survive in three shapes, and no size may rely on a font glyph
+  (`cairosvg` draws text with subpixel colour fringing — use a path or drop the glyph).
+- Do not upload a new icon to the Discord app before the owner has picked one: it replaces the
+  avatar of every server using the bot at once.
+
+Evidence, the rejected rounds, the measurements and the working files: [LOGO.md](LOGO.md).
+
 ## Per surface
 
 - **price** — brand colour; author line; title = the item name (`Teak log`), thumbnail allowed
