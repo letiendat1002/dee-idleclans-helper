@@ -291,7 +291,7 @@ What the channel rewards, in order of strength:
 4. **The thread as a changelog.** Sentinel's 194 replies are mostly the author posting updates.
    The post is not a one-shot ad; it is the tool's home.
 5. **A question at the end.** Golem Tracker asked for feedback in one sentence and collected 40
-   replies. Dropped here: the text ends on the unofficial line instead of an engagement prompt.
+   replies. Dropped here: the text ends on the add link, not an engagement prompt.
 
 What not to copy: profit framing (`become rich`) — `VOICE.md` §Claims forbids it, and DIH's
 differentiator is a number you can check, not a promise. Hype without a screenshot (Profit Radar)
@@ -326,20 +326,17 @@ A Discord bot for Idle Clans market prices. It stores every market snapshot and 
 
 Every command reads the same 2-minute snapshot, so two people asking in the same minute see the same number.
 
+Prices are sell prices from the public Idle Clans market API. Days the bot was down have no rows, and an item added recently has a short chart.
+
 Add it: https://discord.com/oauth2/authorize?client_id=1569644838012325968&permissions=2147535872&scope=bot%20applications.commands
 
 It asks for five permissions to post its answers: View Channel, Send Messages, Embed Links, Attach Files, Use Application Commands. Nothing else. Source: https://github.com/letiendat1002/dee-idleclans-helper
-
-Prices are sell prices from the public Idle Clans market API. Days the bot was down have no rows, and an item added recently has a short chart.
-
-Unofficial, not affiliated with Isam Games.
 ```
 
 **First replies** (the thread is the asset, not the post):
 
 1. Answer "does it cover X" with the actual `/price` or `/graph` output pasted in the thread.
 2. A short "what changed" reply after the next release that touches a command the thread mentions.
-3. Answer every "does it track X" question with the actual command output, not a promise.
 
 ### 9.3 top.gg listing pack
 
@@ -476,7 +473,8 @@ Claim to evidence, for every number that appears in an ad or the listing:
 
 Invariants that may not be traded for a number: no fake stats, no profit claims (`VOICE.md`), no
 review incentives, no vote-gated core commands, no paid placement, no bulk DMs, free + MIT + read-only,
-and the trailing "unofficial" line when posting inside the official server.
+and no disclaimer line anywhere in marketing copy (owner 2026-12-02: negative framing, bad UX; the
+legal statement lives in `site/privacy.md` and `site/terms.md` only).
 
 If 25 is not reached, the honest floor is the funnel: listing/thread views → installs → activated
 guilds. Install/view below 2% means the offer is wrong, so fix the ad before buying reach.
