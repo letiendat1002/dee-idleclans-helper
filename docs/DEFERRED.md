@@ -179,6 +179,18 @@ và audit 2026-12-02. **Bảng dưới là nguồn sự thật duy nhất** về
 6. **MK-G1** đo lường tối thiểu (guild + lệnh/ngày).
 7. **MK-G4, MK-G5, MK-V1–V5** kiểm nhanh, chạy bất cứ lúc nào.
 
+### 4.7 Kết quả verify 2026-12-02
+
+- **MK-V2 ✅** App Directory public trả **200**; URL công khai nay là
+  `https://discord.com/discovery/applications/1569644838012325968` (link
+  `/application-directory/<id>` 301 sang đó).
+- **MK-B2 ✅ chứng minh bằng bằng chứng**: site live vẫn in footer cũ
+  *"Not affiliated with Idle Clans or Discord. Made by HRDDee."* → Pages còn ở commit trước PR #214.
+- **MK-B3 ⚠️ không kết luận được bằng curl**: `top.gg/bot/<id>` trả **403** (Cloudflare chặn curl), nên
+  trạng thái "chưa có listing" vẫn dựa vào repo, không dựa vào HTTP.
+- **MK-V4 ⛔ chặn**: `ssh root@dee` trả `Permission denied (publickey)` — phiên này không đọc được
+  `/opt/apps/dee/dih/.deployed-sha`; dùng bằng chứng site ở trên thay thế.
+
 Monetisation: **không thu phí ở Phase 1** (chốt 2026-11-21) — bot miễn phí 100%, donation không kèm
 quyền lợi; không còn việc code nào. Ghi chú pháp lý (thanh toán/thuế) giữ ngoài repo.
 
