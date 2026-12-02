@@ -130,7 +130,7 @@ Owner quyết trong turn 2026-12-02: **B2 làm ngay, B1/B3/B4 tạm skip**.
 | MK-B3 | **top.gg listing** | ✅ **submitted 2026-12-02** | 4 bước xong, đang **verification queue 1–2 tuần**, trang 404 tới khi duyệt. Nội dung đã gửi ghi ở `MARKETING-COPY.md` §9.3a. |
 | MK-B4 | **Ảnh showcase cũ** (raw OAuth URL + dòng "kick then re-invite") | ⏸ skip (owner) | Kéo theo MK-G3 (README không ảnh) và MK-G6 (không demo động) vẫn mở. |
 | MK-B5 | **top.gg không thấy server count** — top.gg chỉ hiện số bot tự post; chưa có autoposter và chưa có token | chờ listing được duyệt để lấy token (`bot_daily.guilds` đã có sẵn số để post) | ~30 dòng TS: post lúc startup + `guildCreate`/`guildDelete` + heartbeat ngày |
-| MK-B6 | **Post forum `3rd-party-tools`** (server Idle Clans chính thức) — copy + nghiên cứu đã sẵn sàng | cần owner xác nhận tài khoản được tạo post | 10 phút dán + 1 ảnh |
+| MK-B6 | **Post forum `3rd-party-tools`** — copy **final** trong `MARKETING-COPY.md` §9.2, chờ owner review rồi đăng | owner đọc §9.2 + chụp image 1 + xác nhận được tạo post | 10 phút dán + 1 ảnh |
 
 ### 4.2 Gap — chưa biết / chưa chứng minh
 
