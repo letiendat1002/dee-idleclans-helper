@@ -185,12 +185,12 @@ day its numbers describe, the fact and the price are bold, the footer is gone, t
 `window_end` rather than `fired_at`, and one card goes out per due tick instead of the whole day's
 quota in one second. Copy of record: `MARKET-INSIGHTS.md`; `VOICE.md` and `UI-DESIGN.md` follow it.
 
-### T12 — Marketing · queued (ledger đầy đủ ở `DEFERRED.md` §4)
+### T12 — Marketing · in progress (ledger đầy đủ ở `DEFERRED.md` §4)
 
 Copy đã chốt từ 2026-11-16; phần còn lại là **đưa nó ra thế giới**: avatar thật, top.gg, ảnh demo,
 đồng bộ copy portal ↔ docs, và một phép đo tối thiểu. 25 mục, chia blocker / gap / debt / question /
-verify; thứ tự đề xuất ở §4.6. Hai việc rẻ nhất và mở khoá nhiều thứ nhất: **release để site khớp copy**
-(MK-B2) và **chọn avatar** (MK-B1 — hướng DeeIH block đã dựng trong `.impeccable/logo/v4/`, chưa chốt).
+verify; thứ tự đề xuất ở §4.6. **MK-B2 đã xong 2026-12-02** (site publish, PR #218); owner skip MK-B1/MK-B3/MK-B4 — avatar placeholder,
+top.gg và ảnh showcase vẫn mở nhưng có chủ ý.
 
 ## 2. Measured facts (do not re-measure by guessing)
 
@@ -259,6 +259,7 @@ disagrees with this file, this file wins.
 
 | Date | What landed | Evidence |
 | --- | --- | --- |
+| 2026-12-02 | **Site publish (đóng MK-B2)** — merge `develop` → `production` để Pages dựng lại `site/**`. Đây là **publish, không phải release**: không đổi `src/`, nên không bump `1.8.5`, không tag, không announce; bước deploy trên host không chạy được từ phiên này (`ssh root@dee` → `Permission denied (publickey)`), và không có gì để deploy. Owner đồng thời **skip MK-B1 (avatar), MK-B3 (top.gg), MK-B4 (ảnh showcase)** | PR #218 merge `cced17d`; pages run `46895802602` success; live `https://letiendat1002.github.io/dee-idleclans-helper/` → footer `Built by HRDDee.`, FAQ `Who runs it?`, **0** chuỗi "not affiliated" trên index, privacy/terms vẫn còn câu pháp lý |
 | 2026-12-02 | **Marketing: ledger đầy đủ 25 mục** — audit các surface hiện có (App Directory live, top.gg chưa có, site chưa release bản mới, README 0 ảnh, không có phép đo) và ghi thành 4 nhóm: **4 blocker** (avatar placeholder, site chưa live, top.gg chưa tồn tại, ảnh showcase cũ), **6 gap** (không đo được install, copy portal lệch `MARKETING-COPY` §3, README không ảnh, invite chưa test server sạch, chưa xác nhận bot trong Horde, không demo động), **4 debt** (bảng §8 lỗi thời, invite hard-code 5 chỗ, hai tên song song, `og.png` cũ), **6 câu hỏi** (thị trường, định vị, kênh content, ngân sách, đếm guild, tên listing) + 5 việc verify rẻ | `docs/DEFERRED.md` §4.1–§4.6; `docs/MARKETING-COPY.md` §8 cập nhật trạng thái row 1/5; track **T12** ở §1 |
 | 2026-12-02 | **Bỏ disclaimer khỏi mặt tiền marketing**: owner thấy câu "Not affiliated with Idle Clans or Discord" mở đầu mọi trang là tiêu cực. PR #213 đảo thứ tự + nêu đúng pháp nhân (Isam Games); PR #214 gỡ hẳn khỏi site: footer còn **`Built by HRDDee.`**, FAQ "Is it affiliated…" → **"Who runs it?"** với câu trả lời tích cực (dev cá nhân, MIT, dự án cộng đồng miễn phí). Câu pháp lý chỉ còn trong `privacy.md` + `terms.md`, cách footer một click. Luật ghi `docs/UI-DESIGN.md` | Jekyll build `jekyll/jekyll:4` xanh; `grep -c "not affiliated" _site/index.html` = **0**; privacy/terms vẫn còn câu đó; footer 390 px = 1 dòng, không tràn; 827/827 test; CI xanh; merge `53a135d` + `5dffd78` |
 | 2026-12-02 | **Logo: dừng, giữ placeholder** — owner bác hai vòng (loupe/flax/plate vô nghĩa; 6 hướng market/game/idle quá basic) rồi chốt hướng **DeeIH block** (D là gáy, `IH` trên, `ee` dưới) và yêu cầu dừng. Chưa có mark chính thức: `site/assets/dih-icon.png` và avatar Discord vẫn là placeholder "DIH". Research + 2 vòng bị loại + 6 hướng ở `docs/LOGO.md`; bản DeeIH (4 biến thể, size ladder, mock) ở `.impeccable/logo/v4/` (local, gitignored) | `docs/LOGO.md`, `.impeccable/logo/v4/{marks4.py,brand4.png,review4.html}`; không commit asset nào |
