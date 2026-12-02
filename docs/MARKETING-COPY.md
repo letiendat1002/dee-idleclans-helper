@@ -256,3 +256,169 @@ Horde server? bot category created?). Then do only the unblocked rows, in that o
 before publishing anything -- I fill the Portal and top.gg fields myself. Report what you wrote,
 where it goes, and what is still blocked and why.
 ```
+
+## 9. Channel research and ready-to-post ads (2026-12-02)
+
+Owner picked two channels: **top.gg** and the **official Idle Clans server, forum `3rd-party-tools`**
+(`discord.com/channels/926047380263030804/1353606160892297216`, guild `926047380263030804`).
+This section records what the forum actually rewards, and the copy that is ready to post. Nothing
+here has been posted.
+
+### 9.1 What the forum channel already contains
+
+Six posts exist (read 2026-12-02, counts move). The forum card renders the whole opening post, so
+these are the real openers, not summaries:
+
+| Post | Replies | Reactions | Opening move | Visual |
+| --- | --- | --- | --- | --- |
+| `Idle Clans Sentinel` | 194 | 7 | `A desktop tool for tracking players and clans and personal account growth in Idle Clans.` then `Download` / `What can it do?` / `Privacy & Updates` headings | light UI screenshot |
+| `Sentinel Loadouts` | 0 | 1 | terse: what it is, then install steps for BepInEx | dark UI screenshot |
+| `Golem Tracker Discord Bot` | 40 | 6 | one line: `looking for some feedback on my golem tracker bot … let me know what you think any features to add?` | dark UI screenshot |
+| `Clan Tracker \| Golem drops, shares & Discord updates` | 9 | 3 | problem first: `It started because I wanted our gem and frag tracking out of spreadsheets.` then `What it does`, `Try it here:`, then an explicit limits paragraph and `unofficial community tool` | dark UI screenshot |
+| `Idle Clans Skilling Profit Calculator` | 49 | 18 | bullets of what it computes, then `Make the most of your time and become rich!` | UI screenshot |
+| `Profit Radar` | 10 | — | opening post deleted; only replies remain | — |
+
+What the channel rewards, in order of strength:
+
+1. **A problem removed, stated in the first line.** The two posts with the most reactions both open
+   with the user's situation (spreadsheets, "tracking … growth"), not a feature list.
+2. **One wide screenshot of the real UI.** Every post has exactly one thumbnail, 16:9-ish, dark,
+   containing actual output. None uses a logo, banner, mockup or carousel.
+3. **Honest limits at the end.** The Clan Tracker and the Skilling Calculator both name what the
+   tool cannot do; that paragraph is what makes the rest believable.
+4. **The thread as a changelog.** Sentinel's 194 replies are mostly the author posting updates.
+   The post is not a one-shot ad; it is the tool's home.
+5. **A question at the end.** Golem Tracker asked for feedback in one sentence and collected 40
+   replies with a single screenshot.
+
+What not to copy: profit framing (`become rich`) — `VOICE.md` §Claims forbids it, and DIH's
+differentiator is a number you can check, not a promise. Hype without a screenshot (Profit Radar)
+left 10 replies with no original post.
+
+### 9.2 Ready-to-post forum ad (English, matches `VOICE.md`)
+
+**Title** (fits the channel's `Name | what it does` pattern):
+
+```
+Dee IdleClans Helper | prices, charts and DM alerts
+```
+
+**Body** — paste as-is, then attach the screenshot from §9.4, image 1:
+
+```
+The market API answers "what does Coal cost right now". It does not answer "what did Coal cost last
+Tuesday", so that part usually comes down to a spreadsheet and a good memory.
+
+I keep every market snapshot in a database and put it in a Discord bot.
+
+/price returns the current sell price, the buy order and the change over 24 hours.
+/graph draws a PNG chart for 24h, 7d, 30d or 1y, with the sell side and the buy side on the same axes.
+/watch sends a DM when an item crosses a price you set.
+/digest posts your chosen items once a day.
+
+Every answer is cut from the same two-minute snapshot, so two players asking in the same minute get
+the same number, and a chart posted in chat is the chart everyone else sees.
+
+Add it: https://discord.com/oauth2/authorize?client_id=1569644838012325968&permissions=2147535872&scope=bot%20applications.commands
+
+The invite asks for five permissions, none administrative: View Channel, Send Messages, Embed Links,
+Attach Files, Use Application Commands. The bot never reads message content and stores no player
+data. Source and issues: https://github.com/letiendat1002/dee-idleclans-helper
+
+What it cannot do: the archive only holds the days it was polling, so a day the bot was down has no
+rows, and an item that joined the market recently has a short line. Prices are sell prices from the
+public API, not a forecast.
+
+If you keep a spreadsheet for one item, tell me which item and which columns you track. That tells me
+what the digest should print first.
+```
+
+One line to add **only when posting in the official server**, because a post there can otherwise read
+as endorsed: `Unofficial community tool, not affiliated with Isam Games.` It is a trailing fact, not
+an opener, which is the difference the owner objected to on the site.
+
+**First replies, in order** (the thread is the asset):
+
+1. A second screenshot showing `/watch` and `/digest` output.
+2. A short "what changed" reply after the next release that touches a command the thread mentions.
+3. Answer every "does it track X" question with the actual command output, not a promise.
+
+### 9.3 top.gg listing pack
+
+Rules that shaped this (checked 2026-12-02): short description 3–140 characters (cap at 139 to
+satisfy the older "under 140" wording); long description 300–50,000, Markdown and HTML allowed;
+up to 12 categories; no native screenshot or video field in the submission flow, so images are
+Markdown embeds from a stable HTTPS host; no `/bump` command exists — the recurring action is the
+**12-hour vote**, weekends count double; paid auction placement starts at $1 CPM for 1,000
+impressions. Sources: top.gg add-bot guide, v1 project schema, the top.gg bot's own "no bump"
+notice, and the auctions page.
+
+**Short description (136/139, the §3 string unchanged):**
+
+```
+Idle Clans market data in Discord: sell price, buy order, 24h/7d/30d/1y charts and DM price alerts, all from the same 2-minute snapshot.
+```
+
+**Categories** (12; drop `Free` first if `Idle Clans` appears in the picker, keep the game name):
+
+```
+Idle, Idle Game, Game, Game Helper, Utility, Stats, Data, Tracking, Notifications, market, charts, Free
+```
+
+`Economy` and `Stock Market` exist but pull Discord-currency and finance bots; skip both.
+
+**Long description** (start at ~900 characters, not the 50,000 ceiling; links stay in the listing's
+own fields per `VOICE.md` §Attribution):
+
+```
+Idle Clans prices without opening the game. /price gives the current sell price, the buy order and
+the 24-hour change; /graph draws the history as a PNG you can post; /watch DMs you when an item
+crosses your price; /digest posts the items you picked, once a day.
+
+## Start in thirty seconds
+1. Add the bot. The invite asks for View Channel, Send Messages, Embed Links, Attach Files and Use
+   Application Commands.
+2. Type /price and pick an item from the list.
+3. Type /watch and set the price you care about, or /digest to get one post a day.
+
+## The same number for everyone
+Every answer is cut from the same two-minute market snapshot. Two players asking in the same minute
+see the same price, and a chart posted in one channel is the chart everyone else sees.
+
+## What the data is
+Sell prices from the public Idle Clans market API, archived so the history survives the API's short
+window. A day the bot was down has no rows. An item added to the market recently has a shorter line.
+Nothing here is a forecast.
+
+## Free, and what that means
+The bot is free and takes donations without perks. It is MIT-licensed, reads no message content and
+stores no player data. Source and issues are in the links.
+```
+
+**Screenshots, in this order** (3 PNGs, embedded with Markdown after the first paragraph; host on the
+site, not Discord CDN):
+
+1. `/graph` output for a high-volume item, full chart with both sides visible.
+2. `/price` response, readable at mobile width.
+3. `/watch` DM and `/digest` post in one frame.
+
+No video: the submission flow documents no video field, and the chart PNG is the demo.
+
+**Votes:** no vote rewards at launch — a read-only price utility has nothing to gate, and gating core
+commands would contradict the promise. Put the Vote link in the listing, mention the 12-hour window
+in the post-release forum reply only, and never reward reviews (top.gg forbids it).
+
+**Paid:** skip. The $1 CPM floor needs 1,000 impressions before it does anything.
+
+**Server count:** top.gg only shows what the bot posts; the docs say fresh stats help ranking and
+publish no weight. Needs a small autoposter (startup + `guildCreate`/`guildDelete`, daily heartbeat)
+and a token from the owner — tracked as `DEFERRED.md` §4 MK-B5.
+
+### 9.4 Checklist before either post
+
+- [ ] Screenshot 1 is the real `/graph` output, 1200–1600 px wide, dark UI, no cursor, no personal data.
+- [ ] Invite link in the post decodes to five permissions and `scope=bot applications.commands`.
+- [ ] Forum post: confirm the account can create a post in `3rd-party-tools` (no staff approval seen, but the six existing posts do not prove who may post).
+- [ ] top.gg: bot is public, online, responds to `/help`, and the reviewer note lists one valid item name per command.
+- [ ] Nothing in either text promises profit, and neither leads with "free".
+
