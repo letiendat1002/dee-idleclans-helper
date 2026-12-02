@@ -14,6 +14,10 @@ referenced here; it keeps its own history.
 
 ## [Unreleased]
 
+### Added
+- A `bot_daily` table (migration `021`) stores the guild count and the number of slash commands
+  per UTC day, so growth and usage have a number to compare. No user or guild identifier is kept.
+
 ## [1.8.4] - 2026-12-02
 
 ### Added
