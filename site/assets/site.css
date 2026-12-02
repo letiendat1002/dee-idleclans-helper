@@ -48,7 +48,8 @@
   --text: #e7e2d6;
   --text-muted: #a4aca7;
   --line-dark: rgba(231, 226, 214, 0.14);
-  --scrollbar: #3b414a;
+  --scrollbar: #5b6164;
+  --scrollbar-hover: #6b7280;
   --display: "Libre Bodoni", "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif;
   --sans: "Public Sans", "Helvetica Neue", Arial, sans-serif;
   --shadow-sheet: 0 1px 0 rgba(255, 255, 255, 0.7) inset, 0 2px 6px rgba(0, 0, 0, 0.4), 0 16px 32px -20px rgba(0, 0, 0, 0.8);
@@ -94,7 +95,7 @@ body {
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: var(--ink-3);
+  background: var(--scrollbar-hover);
 }
 
 ::selection {
@@ -519,6 +520,11 @@ h1 {
   text-transform: uppercase;
 }
 
+.cap-unit {
+  letter-spacing: 0.02em;
+  text-transform: none;
+}
+
 /* Counterfoil and stamp */
 
 .counterfoil {
@@ -659,8 +665,9 @@ section[id] {
 }
 
 .tab[aria-selected="true"] {
-  border-color: rgba(75, 79, 210, 0.34);
-  background: rgba(75, 79, 210, 0.07);
+  border-color: rgba(75, 79, 210, 0.45);
+  background: rgba(75, 79, 210, 0.1);
+  box-shadow: inset 3px 0 0 var(--accent-ink);
   color: var(--ink);
 }
 
@@ -685,17 +692,18 @@ section[id] {
 }
 
 .ledger-panels {
-  display: flex;
-  align-items: center;
+  display: grid;
+  align-items: start;
   min-width: 0;
 }
 
 .panel {
+  grid-area: 1 / 1;
   width: 100%;
 }
 
 .js .panel:not(.is-active) {
-  display: none;
+  visibility: hidden;
 }
 
 .specimen {
@@ -1324,7 +1332,7 @@ section[id] {
     animation: stamp-in 0.35s cubic-bezier(0.16, 1, 0.3, 1) 0.15s both;
   }
 
-  .panel:not([hidden]) {
+  .js .panel.is-active {
     animation: panel-in 0.22s ease-out;
   }
 }
@@ -1474,6 +1482,14 @@ section[id] {
   .rail-nav a {
     font-size: 0.86rem;
   }
+
+  .tape-time {
+    font-size: 1.15rem;
+  }
+
+  .tape-now .tape-time {
+    font-size: 1.5rem;
+  }
 }
 
 @media (max-width: 560px) {
@@ -1505,6 +1521,27 @@ section[id] {
 
   .specimen::before {
     left: 1.6rem;
+  }
+
+  .dc-author {
+    gap: 0.35rem;
+  }
+
+  .dc-author img,
+  .dc-app,
+  .dc-time {
+    flex: none;
+  }
+
+  .dc-name {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .dc-time {
+    white-space: nowrap;
   }
 
   .tape-marks {
