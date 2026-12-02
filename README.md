@@ -21,7 +21,8 @@
 </p>
 
 Ask about an item and the bot answers with the numbers the game shows: the **sell price** a buyer
-pays, the **buy order** a seller receives, the 24-hour trend, and what the item's materials cost.
+pays, the **buy order** a seller receives, the units sitting on each side of the book, and the
+24-hour trend.
 
 Every answer comes from the same 2-minute snapshot, so two players comparing notes in the same
 minute see the same price. Nothing is a forecast: every number is a market fact, or arithmetic over
@@ -42,8 +43,9 @@ chart can change window or be shared without retyping a command.
 
 ## Installing
 
-Click **Add to Discord** above. Keep **View Channel**, **Send Messages** and **Embed Links** checked
-on the authorize screen.
+Click **Add to Discord** above. Keep **View Channel**, **Send Messages**, **Embed Links**,
+**Attach Files** and **Use Application Commands** checked on the authorize screen; Attach Files is
+what lets `/graph` upload its chart.
 
 Afterwards, `Server Settings > Integrations > Manage` decides which roles and channels may use which
 command, and `Server Settings > Roles` (or a channel overwrite) decides where the bot may post. The

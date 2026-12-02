@@ -93,6 +93,13 @@ describe('/help', () => {
     // A footer renders as plain text: markdown there reaches the reader as brackets.
     expect(embed?.footer?.text).not.toContain('](');
     expect(JSON.stringify(embed)).toContain('[Support on Ko-fi](https://ko-fi.com/letiendat1002)');
+    // The site is the marketing surface, so /help has to reach it and the source.
+    expect(JSON.stringify(embed)).toContain(
+      '[Website · commands and FAQ](https://letiendat1002.github.io/dee-idleclans-helper)',
+    );
+    expect(JSON.stringify(embed)).toContain(
+      '[Source on GitHub](https://github.com/letiendat1002/dee-idleclans-helper)',
+    );
   });
 
   it('answers with a reference id when the embed cannot be sent', async () => {

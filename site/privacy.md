@@ -8,7 +8,7 @@ description: What Dee IdleClans Helper stores, why, and for how long.
 Dee IdleClans Helper ("the bot") is a free Discord bot that reports Idle Clans market data. It is
 run by an individual developer ("we"). It is not affiliated with Idle Clans or with Discord.
 
-Last updated: 2026-11-25.
+Last updated: 2026-12-01.
 
 ## What the bot stores
 
