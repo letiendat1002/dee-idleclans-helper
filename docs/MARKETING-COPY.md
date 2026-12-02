@@ -283,73 +283,61 @@ What the channel rewards, in order of strength:
 1. **A problem removed, stated in the first line.** The two posts with the most reactions both open
    with the user's situation (spreadsheets, "tracking … growth"), not a feature list.
 2. **One wide screenshot of the real UI.** Every post has exactly one thumbnail, 16:9-ish, dark,
-   containing actual output. None uses a logo, banner, mockup or carousel.
+   containing actual output. None uses a logo, banner, mockup or carousel. Owner decided against an
+   image for DIH (2026-12-02), so the first screen is carried by text alone; the observation stands
+   for later posts.
 3. **Honest limits at the end.** The Clan Tracker and the Skilling Calculator both name what the
    tool cannot do; that paragraph is what makes the rest believable.
 4. **The thread as a changelog.** Sentinel's 194 replies are mostly the author posting updates.
    The post is not a one-shot ad; it is the tool's home.
 5. **A question at the end.** Golem Tracker asked for feedback in one sentence and collected 40
-   replies with a single screenshot.
+   replies. Dropped here: the text ends on the unofficial line instead of an engagement prompt.
 
 What not to copy: profit framing (`become rich`) — `VOICE.md` §Claims forbids it, and DIH's
 differentiator is a number you can check, not a promise. Hype without a screenshot (Profit Radar)
 left 10 replies with no original post.
 
-### 9.2 Ready-to-post forum ad (final, awaiting owner review)
+### 9.2 Ready-to-post forum ad (final, no image)
 
-Status 2026-12-02: **not posted.** Owner reviews this text first. The post goes in
-`3rd-party-tools` (server Idle Clans chính thức, guild `926047380263030804`, channel
-`1353606160892297216`) as a **forum post**, so the thread becomes the tool's home.
+Status 2026-12-02: **not posted.** Owner reviews this text first. Post goes in
+`3rd-party-tools` (official Idle Clans server, guild `926047380263030804`, channel
+`1353606160892297216`) as a **forum post**; the thread becomes the tool's home.
 
-Why this version and not the earlier draft:
+Format copied from the best-performing post in that channel (`Idle Clans Sentinel`,
+`/channels/926047380263030804/1513770693450404012`): a plain description, features grouped in short
+bullets, a direct add link, then where the data comes from. No hook, no marketing framing, no image.
+Owner 2026-12-02: "đơn giản, trọng tâm và dễ hiểu", no image.
 
-- The forum card shows only the first ~250 characters, so the first sentence now carries the whole
-  differentiator instead of setting up a problem. It also drops the "X answers A; it does not answer
-  B" shape, which `VOICE.md` §Banned shapes would flag.
-- One image (the channel shows exactly one per post), one invite, one source link. The site link is
-  left out: `/help` already carries it, and three links in one post reads as an ad.
-- The limits paragraph stays: 4 of the 6 posts that got replies have one.
-- The "Unofficial community tool" line is last, because the post sits in the game's own server.
-
-**Title** (fits the channel's `Name | what it does` pattern):
+**Title**
 
 ```
 Dee IdleClans Helper | prices, charts and DM alerts
 ```
 
-**Body** — paste as-is, then attach image 1 from §9.3:
+**Body** — paste as-is:
 
 ```
-I keep every Idle Clans market snapshot in a database and put it back in Discord, so /graph can draw the last year instead of only today's price.
+A Discord bot for Idle Clans market prices. It stores every market snapshot and charts the history.
 
-/price returns the current sell price, the buy order and the 24-hour change.
-/graph draws a PNG chart for 24h, 7d, 30d or 1y, with the sell side and the buy side on the same axes.
-/watch sends a DM when an item crosses a price you set.
-/digest posts your chosen items once a day.
+/price: current sell price, buy order, 24h change
+/graph: chart for 24h, 7d, 30d or 1y
+/watch: DM when an item hits your price
+/digest: your items posted once a day
 
-Every answer is cut from the same two-minute snapshot, so two players asking in the same minute get the same number, and a chart posted in chat is the chart everyone else sees.
+Every command reads the same 2-minute snapshot, so two people asking in the same minute see the same number.
 
 Add it: https://discord.com/oauth2/authorize?client_id=1569644838012325968&permissions=2147535872&scope=bot%20applications.commands
 
-The invite asks for five permissions, none of them administrative: View Channel, Send Messages, Embed Links, Attach Files, Use Application Commands. It requests no Message Content intent, keeps no message and stores no player data. Source: https://github.com/letiendat1002/dee-idleclans-helper
+It asks for five permissions to post its answers: View Channel, Send Messages, Embed Links, Attach Files, Use Application Commands. Nothing else. Source: https://github.com/letiendat1002/dee-idleclans-helper
 
-Where it falls short: the archive only holds the days the bot was polling, so an outage is a gap in the line, and an item added to the market recently has a short chart. Prices are sell prices from the public API, not a forecast.
+Prices are sell prices from the public Idle Clans market API. Days the bot was down have no rows, and an item added recently has a short chart.
 
-If you keep a spreadsheet for one item, tell me the item and the columns you track. That tells me what the digest should print first.
-
-Unofficial community tool, not affiliated with Isam Games.
+Unofficial, not affiliated with Isam Games.
 ```
 
-**Image 1 (the only attachment).** Screenshot the `/graph` answer for a high-volume item (Coal ore
-reads best) in a clean channel: the slash-command line plus the embed with the chart, dark theme, no
-other people's names or avatars in frame, cropped to the message. A raw 900×260 PNG alone is too thin
-for the forum card; the message screenshot is what every post in that channel uses.
+**First replies** (the thread is the asset, not the post):
 
-**First replies, in order** (the thread is the asset, not the post):
-
-**First replies, in order** (the thread is the asset):
-
-1. A second screenshot showing `/watch` and `/digest` output.
+1. Answer "does it cover X" with the actual `/price` or `/graph` output pasted in the thread.
 2. A short "what changed" reply after the next release that touches a command the thread mentions.
 3. Answer every "does it track X" question with the actual command output, not a promise.
 
@@ -437,14 +425,10 @@ values over anything typed with a script, so text must be typed through real key
 "Please fix the following issues" list renders even when the four items are satisfied. The only real
 blocker was the unchecked "my bot needs to be online to pass review" box.
 
-**Screenshots, in this order** (3 PNGs, embedded with Markdown after the first paragraph; host on the
-site, not Discord CDN):
-
-1. `/graph` output for a high-volume item, full chart with both sides visible.
-2. `/price` response, readable at mobile width.
-3. `/watch` DM and `/digest` post in one frame.
-
-No video: the submission flow documents no video field, and the chart PNG is the demo.
+**Images: none.** The submission was sent without embedded screenshots and the ad carries none, so
+the text has to do the work. The form has no native gallery or video field; if images are added later,
+they need a stable HTTPS host, not a Discord CDN link. The `/graph` PNG itself is still the product's
+demo once someone runs the command.
 
 **Votes:** no vote rewards at launch — a read-only price utility has nothing to gate, and gating core
 commands would contradict the promise. Put the Vote link in the listing, mention the 12-hour window
@@ -458,7 +442,6 @@ and a token from the owner — tracked as `DEFERRED.md` §4 MK-B5.
 
 ### 9.4 Checklist before either post
 
-- [ ] Screenshot 1 is the real `/graph` output, 1200–1600 px wide, dark UI, no cursor, no personal data.
 - [ ] Invite link in the post decodes to five permissions and `scope=bot applications.commands`.
 - [ ] Forum post: confirm the account can create a post in `3rd-party-tools` (no staff approval seen, but the six existing posts do not prove who may post).
 - [ ] top.gg: bot is public, online, responds to `/help`, and the reviewer note lists one valid item name per command.
