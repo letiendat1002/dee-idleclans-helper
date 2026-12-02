@@ -127,16 +127,16 @@ Owner quyết trong turn 2026-12-02: **B2 làm ngay, B1/B3/B4 tạm skip**.
 | --- | --- | --- | --- |
 | MK-B2 | **Site công khai chưa có bản mới** | ✅ **XONG 2026-12-02** | PR #218 (`develop` → `production`), Pages run `46895802602` success. Live: footer `Built by HRDDee.`, FAQ `Who runs it?`, index không còn "not affiliated", privacy/terms vẫn giữ câu pháp lý. Không đổi `src/` nên **không bump phiên bản, không tag** — §8.3 nói tag là lời hứa "commit này chạy trên production", mà bước deploy trên host không chạy được từ phiên này (`ssh root@dee` → Permission denied). |
 | MK-B1 | **Avatar vẫn là placeholder "DIH"** (đọc như từ tục) | ⏸ skip (owner) | Hướng **DeeIH block** vẫn nằm ở `.impeccable/logo/v4/` nếu mở lại. Hệ quả đã biết: mọi listing sẽ hiện avatar này. |
-| MK-B3 | **top.gg chưa tồn tại** | ⏸ skip (owner) | Điều kiện kỹ thuật đã đạt; chỉ còn quyết định. Copy + tag set sẵn trong `MARKETING-COPY.md` §8 row 1. |
+| MK-B3 | **top.gg listing** | ✅ **submitted 2026-12-02** | 4 bước xong, đang **verification queue 1–2 tuần**, trang 404 tới khi duyệt. Nội dung đã gửi ghi ở `MARKETING-COPY.md` §9.3a. |
 | MK-B4 | **Ảnh showcase cũ** (raw OAuth URL + dòng "kick then re-invite") | ⏸ skip (owner) | Kéo theo MK-G3 (README không ảnh) và MK-G6 (không demo động) vẫn mở. |
-| MK-B5 | **top.gg không thấy server count** — top.gg chỉ hiện số bot tự post; chưa có autoposter và chưa có token | cần owner tạo listing để lấy token | ~30 dòng TS: post lúc startup + `guildCreate`/`guildDelete` + heartbeat ngày |
+| MK-B5 | **top.gg không thấy server count** — top.gg chỉ hiện số bot tự post; chưa có autoposter và chưa có token | chờ listing được duyệt để lấy token (`bot_daily.guilds` đã có sẵn số để post) | ~30 dòng TS: post lúc startup + `guildCreate`/`guildDelete` + heartbeat ngày |
 | MK-B6 | **Post forum `3rd-party-tools`** (server Idle Clans chính thức) — copy + nghiên cứu đã sẵn sàng | cần owner xác nhận tài khoản được tạo post | 10 phút dán + 1 ảnh |
 
 ### 4.2 Gap — chưa biết / chưa chứng minh
 
 | # | Gap | Bằng chứng | Cách đóng |
 | --- | --- | --- | --- |
-| MK-G1 | **Không có phép đo nào**: không biết App Directory/discovery đem lại bao nhiêu install, không có số server, không có lệnh/ngày | `privacy.md` cam kết "No analytics"; repo không có counter | đếm `guildCreate`/`guildDelete` và số lệnh đã chạy (dữ liệu vận hành, **không** phải analytics người dùng) — 1 h |
+| MK-G1 | ~~Không có phép đo nào~~ — **✅ code 2026-12-02**: `bot_daily` (migration 021) giữ guild count + số lệnh/ngày, không lưu id người dùng/guild | `src/services/BotStats.ts` + test; 831/831 | còn **đọc số** trên host thì cần quyền ssh (đang bị từ chối) |
 | MK-G2 | **Copy listing lệch nguồn**: `MARKETING-COPY.md` §3 giữ bản Portal **261/400**; portal hiện là expanded description **1.168 ký tự** (rewrite 2026-12-02) | đọc lại portal 2026-12-02 | chốt bản nào là chuẩn rồi cập nhật bên kia — 20 phút |
 | MK-G3 | **README không có ảnh**: 0 ảnh, không có screenshot/GIF `/graph` — thứ khác biệt nhất của bot | `grep '!\[' README.md` = 0 | dùng chính ảnh của MK-B4 |
 | MK-G4 | ~~Invite link chưa test trong server sạch~~ — **skip (owner 2026-12-02)**, đã làm lúc add bot vào Horde | — | — |

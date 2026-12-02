@@ -359,13 +359,16 @@ notice, and the auctions page.
 Idle Clans market data in Discord: sell price, buy order, 24h/7d/30d/1y charts and DM price alerts, all from the same 2-minute snapshot.
 ```
 
-**Categories** (12; drop `Free` first if `Idle Clans` appears in the picker, keep the game name):
+**Categories.** The picker turned out to be a searchable free-text list, not the fixed ten in the
+nav; typing a name that does not exist offers `Create category "<name>"`. Submitted set (5):
 
 ```
-Idle, Idle Game, Game, Game Helper, Utility, Stats, Data, Tracking, Notifications, market, charts, Free
+Idle Game, Idle Clans, Game, Utility, stats
 ```
 
-`Economy` and `Stock Market` exist but pull Discord-currency and finance bots; skip both.
+`Idle Clans` did not exist and was created by the submission, so the tag page leads anywhere for the
+next bot that uses it. `Economy` and `Stock Market` were skipped: they pull Discord-currency and
+finance bots, not game markets.
 
 **Long description** (start at ~900 characters, not the 50,000 ceiling; links stay in the listing's
 own fields per `VOICE.md` §Attribution):
@@ -395,6 +398,30 @@ The bot is free and takes donations without perks. It is MIT-licensed, reads no 
 stores no player data. Source and issues are in the links.
 ```
 
+### 9.3a What was actually submitted (2026-12-02)
+
+The form is four steps: Application ID, Bot Details, Review, Verification. What went in:
+
+| Field | Value |
+| --- | --- |
+| Headline | the 136-character §3 string, unchanged |
+| Long description | the draft above, 1 227 characters, Markdown headings |
+| Categories | `Idle Game`, `Idle Clans` (created), `Game`, `Utility`, `stats` |
+| Languages | English |
+| Invite URL | `...client_id=1569644838012325968&permissions=2147535872&scope=bot%20applications.commands` (the form's default is `permissions=0`, which would leave `/graph` unable to attach its PNG) |
+| Repository | `letiendat1002/dee-idleclans-helper` (the field takes the path, prefix is fixed) |
+| Support URL | `fepAZKG2Ss` (the field is a `discord.gg/` invite prefix, so GitHub issues cannot go here) |
+| Website | `https://letiendat1002.github.io/dee-idleclans-helper/` |
+| Note for reviewer | empty |
+
+Status: **in the verification queue**, 1-2 weeks, page 404s until approved. The draft card already
+renders the new headline, so the save took.
+
+Two form behaviours worth knowing: a re-render (opening the category picker) restores the **saved**
+values over anything typed with a script, so text must be typed through real key events; and the
+"Please fix the following issues" list renders even when the four items are satisfied. The only real
+blocker was the unchecked "my bot needs to be online to pass review" box.
+
 **Screenshots, in this order** (3 PNGs, embedded with Markdown after the first paragraph; host on the
 site, not Discord CDN):
 
@@ -422,3 +449,36 @@ and a token from the owner — tracked as `DEFERRED.md` §4 MK-B5.
 - [ ] top.gg: bot is public, online, responds to `/help`, and the reviewer note lists one valid item name per command.
 - [ ] Nothing in either text promises profit, and neither leads with "free".
 
+
+### 9.5 Targets and the proof bar (agreed 2026-12-02)
+
+Baseline measured that day: **1 guild** (the Horde server), **0** top.gg listing, **0** forum replies,
+headline 136/140. The channel's six posts sat at 194 / 49 / 40 / 10 / 9 / 0 replies.
+
+Target for 30 days, one axis only (reach, not features):
+
+| Metric | Target | Where it comes from |
+| --- | --- | --- |
+| Guilds outside Horde | **25** (25× baseline) | `bot_daily.guilds` (migration `021`), also the number posted to top.gg |
+| Activation | **≥60%** of new guilds run ≥1 command within 7 days | `bot_daily.commands` is per-day total only, so per-guild activation needs one more column later; treat this row as open |
+| Forum thread replies | **≥40** | count in the thread |
+| top.gg | accepted on the first submission, no rejection | queue status |
+| Claims | **0** that cannot be reproduced by a command or a query | the table below |
+
+Claim to evidence, for every number that appears in an ad or the listing:
+
+| Claim | Proof |
+| --- | --- |
+| same 2-minute snapshot | `price_snapshots.captured_at` gap check (largest gap 6 min over 24 h, 2026-11-25) |
+| history beyond the API window | `SELECT min(captured_at) FROM price_snapshots` |
+| a day the bot was down has no rows | `SELECT day FROM bot_daily` plus the snapshot gap query |
+| reads no message content | `GatewayIntentBits` in `src/index.ts` — no `MessageContent` |
+| five permissions | decode `permissions=2147535872` |
+| free, MIT | `LICENSE`, no paywall code |
+
+Invariants that may not be traded for a number: no fake stats, no profit claims (`VOICE.md`), no
+review incentives, no vote-gated core commands, no paid placement, no bulk DMs, free + MIT + read-only,
+and the trailing "unofficial" line when posting inside the official server.
+
+If 25 is not reached, the honest floor is the funnel: listing/thread views → installs → activated
+guilds. Install/view below 2% means the offer is wrong, so fix the ad before buying reach.
