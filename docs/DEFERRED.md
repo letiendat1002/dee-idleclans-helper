@@ -113,19 +113,74 @@ mục 2026-11-17 chỉ xoá `dist` trước `tsc` của host, không chạm đư
 `SUPPRESS_NOTIFICATIONS` và nội dung nằm trong embed (Discord không parse mention trong embed) —
 không còn lỗi; autocomplete thiếu gate ghi thành D13.
 
-## 4. Marketing / owner-side (đã archive chi tiết)
+## 4. Marketing — ledger đầy đủ (2026-12-02)
 
-Nguồn: `docs/MARKETING-COPY.md` §7 (câu hỏi mở) và §8 (bảng việc + prompt). Tóm tắt: top.gg listing (App Directory xong 2026-12-01; top.gg vẫn chờ), test invite link trong server sạch, trim Portal description,
-retake ảnh showcase (giữ ngoài repo), tạo category bot.
+Nguồn: `docs/MARKETING-COPY.md` §7–§8 (copy đã chốt), `docs/ROADMAP.md` §6 (trạng thái owner-side),
+và audit 2026-12-02. **Bảng dưới là nguồn sự thật duy nhất** về việc marketing còn lại; §8 của
+`MARKETING-COPY.md` là tập con (copy/listing) và trỏ về đây.
 
-**Monetisation** cũng nằm đây, không phải việc code: ba ghi chú pháp lý (giữ ngoài repo; thanh toán,
-thuế, go/no-go) kết luận **không thu phí ở Phase 1**; mở lại khi có quyết định kinh doanh, và đọc lại
-điều khoản trước khi dựa vào (ghi chú ngày 2026-11-10).
+### 4.1 Blocker — phải xong trước khi đẩy listing
 
-**Đã chốt 2026-11-21:** bỏ hẳn mô hình premium/rate-limit — bot **miễn phí 100%** + donation **không kèm
-quyền lợi**. Phân tích và điều kiện mở lại: ghi chú pháp lý riêng (§2 lý do, §3 thuế, §7 chính
-sách Discord, §8 điều kiện mở lại). Không còn việc code nào cho monetisation; chỉ còn đặt link ủng hộ ở
-`/help`/README khi quyết định công khai.
+| # | Việc | Ai | Vì sao chặn | Chi phí |
+| --- | --- | --- | --- | --- |
+| MK-B1 | **Avatar vẫn là placeholder "DIH"** (đọc như từ tục) — hiện trên App Directory, top.gg, member list, favicon | owner chọn, agent xuất | mọi listing đều hiện avatar; đây là ấn tượng đầu tiên | 1 h (hướng **DeeIH block** đã dựng ở `.impeccable/logo/v4/`) |
+| MK-B2 | **Site công khai chưa có bản mới** — Pages chỉ build từ `production`; `v1.8.4` (2026-12-02) trước cả PR #214 (bỏ disclaimer) | owner go/no-go, agent 30 phút | listing link tới site; copy đang lệch bản đã duyệt | 30 phút (§8.3) |
+| MK-B3 | **top.gg chưa tồn tại** — hoãn 2026-11-17 với điều kiện "release đầu + bot trong Horde"; cả hai nay đã đạt | owner điền form, agent viết copy | kênh phân phối chính của bot Discord | 20 phút |
+| MK-B4 | **Ảnh showcase cũ** còn raw OAuth URL + dòng "kick then re-invite" — là ảnh duy nhất dùng được cho listing/README | agent chụp lại | ảnh là thứ người ta nhìn trước khi đọc | 20 phút |
+
+### 4.2 Gap — chưa biết / chưa chứng minh
+
+| # | Gap | Bằng chứng | Cách đóng |
+| --- | --- | --- | --- |
+| MK-G1 | **Không có phép đo nào**: không biết App Directory/discovery đem lại bao nhiêu install, không có số server, không có lệnh/ngày | `privacy.md` cam kết "No analytics"; repo không có counter | đếm `guildCreate`/`guildDelete` và số lệnh đã chạy (dữ liệu vận hành, **không** phải analytics người dùng) — 1 h |
+| MK-G2 | **Copy listing lệch nguồn**: `MARKETING-COPY.md` §3 giữ bản Portal **261/400**; portal hiện là expanded description **1.168 ký tự** (rewrite 2026-12-02) | đọc lại portal 2026-12-02 | chốt bản nào là chuẩn rồi cập nhật bên kia — 20 phút |
+| MK-G3 | **README không có ảnh**: 0 ảnh, không có screenshot/GIF `/graph` — thứ khác biệt nhất của bot | `grep '!\[' README.md` = 0 | dùng chính ảnh của MK-B4 |
+| MK-G4 | **Invite link chưa test trong server sạch** (`scope` giữ `applications.commands`, 9 lệnh đăng ký) | `MARKETING-COPY.md` §7.4 | 10 phút, chạy được ngay |
+| MK-G5 | **Chưa xác nhận bot có trong Horde** (điều kiện của top.gg) | chỉ có category `DIH`, không có bằng chứng bot ở đó | xem bằng mắt trong server |
+| MK-G6 | **Không có demo động** (GIF/video 10–15 s) cho listing/top.gg | — | sau MK-B4, 30 phút |
+
+### 4.3 Tech debt ảnh hưởng marketing
+
+| # | Debt | Hệ quả |
+| --- | --- | --- |
+| MK-D1 | `MARKETING-COPY.md` §8 rows 1 & 5 vẫn ghi "blocked on release / bot category" — điều kiện đã đạt (release `v1.8.4`; category `DIH` sống từ B3) | người đọc sau tưởng còn chặn; đã sửa trỏ về §4 này |
+| MK-D2 | **Invite link hard-code 5 chỗ** (3 CTA trong `site/index.html`, README, GUIDE) | đổi permissions là phải sửa 5 nơi, dễ lệch như lần `2147502080` |
+| MK-D3 | **Hai tên song song**: `Dee IdleClans Helper` (app/listing) vs `DeeIH` (mark) vs `DIH` (repo, slug) | search và trí nhớ người dùng bị phân mảnh; chọn một tên cho listing |
+| MK-D4 | **`og.png` là ảnh cũ** (chưa regen sau khi bỏ disclaimer) | share link trên Discord/X hiện ảnh cũ |
+
+### 4.4 Câu hỏi cần owner trả lời
+
+| # | Câu hỏi | Vì sao quan trọng |
+| --- | --- | --- |
+| MK-Q1 | Thị trường chính: **global English** (App Directory) hay **cộng đồng Việt** (Horde)? | toàn bộ copy hiện là tiếng Anh; chọn sai thì viết lại |
+| MK-Q2 | Định vị một câu: **market intel** / **price alerts** / **clan tool**? | top.gg chỉ có một dòng mô tả ngắn; ba hướng này dẫn tới ba bộ copy khác nhau |
+| MK-Q3 | Có làm content marketing không (bài trong Horde, Reddit r/IdleClans, server Idle Clans chính thức) và **kênh nào được phép**? | tự đăng ở server game có thể bị coi là spam |
+| MK-Q4 | Ngân sách: đẩy một lần rồi thôi, hay 1 giờ/tuần? | quyết định có làm top.gg + content hay chỉ sửa surface |
+| MK-Q5 | Chấp nhận **đếm guild/lệnh** (dữ liệu vận hành) không, hay giữ "no analytics" tuyệt đối? | không có số thì không biết kênh nào hiệu quả |
+| MK-Q6 | Tên listing: giữ `Dee IdleClans Helper` hay rút `DeeIH`? | ảnh hưởng avatar, tên app, search |
+
+### 4.5 Verify được ngay (rẻ, không cần quyết định)
+
+| # | Việc | Cách |
+| --- | --- | --- |
+| MK-V1 | Portal description hiện tại khớp bản nào | mở Developer Portal → Discovery |
+| MK-V2 | App Directory public còn 200 + đúng copy | `curl -s -o /dev/null -w '%{http_code}'` trang discovery |
+| MK-V3 | Invite link trong server sạch | MK-G4 |
+| MK-V4 | Site live đang ở commit nào | so `.deployed-sha` với Pages |
+| MK-V5 | Bot có trong Horde | xem member list |
+
+### 4.6 Thứ tự đề xuất
+
+1. **MK-B2** release (site khớp copy) — 30 phút, không cần quyết định gì.
+2. **MK-B1** avatar — chặn mọi listing, hướng đã có.
+3. **MK-B4 + MK-G3** một lần chụp, dùng cho cả listing và README.
+4. **MK-G2 + MK-D1** đồng bộ copy (docs ↔ portal) — 20 phút.
+5. **MK-B3** top.gg — sau 1–4.
+6. **MK-G1** đo lường tối thiểu (guild + lệnh/ngày).
+7. **MK-G4, MK-G5, MK-V1–V5** kiểm nhanh, chạy bất cứ lúc nào.
+
+Monetisation: **không thu phí ở Phase 1** (chốt 2026-11-21) — bot miễn phí 100%, donation không kèm
+quyền lợi; không còn việc code nào. Ghi chú pháp lý (thanh toán/thuế) giữ ngoài repo.
 
 ## 5. Trigger prompts
 

@@ -226,15 +226,20 @@ far is in §1-§6 and needs no re-research: the surfaces and their limits, the l
 recommended long description, the Portal description advice, the rejected drafts with reasons, and
 the top.gg tag set (`economy`, `game`, `utility`, `idle`).
 
+**Status 2026-12-02:** rows 1 and 5 are no longer blocked -- `v1.8.4` is live and the `DIH`
+category exists. The complete marketing ledger (blockers, gaps, debt, open questions), which
+also carries items this table never knew about, is `DEFERRED.md` §4; this table stays the
+copy-specific subset.
+
 What is **not** done, in the order it becomes possible:
 
 | # | Item | Blocked on |
 |---|---|---|
-| 1 | top.gg listing (short + long description, Support Server field, tags) | first production release, bot hosted in the Horde server |
+| 1 | top.gg listing (short + long description, Support Server field, tags) | **unblocked 2026-12-02** -- it is now an owner decision, not a dependency |
 | 2 | Invite-link health test in a clean server (`scope` keeps `applications.commands`, nine commands register) | nothing -- can run any time |
 | 3 | Portal description trim to the 400-char, no-clickable-link shape advised in §6 | owner edit in the Developer Portal |
 | 4 | Showcase screenshot retake (current capture shows a raw OAuth URL twice and a "kick then re-invite" line) | the hosted bot in a clean channel |
-| 5 | Bot category in the Horde server (announcements, feedback) before the listing goes live | owner creates the channels |
+| 5 | Bot category in the Horde server (announcements, feedback) | **done 2026-11-25** (`DIH` category, B3) |
 
 **Trigger prompt for the next session** (paste as-is, in this repo):
 
