@@ -295,7 +295,21 @@ What not to copy: profit framing (`become rich`) — `VOICE.md` §Claims forbids
 differentiator is a number you can check, not a promise. Hype without a screenshot (Profit Radar)
 left 10 replies with no original post.
 
-### 9.2 Ready-to-post forum ad (English, matches `VOICE.md`)
+### 9.2 Ready-to-post forum ad (final, awaiting owner review)
+
+Status 2026-12-02: **not posted.** Owner reviews this text first. The post goes in
+`3rd-party-tools` (server Idle Clans chính thức, guild `926047380263030804`, channel
+`1353606160892297216`) as a **forum post**, so the thread becomes the tool's home.
+
+Why this version and not the earlier draft:
+
+- The forum card shows only the first ~250 characters, so the first sentence now carries the whole
+  differentiator instead of setting up a problem. It also drops the "X answers A; it does not answer
+  B" shape, which `VOICE.md` §Banned shapes would flag.
+- One image (the channel shows exactly one per post), one invite, one source link. The site link is
+  left out: `/help` already carries it, and three links in one post reads as an ad.
+- The limits paragraph stays: 4 of the 6 posts that got replies have one.
+- The "Unofficial community tool" line is last, because the post sits in the game's own server.
 
 **Title** (fits the channel's `Name | what it does` pattern):
 
@@ -303,39 +317,35 @@ left 10 replies with no original post.
 Dee IdleClans Helper | prices, charts and DM alerts
 ```
 
-**Body** — paste as-is, then attach the screenshot from §9.4, image 1:
+**Body** — paste as-is, then attach image 1 from §9.3:
 
 ```
-The market API answers "what does Coal cost right now". It does not answer "what did Coal cost last
-Tuesday", so that part usually comes down to a spreadsheet and a good memory.
+I keep every Idle Clans market snapshot in a database and put it back in Discord, so /graph can draw the last year instead of only today's price.
 
-I keep every market snapshot in a database and put it in a Discord bot.
-
-/price returns the current sell price, the buy order and the change over 24 hours.
+/price returns the current sell price, the buy order and the 24-hour change.
 /graph draws a PNG chart for 24h, 7d, 30d or 1y, with the sell side and the buy side on the same axes.
 /watch sends a DM when an item crosses a price you set.
 /digest posts your chosen items once a day.
 
-Every answer is cut from the same two-minute snapshot, so two players asking in the same minute get
-the same number, and a chart posted in chat is the chart everyone else sees.
+Every answer is cut from the same two-minute snapshot, so two players asking in the same minute get the same number, and a chart posted in chat is the chart everyone else sees.
 
 Add it: https://discord.com/oauth2/authorize?client_id=1569644838012325968&permissions=2147535872&scope=bot%20applications.commands
 
-The invite asks for five permissions, none administrative: View Channel, Send Messages, Embed Links,
-Attach Files, Use Application Commands. The bot never reads message content and stores no player
-data. Source and issues: https://github.com/letiendat1002/dee-idleclans-helper
+The invite asks for five permissions, none of them administrative: View Channel, Send Messages, Embed Links, Attach Files, Use Application Commands. It requests no Message Content intent, keeps no message and stores no player data. Source: https://github.com/letiendat1002/dee-idleclans-helper
 
-What it cannot do: the archive only holds the days it was polling, so a day the bot was down has no
-rows, and an item that joined the market recently has a short line. Prices are sell prices from the
-public API, not a forecast.
+Where it falls short: the archive only holds the days the bot was polling, so an outage is a gap in the line, and an item added to the market recently has a short chart. Prices are sell prices from the public API, not a forecast.
 
-If you keep a spreadsheet for one item, tell me which item and which columns you track. That tells me
-what the digest should print first.
+If you keep a spreadsheet for one item, tell me the item and the columns you track. That tells me what the digest should print first.
+
+Unofficial community tool, not affiliated with Isam Games.
 ```
 
-One line to add **only when posting in the official server**, because a post there can otherwise read
-as endorsed: `Unofficial community tool, not affiliated with Isam Games.` It is a trailing fact, not
-an opener, which is the difference the owner objected to on the site.
+**Image 1 (the only attachment).** Screenshot the `/graph` answer for a high-volume item (Coal ore
+reads best) in a clean channel: the slash-command line plus the embed with the chart, dark theme, no
+other people's names or avatars in frame, cropped to the message. A raw 900×260 PNG alone is too thin
+for the forum card; the message screenshot is what every post in that channel uses.
+
+**First replies, in order** (the thread is the asset, not the post):
 
 **First replies, in order** (the thread is the asset):
 
@@ -394,8 +404,8 @@ window. A day the bot was down has no rows. An item added to the market recently
 Nothing here is a forecast.
 
 ## Free, and what that means
-The bot is free and takes donations without perks. It is MIT-licensed, reads no message content and
-stores no player data. Source and issues are in the links.
+The bot is free and takes donations without perks. It is MIT-licensed, requests no Message Content
+intent and stores no player data. Source and issues are in the links.
 ```
 
 ### 9.3a What was actually submitted (2026-12-02)
@@ -413,6 +423,11 @@ The form is four steps: Application ID, Bot Details, Review, Verification. What 
 | Support URL | `fepAZKG2Ss` (the field is a `discord.gg/` invite prefix, so GitHub issues cannot go here) |
 | Website | `https://letiendat1002.github.io/dee-idleclans-helper/` |
 | Note for reviewer | empty |
+
+One claim was wrong in the submitted text and must be fixed on the page (edit is allowed while in
+queue): it said "reads no message content", but the bot holds `GuildMessages` and reads the content
+of a message that mentions it (Discord delivers that without the privileged intent). Correct wording:
+"requests no Message Content intent and stores no player data".
 
 Status: **in the verification queue**, 1-2 weeks, page 404s until approved. The draft card already
 renders the new headline, so the save took.
@@ -472,7 +487,7 @@ Claim to evidence, for every number that appears in an ad or the listing:
 | same 2-minute snapshot | `price_snapshots.captured_at` gap check (largest gap 6 min over 24 h, 2026-11-25) |
 | history beyond the API window | `SELECT min(captured_at) FROM price_snapshots` |
 | a day the bot was down has no rows | `SELECT day FROM bot_daily` plus the snapshot gap query |
-| reads no message content | `GatewayIntentBits` in `src/index.ts` — no `MessageContent` |
+| no Message Content intent, mentions only | `GatewayIntentBits` = `Guilds` + `GuildMessages` in `src/index.ts`; Discord delivers a mention's content without the privileged intent, and `privacy.md` states no content is stored. Do **not** write "never reads message content": it reads the message that mentions it |
 | five permissions | decode `permissions=2147535872` |
 | free, MIT | `LICENSE`, no paywall code |
 
