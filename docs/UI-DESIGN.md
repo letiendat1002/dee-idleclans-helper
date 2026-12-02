@@ -35,6 +35,9 @@ Rules that keep it honest and cheap:
   store table stacks into labelled slips at phone width.
 - Interaction floor: skip link, visible focus rings, reduced-motion guard, ARIA tab semantics with
   arrow keys, honest `#anchor` nav.
+- The affiliation notice is a legal line, not a slogan, and it never opens the sentence: the
+  footer reads `Built by HRDDee &middot; independent, not affiliated with Isam Games or Discord.`
+  Leading with `Not affiliated…` makes every page open on a negation.
 
 Direction brief and the rejected alternatives: `.impeccable/surfaces/site-index-html.md` (local
 tooling, not committed).
