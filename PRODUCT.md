@@ -61,7 +61,7 @@ a rename to a Horde-standard name, so user-facing copy names the server, never t
 dedicated DIH server yet; the plan is a bot category there (announcements, feedback) that reaches
 the clan's members and the lurkers who visit it.
 
-Name: Dee IdleClans Helper. User-facing copy (embeds, footers, README, Discord application
+Name: Dee IdleClans Market. User-facing copy (embeds, footers, README, Discord application
 description) is English; internal agent docs are English too. Voice follows `docs/VOICE.md`;
 marketing never frames a limitation as the pitch — "no notifications" and "no advice" are banned
 as selling points (D5).

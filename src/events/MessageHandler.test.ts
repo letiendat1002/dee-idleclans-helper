@@ -175,7 +175,7 @@ describe('showcase content', () => {
     const embed = buildShowcaseEmbed().toJSON();
 
     expect(embed.title).toBe('Idle Clans market intel');
-    expect(embed.author?.name).toBe('Dee IdleClans Helper');
+    expect(embed.author?.name).toBe('Dee IdleClans Market');
     expect(embed.description).not.toContain('/buy-or-craft');
     expect(embed.description).toContain('`/price`');
     expect(embed.description).toContain('`/watch`');

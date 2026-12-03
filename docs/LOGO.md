@@ -147,7 +147,7 @@ Lessons already proven in round 2:
 - `.impeccable/logo/artifacts/` — round 2 assets (subject matter superseded; keep for the palette).
 - `.impeccable/logo/v3/marks3.py` — round 3, six directions, unreviewed.
 - Shipped placeholder: `site/assets/dih-icon.png` (referenced by `site/index.html` and
-  `site/_layouts/default.html`), `site/assets/og.png`, and the avatar on the Discord app.
+  `site/_layouts/default.html`), `site/assets/og-market.png`, and the avatar on the Discord app.
 
 ## 8. Not settled
 

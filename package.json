@@ -1,7 +1,7 @@
 {
   "name": "dee-idleclans-helper",
   "version": "1.9.1",
-  "description": "Dee IdleClans Helper — Idle Clans market facts for Discord.",
+  "description": "Dee IdleClans Market — Idle Clans market prices, charts and alerts for Discord.",
   "main": "dist/index.js",
   "scripts": {
     "build": "rm -rf dist && tsc && node scripts/copy-migrations.mjs",

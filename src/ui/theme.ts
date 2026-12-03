@@ -80,7 +80,7 @@ export const ICONS = {
 } as const;
 
 /** The brand name every surface shows. */
-export const BRAND_NAME = 'Dee IdleClans Helper';
+export const BRAND_NAME = 'Dee IdleClans Market';
 
 /** A UTC time of day, e.g. "05:56". */
 export function formatUtcClock(date: Date): string {

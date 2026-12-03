@@ -1,4 +1,4 @@
-# Dee IdleClans Helper — Agent Guide
+# Dee IdleClans Market — Agent Guide
 
 Who reads this: every agent starting work in this repo — when: before the first tool call, and again after a compaction.
 Neighbours: [docs/CONVENTIONS.md](docs/CONVENTIONS.md) · [docs/ROADMAP.md](docs/ROADMAP.md) · [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) · [docs/DEFERRED.md](docs/DEFERRED.md).

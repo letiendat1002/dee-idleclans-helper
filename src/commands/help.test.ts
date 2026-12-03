@@ -68,7 +68,7 @@ describe('/help', () => {
     const embed = options.embeds?.[0].toJSON();
     // the author line already carries the brand; a title repeating it reads like a form letter
     expect(embed?.title).toBe('Commands');
-    expect(embed?.author?.name).toBe('Dee IdleClans Helper');
+    expect(embed?.author?.name).toBe('Dee IdleClans Market');
     expect(embed?.description).toBeUndefined();
     const text = (embed?.fields ?? []).map((field) => `${field.name} ${field.value}`).join('\n');
     expect(text).not.toContain('/buy-or-craft');
