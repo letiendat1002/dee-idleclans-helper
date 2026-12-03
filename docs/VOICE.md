@@ -12,7 +12,7 @@ advice and exclamation marks belong to someone else.
 
 ## The brand appears once
 
-The author line already carries `Dee IdleClans Helper` and the avatar. A title repeats it and
+The author line already carries `Dee IdleClans Market` and the avatar. A title repeats it and
 reads like a form letter. The title names the surface (`Commands`, `Market Watch — 08:26 UTC`,
 `Pine log — 24h`) or the subject, never the bot.
 

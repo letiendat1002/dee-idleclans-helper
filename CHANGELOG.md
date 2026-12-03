@@ -1,6 +1,6 @@
 # Changelog
 
-All notable changes to Dee IdleClans Helper are documented in this file.
+All notable changes to Dee IdleClans Market are documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
@@ -13,6 +13,11 @@ Changes to this repo's docs (GUIDE, UI-DESIGN, VOICE, ROADMAP) are named on a
 referenced here; it keeps its own history.
 
 ## [Unreleased]
+
+### Changed
+- Display name is now **Dee IdleClans Market** (was Dee IdleClans Helper). The repo slug and the
+  Pages URL stay `dee-idleclans-helper`; the social card moved to `assets/og-market.png` so Discord
+  refetches it. Body copy keeps the game's spelling `Idle Clans` (two words) for the search phrase.
 
 ## [1.9.1] - 2026-12-03
 

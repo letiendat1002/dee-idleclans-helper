@@ -1,4 +1,4 @@
-# Setup — Dee IdleClans Helper
+# Setup — Dee IdleClans Market
 
 Who reads this: an operator or contributor running the bot on a new machine — when: first run, a fresh host, or a restore from a backup.
 Neighbours: [ENVIRONMENTS.md](ENVIRONMENTS.md) · [DISCORD-TESTING.md](DISCORD-TESTING.md) · [ARCHITECTURE.md](ARCHITECTURE.md) · [GUIDE.md](GUIDE.md).

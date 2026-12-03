@@ -1,8 +1,8 @@
 <p align="center">
-  <img src="docs/assets/dih-icon.png" width="100" height="100" alt="Dee IdleClans Helper icon">
+  <img src="docs/assets/dih-icon.png" width="100" height="100" alt="Dee IdleClans Market icon">
 </p>
 
-<h1 align="center">Dee IdleClans Helper</h1>
+<h1 align="center">Dee IdleClans Market</h1>
 
 <p align="center">
   Sell prices, buy orders, charts and price alerts for Idle Clans, inside Discord.

@@ -54,7 +54,7 @@ function inviteUrl(): string {
 
 export const builder = new SlashCommandBuilder()
   .setName('help')
-  .setDescription('Show help for Dee IdleClans Helper');
+  .setDescription('Show help for Dee IdleClans Market');
 
 export async function handle(interaction: ChatInputCommandInteraction): Promise<void> {
   try {
