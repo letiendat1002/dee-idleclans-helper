@@ -68,7 +68,7 @@ out=$(run PRINT=1 STUB_HAS_DAILY=t bash "$work/repo/scripts/metrics-report.sh")
 check "pipeline numbers" "snapshots 451203, newest 3 min ago" "$out"
 check "item coverage" "items 1009 (639 over 7d)" "$out"
 check "coverage numbers" "hours 24/24, daily rows 7/7" "$out"
-check "usage numbers"   "alert signals 12 across 2 guild(s)" "$out"
+check "usage numbers"   "alert items signalled 12 across 2 guild(s)" "$out"
 check "adoption numbers" "features: digest 1, vault 1, insight 1, watchlists 3" "$out"
 check "bot_daily present" "bot_daily: 42 commands, 5 guilds" "$out"
 

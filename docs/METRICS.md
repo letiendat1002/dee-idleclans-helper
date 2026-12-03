@@ -46,6 +46,10 @@ noise. At 30 the numbers start to answer questions, so Phase 1 adds exactly two 
 | `guild_lifecycle` | `guild_id`, `joined_at`, `left_at` | on ready, `guildCreate`, `guildDelete` |
 | `guild_day` | `guild_id`, `day`, `commands` | counters kept in memory, flushed on a timer — never in the command path |
 
+A note on item coverage: the market feed carries only items that hold an offer, 625–632 of the 1,009
+catalogue rows (`MarketService.ts` explains the ratio guard). The report shows coverage against the
+7-day high, not against the catalogue, so a normal absence never reads as an outage.
+
 Then a self-hosted Grafana (~400 MB RAM, reads Postgres directly, has a native Discord contact
 point) draws the cohort and growth panels from SQL kept in this repo. Metabase is the alternative at
 ~1.7 GB if the panels must be clickable by someone who does not write SQL; it is not worth the
