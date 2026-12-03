@@ -14,6 +14,8 @@ referenced here; it keeps its own history.
 
 ## [Unreleased]
 
+## [1.9.0] - 2026-12-03
+
 ### Fixed
 - The off-site backup no longer retries a failed upload every 60 seconds: `Restart=no` with the
   failure handed to a new `dee-idleclans-backup-alert.service` that messages the owner. Between
@@ -30,7 +32,7 @@ referenced here; it keeps its own history.
   health and feature adoption to the owner, so `bot_daily` has a reader instead of being dead data.
 
 Docs: `docs/METRICS.md` records the ten questions, their sources, the 30-guild threshold for
-per-guild measurements and what is deliberately not collected; `site/privacy.md` now discloses the
+per-guild measurements and what is deliberately not collected; `docs/ROADMAP.md` records the track and `site/privacy.md` now discloses the
 aggregate daily counters.
 
 ## [1.8.4] - 2026-12-02
