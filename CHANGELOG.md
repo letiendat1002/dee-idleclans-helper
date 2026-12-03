@@ -14,6 +14,13 @@ referenced here; it keeps its own history.
 
 ## [Unreleased]
 
+## [1.9.1] - 2026-12-03
+
+### Security
+- `ws` 8.22.2 → 8.23.1 (transitive through `discord.js → @discordjs/ws`), closing
+  GHSA-37g9-w4hg-h9qr: a peer could exhaust the bot's memory with unbounded automatic pong
+  responses on the gateway socket. `npm audit` reports 0 vulnerabilities.
+
 ## [1.9.0] - 2026-12-03
 
 ### Fixed
