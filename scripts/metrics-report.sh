@@ -56,7 +56,7 @@ if [ "$(q "SELECT to_regclass('public.bot_daily') IS NOT NULL")" = t ]; then
                FROM bot_daily WHERE day >= current_date - 7")
 fi
 
-message=$(printf 'METRICS %s UTC\n\nPIPELINE (24h)\nsnapshots %s, newest %s min ago\nitems %s (%s over 7d)\nhours %s/24, daily rows %s/7\n\nUSAGE (7d)\nvault posts %s, insight cards %s\nalert signals %s across %s guild(s)\nfeatures: digest %s, vault %s, insight %s, watchlists %s\nguilds configured %s\nbot_daily: %s\n' \
+message=$(printf 'METRICS %s UTC\n\nPIPELINE (24h)\nsnapshots %s, newest %s min ago\nitems %s (%s over 7d)\nhours %s/24, daily rows %s/7\n\nUSAGE (7d)\nvault posts %s, insight cards %s\nalert items signalled %s across %s guild(s)\nfeatures: digest %s, vault %s, insight %s, watchlists %s\nguilds configured %s\nbot_daily: %s\n' \
   "$(date -u +%F)" \
   "${m[snap24]}" "${m[newest_min]}" "${m[items24]}" "${m[items7]}" "${m[hours24]}" "${m[days7]}" \
   "${m[vault7]}" "${m[insight7]}" "${m[alerts7]}" "${m[alert_guilds]}" \
