@@ -5,4 +5,4 @@ Description=Tell the owner that the database backup failed
 
 [Service]
 Type=oneshot
-ExecStart=/usr/local/bin/alert-telegram.sh "DEIH backup FAIL on host: journalctl -u dee-idleclans-backup"
+ExecStart=/usr/local/bin/alert-telegram.sh "dee-idleclans-backup FAILED: journalctl -u dee-idleclans-backup"
