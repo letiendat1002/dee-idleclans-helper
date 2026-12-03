@@ -130,7 +130,7 @@ Owner quyết trong turn 2026-12-02: **B2 làm ngay, B1/B3/B4 tạm skip**.
 | MK-B3 | **top.gg listing** | ✅ **submitted 2026-12-02** | 4 bước xong, đang **verification queue 1–2 tuần**, trang 404 tới khi duyệt. Nội dung đã gửi ghi ở `MARKETING-COPY.md` §9.3a. |
 | MK-B4 | **Ảnh showcase cũ** (raw OAuth URL + dòng "kick then re-invite") | ⏸ skip (owner) | Kéo theo MK-G3 (README không ảnh) và MK-G6 (không demo động) vẫn mở. |
 | MK-B5 | **top.gg không thấy server count** — top.gg chỉ hiện số bot tự post; chưa có autoposter và chưa có token | chờ listing được duyệt để lấy token (`bot_daily.guilds` đã có sẵn số để post) | ~30 dòng TS: post lúc startup + `guildCreate`/`guildDelete` + heartbeat ngày |
-| MK-B6 | **Post forum `3rd-party-tools`** — copy **final, không ảnh** trong `MARKETING-COPY.md` §9.2, chờ owner review rồi đăng | owner đọc §9.2 + xác nhận được tạo post | 5 phút dán |
+| MK-B6 | **Post forum `3rd-party-tools`** — **đã gửi 2026-12-03**, đang chờ moderator duyệt | copy final không ảnh (`MARKETING-COPY.md` §9.2); thread thành nhà của tool khi được duyệt | đóng khi post hiện công khai; bắt đầu đếm reply (target ≥ 40) |
 
 ### 4.2 Gap — chưa biết / chưa chứng minh
 
@@ -160,7 +160,7 @@ Owner quyết trong turn 2026-12-02: **B2 làm ngay, B1/B3/B4 tạm skip**.
 | MK-Q2 | Định vị một câu: **market intel** / **price alerts** / **clan tool**? | top.gg chỉ có một dòng mô tả ngắn; ba hướng này dẫn tới ba bộ copy khác nhau |
 | MK-Q3 | Có làm content marketing không (bài trong Horde, Reddit r/IdleClans, server Idle Clans chính thức) và **kênh nào được phép**? | tự đăng ở server game có thể bị coi là spam |
 | MK-Q4 | Ngân sách: đẩy một lần rồi thôi, hay 1 giờ/tuần? | quyết định có làm top.gg + content hay chỉ sửa surface |
-| MK-Q5 | Chấp nhận **đếm guild/lệnh** (dữ liệu vận hành) không, hay giữ "no analytics" tuyệt đối? | không có số thì không biết kênh nào hiệu quả |
+| MK-Q5 | ~~Chấp nhận **đếm guild/lệnh** không?~~ — **trả lời 2026-12-03: có**, aggregate per UTC day, không id | quyết định kèm Phase 0 metrics: `bot_daily` + privacy row; `bot_daily` = 1 guild/1 lệnh ngày deploy | đóng |
 | MK-Q6 | Tên listing: giữ `Dee IdleClans Helper` hay rút `DeeIH`? | ảnh hưởng avatar, tên app, search |
 
 ### 4.5 Verify được ngay (rẻ, không cần quyết định)
