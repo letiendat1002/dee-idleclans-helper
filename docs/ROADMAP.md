@@ -191,7 +191,7 @@ Copy đã chốt từ 2026-11-16; phần còn lại là **đưa nó ra thế gi�
 đồng bộ copy portal ↔ docs, và một phép đo tối thiểu. 25 mục, chia blocker / gap / debt / question /
 verify; thứ tự đề xuất ở §4.6. **MK-B2 đã xong 2026-12-02** (site publish, PR #218); owner skip MK-B1/MK-B3/MK-B4 — avatar placeholder,
 top.gg và ảnh showcase vẫn mở nhưng có chủ ý. Hai kênh đã nghiên cứu và copy viết sẵn trong
-`MARKETING-COPY.md` §9: forum `3rd-party-tools` (6 post cũ, 5 quy luật, post hoàn chỉnh) và gói
+`dee-idleclans-private/docs-private/MARKETING-COPY.md` §9 (private repo): forum `3rd-party-tools` (6 post cũ, 5 quy luật, post hoàn chỉnh) và gói
 top.gg (short 136/139, 12 category, long description, 3 screenshot). Còn mở: MK-B5 autoposter
 top.gg, MK-B6 đăng post forum.
 
