@@ -136,7 +136,7 @@ Owner quyết trong turn 2026-12-02: **B2 làm ngay, B1/B3/B4 tạm skip**.
 
 | # | Gap | Bằng chứng | Cách đóng |
 | --- | --- | --- | --- |
-| MK-G1 | ~~Không có phép đo nào~~ — **✅ code 2026-12-02**: `bot_daily` (migration 021) giữ guild count + số lệnh/ngày, không lưu id người dùng/guild | `src/services/BotStats.ts` + test; 831/831 | còn **đọc số** trên host thì cần quyền ssh (đang bị từ chối) |
+| MK-G1 | ~~Không có phép đo nào~~ — **đóng 2026-12-03, `v1.9.0`** | `bot_daily` (migration 021) giữ guild count + số lệnh/ngày, không lưu id người dùng/guild; đọc được bằng báo cáo tuần (`scripts/metrics-report.sh`) trên host | đóng — `bot_daily` ngày deploy ghi **1 guild, 0 lệnh**; timer metrics cài 2026-12-03 09:47 UTC, chạy thật exit 0. Chênh lệch 3 `guild_settings` vs 1 guild thật là hàng cấu hình còn sót, không phải bot đang ở 3 server |
 | MK-G2 | **Copy listing lệch nguồn**: `MARKETING-COPY.md` §3 giữ bản Portal **261/400**; portal hiện là expanded description **1.168 ký tự** (rewrite 2026-12-02) | đọc lại portal 2026-12-02 | chốt bản nào là chuẩn rồi cập nhật bên kia — 20 phút |
 | MK-G3 | **README không có ảnh**: 0 ảnh, không có screenshot/GIF `/graph` — thứ khác biệt nhất của bot | `grep '!\[' README.md` = 0 | dùng chính ảnh của MK-B4 |
 | MK-G4 | ~~Invite link chưa test trong server sạch~~ — **skip (owner 2026-12-02)**, đã làm lúc add bot vào Horde | — | — |
