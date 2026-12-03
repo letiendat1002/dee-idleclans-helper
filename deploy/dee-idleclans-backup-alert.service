@@ -1,0 +1,8 @@
+[Unit]
+Description=Tell the owner that the database backup failed
+# Installed next to dee-idleclans-backup.service; alert-telegram.sh is host-local
+# and reads its token from /etc/default/monitor-host.
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/alert-telegram.sh "DEIH backup FAIL on host: journalctl -u dee-idleclans-backup"

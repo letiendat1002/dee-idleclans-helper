@@ -106,7 +106,7 @@ thì test được ngay. Đổi schema lệnh thường xuyên thì chấp nhậ
 
 ## 5. Timer
 
-`dee-idleclans-backup`, `-watchdog`, `-deploy` là của **host production**. Không bật trên laptop:
+`dee-idleclans-backup`, `-backup-alert`, `-watchdog`, `-deploy` là của **host production**. Không bật trên laptop:
 chúng trỏ vào một checkout và một stack cụ thể, bật ở hai nơi là hai lần backup/watchdog chồng nhau.
 
 ## 6. Rotate token
