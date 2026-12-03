@@ -32,9 +32,9 @@ instead of sending when `TELEGRAM_*` is absent. Run it by hand with
 `PRINT=1 bash scripts/metrics-report.sh`; the formatting rules are covered by
 `bash scripts/metrics-report.test.sh`.
 
-Questions 7 and 9 stay outside the bot on purpose: top.gg already keeps views, votes and the server
-count history, and healthchecks already knows whether the backup arrived. Copying either into our
-database would be a second source of truth.
+Questions 7 and 9 stay outside the bot on purpose: top.gg already keeps the server-count history we
+push to it through its metrics API, and healthchecks already knows whether the backup arrived.
+Copying either into our database would be a second source of truth.
 
 ## Phase 1: the threshold is 30 guilds
 
