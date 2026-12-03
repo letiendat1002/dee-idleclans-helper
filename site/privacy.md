@@ -57,6 +57,11 @@ Last updated: 2026-12-01.
       <td data-label="Why">price, chart, digest and alert answers</td>
       <td data-label="How long">price samples 30 days; daily rollups kept</td>
     </tr>
+    <tr>
+      <td data-label="What">Per UTC day: how many guilds the bot is in, and how many slash commands ran</td>
+      <td data-label="Why">tell whether the bot is being used and growing, without identifying anyone</td>
+      <td data-label="How long">kept</td>
+    </tr>
   </tbody>
 </table>
 
@@ -78,7 +83,7 @@ long-term restore point.
   sent; no Discord user data.
 - Backblaze, as the backup storage above.
 
-No analytics, no advertising, no selling or sharing of data with anyone else.
+No per-user analytics — only the aggregate daily counters above — no advertising, no selling or sharing of data with anyone else.
 
 ## Your choices
 

@@ -14,6 +14,27 @@ referenced here; it keeps its own history.
 
 ## [Unreleased]
 
+## [1.9.0] - 2026-12-03
+
+### Fixed
+- The off-site backup no longer retries a failed upload every 60 seconds: `Restart=no` with the
+  failure handed to a new `dee-idleclans-backup-alert.service` that messages the owner. Between
+  2026-12-02 08:00 and 2026-12-03 a storage-cap failure re-dumped the database 292 times in silence.
+
+### Changed
+- Off-site retention is three daily dumps plus the monthly archive, configurable with
+  `RCLONE_RETENTION_DAYS`, instead of 30 dumps of a full database.
+
+### Added
+- A `bot_daily` table (migration `021`) stores the guild count and the number of slash commands
+  per UTC day, so growth and usage have a number to compare. No user or guild identifier is kept.
+- A weekly metrics report (`scripts/metrics-report.sh`, `dee-idleclans-metrics.timer`) posts pipeline
+  health and feature adoption to the owner, so `bot_daily` has a reader instead of being dead data.
+
+Docs: `docs/METRICS.md` records the ten questions, their sources, the 30-guild threshold for
+per-guild measurements and what is deliberately not collected; `docs/ROADMAP.md` records the track and `site/privacy.md` now discloses the
+aggregate daily counters.
+
 ## [1.8.4] - 2026-12-02
 
 ### Added

@@ -1,7 +1,7 @@
 # Deferred work — ledger và trigger để quay lại
 
 Who reads this: an agent deciding whether a known problem can wait, or picking up a parked item — when: before re-opening one, and before planning the next phase.
-Neighbours: [ROADMAP.md](ROADMAP.md) · [CONVENTIONS.md](CONVENTIONS.md) · [MARKETING-COPY.md](MARKETING-COPY.md) · [DISCORD-TESTING.md](DISCORD-TESTING.md).
+Neighbours: [ROADMAP.md](ROADMAP.md) · [CONVENTIONS.md](CONVENTIONS.md) · [DISCORD-TESTING.md](DISCORD-TESTING.md).
 
 Cập nhật 2026-11-29. Đây là **nơi duy nhất** liệt kê những việc đã cố ý hoãn, để một phase sau
 không phải dựng lại lý do từ đầu. Không có việc nào ở đây là "quên": mỗi mục ghi rõ vì sao hoãn,
@@ -115,28 +115,32 @@ không còn lỗi; autocomplete thiếu gate ghi thành D13.
 
 ## 4. Marketing — ledger đầy đủ (2026-12-02)
 
-Nguồn: `docs/MARKETING-COPY.md` §7–§8 (copy đã chốt), `docs/ROADMAP.md` §6 (trạng thái owner-side),
+Nguồn: `dee-idleclans-private/docs-private/MARKETING-COPY.md` §7–§8 (copy đã chốt; repo private), `docs/ROADMAP.md` §6 (trạng thái owner-side),
 và audit 2026-12-02. **Bảng dưới là nguồn sự thật duy nhất** về việc marketing còn lại; §8 của
-`MARKETING-COPY.md` là tập con (copy/listing) và trỏ về đây.
+`MARKETING-COPY.md` (repo `dee-idleclans-private`, private) là tập con (copy/listing) và trỏ về đây.
 
-### 4.1 Blocker — phải xong trước khi đẩy listing
+### 4.1 Blocker — trạng thái sau quyết định 2026-12-02
 
-| # | Việc | Ai | Vì sao chặn | Chi phí |
-| --- | --- | --- | --- | --- |
-| MK-B1 | **Avatar vẫn là placeholder "DIH"** (đọc như từ tục) — hiện trên App Directory, top.gg, member list, favicon | owner chọn, agent xuất | mọi listing đều hiện avatar; đây là ấn tượng đầu tiên | 1 h (hướng **DeeIH block** đã dựng ở `.impeccable/logo/v4/`) |
-| MK-B2 | **Site công khai chưa có bản mới** — Pages chỉ build từ `production`; `v1.8.4` (2026-12-02) trước cả PR #214 (bỏ disclaimer) | owner go/no-go, agent 30 phút | listing link tới site; copy đang lệch bản đã duyệt | 30 phút (§8.3) |
-| MK-B3 | **top.gg chưa tồn tại** — hoãn 2026-11-17 với điều kiện "release đầu + bot trong Horde"; cả hai nay đã đạt | owner điền form, agent viết copy | kênh phân phối chính của bot Discord | 20 phút |
-| MK-B4 | **Ảnh showcase cũ** còn raw OAuth URL + dòng "kick then re-invite" — là ảnh duy nhất dùng được cho listing/README | agent chụp lại | ảnh là thứ người ta nhìn trước khi đọc | 20 phút |
+Owner quyết trong turn 2026-12-02: **B2 làm ngay, B1/B3/B4 tạm skip**.
+
+| # | Việc | Trạng thái | Ghi chú |
+| --- | --- | --- | --- |
+| MK-B2 | **Site công khai chưa có bản mới** | ✅ **XONG 2026-12-02** | PR #218 (`develop` → `production`), Pages run `46895802602` success. Live: footer `Built by HRDDee.`, FAQ `Who runs it?`, index không còn "not affiliated", privacy/terms vẫn giữ câu pháp lý. Không đổi `src/` nên **không bump phiên bản, không tag** — §8.3 nói tag là lời hứa "commit này chạy trên production", mà bước deploy trên host không chạy được từ phiên này (`ssh root@dee` → Permission denied). |
+| MK-B1 | **Avatar vẫn là placeholder "DIH"** (đọc như từ tục) | ⏸ skip (owner) | Hướng **DeeIH block** vẫn nằm ở `.impeccable/logo/v4/` nếu mở lại. Hệ quả đã biết: mọi listing sẽ hiện avatar này. |
+| MK-B3 | **top.gg listing** | ✅ **submitted 2026-12-02** | 4 bước xong, đang **verification queue 1–2 tuần**, trang 404 tới khi duyệt. Nội dung đã gửi ghi ở `MARKETING-COPY.md` §9.3a. |
+| MK-B4 | **Ảnh showcase cũ** (raw OAuth URL + dòng "kick then re-invite") | ⏸ skip (owner) | Kéo theo MK-G3 (README không ảnh) và MK-G6 (không demo động) vẫn mở. |
+| MK-B5 | **top.gg không thấy server count** — top.gg chỉ hiện số bot tự post; chưa có autoposter và chưa có token | chờ listing được duyệt để lấy token (`bot_daily.guilds` đã có sẵn số để post) | ~30 dòng TS: post lúc startup + `guildCreate`/`guildDelete` + heartbeat ngày |
+| MK-B6 | **Post forum `3rd-party-tools`** — copy **final, không ảnh** trong `MARKETING-COPY.md` §9.2, chờ owner review rồi đăng | owner đọc §9.2 + xác nhận được tạo post | 5 phút dán |
 
 ### 4.2 Gap — chưa biết / chưa chứng minh
 
 | # | Gap | Bằng chứng | Cách đóng |
 | --- | --- | --- | --- |
-| MK-G1 | **Không có phép đo nào**: không biết App Directory/discovery đem lại bao nhiêu install, không có số server, không có lệnh/ngày | `privacy.md` cam kết "No analytics"; repo không có counter | đếm `guildCreate`/`guildDelete` và số lệnh đã chạy (dữ liệu vận hành, **không** phải analytics người dùng) — 1 h |
+| MK-G1 | ~~Không có phép đo nào~~ — **✅ code 2026-12-02**: `bot_daily` (migration 021) giữ guild count + số lệnh/ngày, không lưu id người dùng/guild | `src/services/BotStats.ts` + test; 831/831 | còn **đọc số** trên host thì cần quyền ssh (đang bị từ chối) |
 | MK-G2 | **Copy listing lệch nguồn**: `MARKETING-COPY.md` §3 giữ bản Portal **261/400**; portal hiện là expanded description **1.168 ký tự** (rewrite 2026-12-02) | đọc lại portal 2026-12-02 | chốt bản nào là chuẩn rồi cập nhật bên kia — 20 phút |
 | MK-G3 | **README không có ảnh**: 0 ảnh, không có screenshot/GIF `/graph` — thứ khác biệt nhất của bot | `grep '!\[' README.md` = 0 | dùng chính ảnh của MK-B4 |
-| MK-G4 | **Invite link chưa test trong server sạch** (`scope` giữ `applications.commands`, 9 lệnh đăng ký) | `MARKETING-COPY.md` §7.4 | 10 phút, chạy được ngay |
-| MK-G5 | **Chưa xác nhận bot có trong Horde** (điều kiện của top.gg) | chỉ có category `DIH`, không có bằng chứng bot ở đó | xem bằng mắt trong server |
+| MK-G4 | ~~Invite link chưa test trong server sạch~~ — **skip (owner 2026-12-02)**, đã làm lúc add bot vào Horde | — | — |
+| MK-G5 | ~~Chưa xác nhận bot có trong Horde~~ — **✅ owner xác nhận 2026-12-02** | điều kiện top.gg đã đạt | — |
 | MK-G6 | **Không có demo động** (GIF/video 10–15 s) cho listing/top.gg | — | sau MK-B4, 30 phút |
 
 ### 4.3 Tech debt ảnh hưởng marketing
@@ -179,13 +183,19 @@ và audit 2026-12-02. **Bảng dưới là nguồn sự thật duy nhất** về
 6. **MK-G1** đo lường tối thiểu (guild + lệnh/ngày).
 7. **MK-G4, MK-G5, MK-V1–V5** kiểm nhanh, chạy bất cứ lúc nào.
 
-### 4.7 Kết quả verify 2026-12-02
+### 4.7 Nghiên cứu kênh (2026-12-02)
+
+`MARKETING-COPY.md` §9: 6 post cũ trong forum `3rd-party-tools` của server Idle Clans (số reply,
+reaction, cách mở bài, ảnh), 5 quy luật rút ra, **post forum viết sẵn**, **gói top.gg** (short 136/139,
+12 category, long description, 3 screenshot) và checklist trước khi đăng. Chưa đăng gì.
+
+### 4.8 Kết quả verify 2026-12-02
 
 - **MK-V2 ✅** App Directory public trả **200**; URL công khai nay là
   `https://discord.com/discovery/applications/1569644838012325968` (link
   `/application-directory/<id>` 301 sang đó).
-- **MK-B2 ✅ chứng minh bằng bằng chứng**: site live vẫn in footer cũ
-  *"Not affiliated with Idle Clans or Discord. Made by HRDDee."* → Pages còn ở commit trước PR #214.
+- **MK-B2 ✅ đóng cùng ngày**: trước khi release site live còn in footer cũ
+  *"Not affiliated with Idle Clans or Discord. Made by HRDDee."*; sau PR #218 đã kiểm lại cả ba trang (xem §4.1).
 - **MK-B3 ⚠️ không kết luận được bằng curl**: `top.gg/bot/<id>` trả **403** (Cloudflare chặn curl), nên
   trạng thái "chưa có listing" vẫn dựa vào repo, không dựa vào HTTP.
 - **MK-V4 ⛔ chặn**: `ssh root@dee` trả `Permission denied (publickey)` — phiên này không đọc được
