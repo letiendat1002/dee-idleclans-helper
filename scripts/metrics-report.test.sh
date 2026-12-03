@@ -54,7 +54,7 @@ fail=0
 check() {
   local name=$1 needle=$2 haystack=$3
   cases=$((cases + 1))
-  if printf '%s' "$haystack" | grep -qF -- "$needle"; then
+  if grep -qF -- "$needle" <<<"$haystack"; then
     printf 'ok   %s\n' "$name"
   else
     printf 'FAIL %s: missing %s\n' "$name" "$needle"
@@ -75,7 +75,7 @@ check "bot_daily present" "bot_daily: 42 commands, 5 guilds" "$out"
 out=$(run PRINT=1 STUB_HAS_DAILY=f bash "$work/repo/scripts/metrics-report.sh")
 check "bot_daily missing says so" "bot_daily: not deployed yet (v1.9.0)" "$out"
 cases=$((cases + 1))
-if printf '%s' "$out" | grep -qF "42 commands"; then
+if grep -qF "42 commands" <<<"$out"; then
   printf 'FAIL bot_daily missing must not invent numbers\n'; fail=$((fail + 1))
 else
   printf 'ok   bot_daily missing invents nothing\n'
