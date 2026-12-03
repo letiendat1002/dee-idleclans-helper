@@ -1,6 +1,6 @@
 {
   "name": "dee-idleclans-helper",
-  "version": "1.9.0",
+  "version": "1.9.1",
   "description": "Dee IdleClans Helper — Idle Clans market facts for Discord.",
   "main": "dist/index.js",
   "scripts": {
