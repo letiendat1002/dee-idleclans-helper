@@ -26,6 +26,12 @@ referenced here; it keeps its own history.
 ### Added
 - A `bot_daily` table (migration `021`) stores the guild count and the number of slash commands
   per UTC day, so growth and usage have a number to compare. No user or guild identifier is kept.
+- A weekly metrics report (`scripts/metrics-report.sh`, `dee-idleclans-metrics.timer`) posts pipeline
+  health and feature adoption to the owner, so `bot_daily` has a reader instead of being dead data.
+
+Docs: `docs/METRICS.md` records the ten questions, their sources, the 30-guild threshold for
+per-guild measurements and what is deliberately not collected; `site/privacy.md` now discloses the
+aggregate daily counters.
 
 ## [1.8.4] - 2026-12-02
 
