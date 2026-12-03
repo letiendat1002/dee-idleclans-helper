@@ -1,7 +1,7 @@
 # Deferred work — ledger và trigger để quay lại
 
 Who reads this: an agent deciding whether a known problem can wait, or picking up a parked item — when: before re-opening one, and before planning the next phase.
-Neighbours: [ROADMAP.md](ROADMAP.md) · [CONVENTIONS.md](CONVENTIONS.md) · [MARKETING-COPY.md](MARKETING-COPY.md) · [DISCORD-TESTING.md](DISCORD-TESTING.md).
+Neighbours: [ROADMAP.md](ROADMAP.md) · [CONVENTIONS.md](CONVENTIONS.md) · [DISCORD-TESTING.md](DISCORD-TESTING.md).
 
 Cập nhật 2026-11-29. Đây là **nơi duy nhất** liệt kê những việc đã cố ý hoãn, để một phase sau
 không phải dựng lại lý do từ đầu. Không có việc nào ở đây là "quên": mỗi mục ghi rõ vì sao hoãn,
@@ -115,9 +115,9 @@ không còn lỗi; autocomplete thiếu gate ghi thành D13.
 
 ## 4. Marketing — ledger đầy đủ (2026-12-02)
 
-Nguồn: `docs/MARKETING-COPY.md` §7–§8 (copy đã chốt), `docs/ROADMAP.md` §6 (trạng thái owner-side),
+Nguồn: `dee-idleclans-private/docs-private/MARKETING-COPY.md` §7–§8 (copy đã chốt; repo private), `docs/ROADMAP.md` §6 (trạng thái owner-side),
 và audit 2026-12-02. **Bảng dưới là nguồn sự thật duy nhất** về việc marketing còn lại; §8 của
-`MARKETING-COPY.md` là tập con (copy/listing) và trỏ về đây.
+`MARKETING-COPY.md` (repo `dee-idleclans-private`, private) là tập con (copy/listing) và trỏ về đây.
 
 ### 4.1 Blocker — trạng thái sau quyết định 2026-12-02
 
