@@ -104,7 +104,7 @@ export async function handle(interaction: ChatInputCommandInteraction): Promise<
         {
           name: `${ICONS.wiki} Links`,
           value: [
-            `[Add to your server](${inviteUrl()})`,
+            `${ICONS.dim} [Add to your server](${inviteUrl()})`,
             `[Website · commands and FAQ](${POLICY_URL})`,
             `[Community server](${COMMUNITY_URL})`,
             `[Source on GitHub](${SOURCE_URL})`,
