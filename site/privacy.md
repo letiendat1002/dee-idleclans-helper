@@ -1,11 +1,11 @@
 ---
 layout: default
-title: Privacy Policy — Dee IdleClans Helper
-description: What Dee IdleClans Helper stores, why, and for how long.
+title: Privacy Policy — Dee IdleClans Market
+description: What Dee IdleClans Market stores, why, and for how long.
 ---
 # Privacy Policy
 
-Dee IdleClans Helper ("the bot") is a free Discord bot that reports Idle Clans market data. It is
+Dee IdleClans Market ("the bot") is a free Discord bot that reports Idle Clans market data. It is
 run by an individual developer ("we"). It is not affiliated with Idle Clans or with Discord.
 
 Last updated: 2026-12-01.
@@ -102,5 +102,5 @@ This policy is versioned in the public repository; the history shows every chang
 
 ## Contact
 
-- Repository issues: <https://github.com/letiendat1002/dee-idleclans-helper/issues>
-- Support server: <https://discord.gg/fepAZKG2Ss>
+- Repository issues: <https://github.com/letiendat1002/dee-idleclans-market/issues>
+- Support server: <https://discord.gg/cx4qgupseq>

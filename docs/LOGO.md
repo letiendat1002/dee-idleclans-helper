@@ -147,14 +147,17 @@ Lessons already proven in round 2:
 - `.impeccable/logo/artifacts/` — round 2 assets (subject matter superseded; keep for the palette).
 - `.impeccable/logo/v3/marks3.py` — round 3, six directions, unreviewed.
 - Shipped placeholder: `site/assets/dih-icon.png` (referenced by `site/index.html` and
-  `site/_layouts/default.html`), `site/assets/og.png`, and the avatar on the Discord app.
+  `site/_layouts/default.html`), `site/assets/og-market.png`, and the avatar on the Discord app.
+- Official app icon (2026-12-04): `docs/brand/app-icon-512.png`, master `docs/brand/app-icon-master-2048.png`.
+- App Directory banner (2026-12-04): `docs/brand/banner-app-directory-680x240.png` (680x240, 17:6,
+  no icon per Discord), source `docs/brand/banner-source.html`.
 
 ## 8. Not settled
 
 - Whether the mark should be pixel art (game native) or engraving (site native). Round 3 is
   engraving; a pixel direction has not been drawn.
 - The wordmark. The name is three words and no surface needs a logotype; icon only.
-- The banner's role. Round 2 produced 960×540 banners; the App Directory and the site OG card are the
-  only places one is needed.
+- The banner's role. **Settled:** the App Directory banner is 680×240 (17:6) and carries no icon;
+  see `docs/brand/`. The site OG card (1200×630) is a separate surface.
 - Upload is not authorised: changing the Discord app icon changes the avatar of every server using
   the bot at once.
