@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="docs/assets/dih-icon.png" width="100" height="100" alt="Dee IdleClans Market icon">
+  <img src="docs/brand/app-icon-512.png" width="100" height="100" alt="Dee IdleClans Market icon">
 </p>
 
 <h1 align="center">Dee IdleClans Market</h1>

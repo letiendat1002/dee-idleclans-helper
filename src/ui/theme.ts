@@ -77,6 +77,7 @@ export const ICONS = {
   warning: iconToken('warning', '1571074562421030936'),
   clock: iconToken('clock', '1571074566833315913'),
   vault: iconToken('vault', '1575508224940048526'),
+  dim: iconToken('dim', '1578436112312041493'),
 } as const;
 
 /** The brand name every surface shows. */
