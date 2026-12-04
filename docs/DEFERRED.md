@@ -150,7 +150,7 @@ Owner quyết trong turn 2026-12-02: **B2 làm ngay, B1/B3/B4 tạm skip**.
 | MK-D1 | `MARKETING-COPY.md` §8 rows 1 & 5 vẫn ghi "blocked on release / bot category" — điều kiện đã đạt (release `v1.8.4`; category `DIH` sống từ B3) | người đọc sau tưởng còn chặn; đã sửa trỏ về §4 này |
 | MK-D2 | **Invite link hard-code 5 chỗ** (3 CTA trong `site/index.html`, README, GUIDE) | đổi permissions là phải sửa 5 nơi, dễ lệch như lần `2147502080` |
 | MK-D3 | ~~**Hai tên song song**~~ — **đã chốt và áp dụng 2026-12-03: `Dee IdleClans Market`** trên site, README, help embed, docs; repo slug + Pages URL giữ nguyên | avatar, tên app Discord, top.gg name là việc owner | `MARKETING-COPY.md` §10.5/§10.9 |
-| MK-D4 | ~~**`og.png` là ảnh cũ**~~ — **sai**: đã regen 2026-12-02. **2026-12-03: regen lần nữa khi đổi tên, chuyển sang `og-market.png`** (1200×630, brand `Dee IdleClans Market`) để bust cache; card sẽ regen lần cuối khi có logo mới | tải live sau release | logo/avatar xử lý sau cùng (`MARKETING-COPY.md` §10.5) |
+| MK-D4 | ~~**`og.png` là ảnh cũ**~~ — **sai**: đã regen 2026-12-02. **2026-12-03: regen lần nữa khi đổi tên, chuyển sang `og-market.png`** (1200×630, brand `Dee IdleClans Market`) để bust cache; **2026-12-04: regen lần cuối với logo chính thức, chuyển sang `og-market-2.png`** để bust cache | tải live sau release | logo/avatar xử lý sau cùng (`MARKETING-COPY.md` §10.5) |
 
 ### 4.4 Câu hỏi cần owner trả lời
 
