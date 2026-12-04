@@ -29,7 +29,7 @@ const COOLDOWN_SWEEP_AT = 1_000;
 const COMMUNITY_URL = 'https://discord.gg/cx4qgupseq';
 
 /** The source. A stranger can check the code and the licence before inviting the bot. */
-const REPO_URL = 'https://github.com/letiendat1002/dee-idleclans-helper';
+const REPO_URL = 'https://github.com/letiendat1002/dee-idleclans-market';
 
 /**
  * ViewChannel | SendMessages | EmbedLinks | AttachFiles | UseApplicationCommands

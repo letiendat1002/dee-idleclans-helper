@@ -1,5 +1,5 @@
 {
-  "name": "dee-idleclans-helper",
+  "name": "dee-idleclans-market",
   "version": "1.9.1",
   "description": "Dee IdleClans Market — Idle Clans market prices, charts and alerts for Discord.",
   "main": "dist/index.js",
@@ -19,7 +19,7 @@
   },
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/letiendat1002/dee-idleclans-helper.git"
+    "url": "git+https://github.com/letiendat1002/dee-idleclans-market.git"
   },
   "keywords": [],
   "author": "Lê Tiến Đạt",
@@ -33,9 +33,9 @@
     "printWidth": 100
   },
   "bugs": {
-    "url": "https://github.com/letiendat1002/dee-idleclans-helper/issues"
+    "url": "https://github.com/letiendat1002/dee-idleclans-market/issues"
   },
-  "homepage": "https://github.com/letiendat1002/dee-idleclans-helper#readme",
+  "homepage": "https://github.com/letiendat1002/dee-idleclans-market#readme",
   "dependencies": {
     "discord.js": "^14.28.1",
     "dotenv": "^18.0.10",

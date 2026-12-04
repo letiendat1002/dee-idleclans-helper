@@ -44,5 +44,5 @@ except where the law requires a refund.
 
 ## Contact
 
-- Repository issues: <https://github.com/letiendat1002/dee-idleclans-helper/issues>
+- Repository issues: <https://github.com/letiendat1002/dee-idleclans-market/issues>
 - Support server: <https://discord.gg/cx4qgupseq>
