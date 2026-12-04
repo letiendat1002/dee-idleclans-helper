@@ -14,10 +14,22 @@ referenced here; it keeps its own history.
 
 ## [Unreleased]
 
+## [1.9.2] - 2026-12-04
+
 ### Changed
-- Display name is now **Dee IdleClans Market** (was Dee IdleClans Helper). The repo slug and the
-  Pages URL stay `dee-idleclans-helper`; the social card moved to `assets/og-market.png` so Discord
-  refetches it. Body copy keeps the game's spelling `Idle Clans` (two words) for the search phrase.
+- Display name is **Dee IdleClans Market** (was Dee IdleClans Helper). Body copy keeps the game's
+  spelling `Idle Clans` (two words) for the search phrase.
+- The repository is now `dee-idleclans-market`, so the Pages URL is
+  `https://letiendat1002.github.io/dee-idleclans-market/`. GitHub does not redirect project site
+  URLs; the old URL returns 404.
+- The community invite is `discord.gg/cx4qgupseq`; Discord grants `Dee Customer` and `Lurker` from
+  the invite itself, with no bot code involved.
+- The official icon replaces the placeholder everywhere: the Discord app avatar, the site favicon,
+  apple-touch icon and inline marks (`dim-icon*`), and the `/help` invite line carries the
+  application emoji `:dim:`.
+- The social card is now `assets/og-market-2.png` (new icon, new URL so Discord refetches it).
+- Docs: the App Directory banner (680x240, no icon) and both icon sizes are archived under
+  `docs/brand/`; `docs/LOGO.md` records the retired placeholder.
 
 ## [1.9.1] - 2026-12-03
 
