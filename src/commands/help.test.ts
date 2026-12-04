@@ -83,7 +83,7 @@ describe('/help', () => {
     expect(text).toContain('average traded price over 24h, 7d, 30d or 1y');
     expect(text).toContain('client_id=1234567890');
     expect(text).toContain('permissions=2147535872');
-    expect(text).toContain('https://discord.gg/fepAZKG2Ss');
+    expect(text).toContain('https://discord.gg/cx4qgupseq');
     expect(text).toContain('https://letiendat1002.github.io/dee-idleclans-helper/privacy.html');
     expect(text).toContain('https://letiendat1002.github.io/dee-idleclans-helper/terms.html');
     expect(embed?.footer?.text).toContain('Made by HRDDee');

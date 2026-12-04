@@ -103,4 +103,4 @@ This policy is versioned in the public repository; the history shows every chang
 ## Contact
 
 - Repository issues: <https://github.com/letiendat1002/dee-idleclans-helper/issues>
-- Support server: <https://discord.gg/fepAZKG2Ss>
+- Support server: <https://discord.gg/cx4qgupseq>

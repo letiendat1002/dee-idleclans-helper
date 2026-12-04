@@ -75,7 +75,7 @@ are in [CHANGELOG.md](CHANGELOG.md).
 The bot is free and has no paid tier: a donation unlocks nothing. If it saves you time,
 [support it on Ko-fi](https://ko-fi.com/letiendat1002) or
 [through GitHub Sponsors](https://github.com/sponsors/letiendat1002). Questions and bug reports:
-the [support server](https://discord.gg/fepAZKG2Ss).
+the [support server](https://discord.gg/cx4qgupseq).
 
 ## License
 

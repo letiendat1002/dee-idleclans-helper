@@ -193,7 +193,7 @@ describe('showcase content', () => {
     expect(urls[0]).toContain('client_id=1234567890');
     expect(urls[0]).toContain('scope=bot+applications.commands');
     expect(urls[0]).toContain('permissions=2147535872');
-    expect(urls[1]).toBe('https://discord.gg/fepAZKG2Ss');
+    expect(urls[1]).toBe('https://discord.gg/cx4qgupseq');
     expect(urls[2]).toBe('https://github.com/letiendat1002/dee-idleclans-helper');
   });
 });

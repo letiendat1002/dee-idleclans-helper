@@ -20,7 +20,7 @@ const logger = createLogger('HELP');
 const INVITE_PERMISSIONS = 2147535872;
 
 /** The community server: the same URL the showcase button points at. */
-const COMMUNITY_URL = 'https://discord.gg/fepAZKG2Ss';
+const COMMUNITY_URL = 'https://discord.gg/cx4qgupseq';
 
 /** The published site: policy pages, plus the commands and FAQ the site carries. */
 const POLICY_URL = 'https://letiendat1002.github.io/dee-idleclans-helper';
