@@ -54,7 +54,7 @@ Undecided/future: a web dashboard is a stated possibility; no date, no scope.
 
 ## Brand Commitments
 
-Author: **HRDDee**. Community server: **the Horde server**, `https://discord.gg/fepAZKG2Ss` -- the
+Author: **HRDDee**. Community server: **the Horde server**, `https://discord.gg/cx4qgupseq` -- the
 same URL the showcase button and `/help` use, and the Support Server field of the listing. It is an
 Idle Clans **clan** server, not a bot support server: the in-game clan is `DeeCorp` today and is due
 a rename to a Horde-standard name, so user-facing copy names the server, never the clan. There is no
