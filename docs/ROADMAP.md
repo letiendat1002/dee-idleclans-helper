@@ -246,6 +246,10 @@ After a compaction, read in this order: this file → `docs/ARCHITECTURE.md` →
 track names → the files the active track touches. The todo list is restored by the harness; if it
 disagrees with this file, **this file wins** and the todo list is rebuilt from it.
 
+The checkout on disk was renamed `dee-idleclans-helper` → `dee-idleclans-market` on 2026-12-05 to match the
+repository. Historical session notes under `.superpowers/sdd/` still spell the old directory; the container,
+volume and database names on the host are unchanged and still say `helper`.
+
 Anything deliberately parked — owner blockers, verification gaps, tech debt, marketing — lives in
 `docs/DEFERRED.md`, with the trigger prompt to pick it up again. Do not reconstruct that list from
 memory.
